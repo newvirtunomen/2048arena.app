@@ -1,4 +1,4 @@
-# 2048 Arena (v16.1)
+# 2048 Arena (v17.0)
 
 一款零第三方前端构建依赖、纯 Python 标准库后端 + 模块化前端（独立 CSS / Web Worker / 6 国语言）与双渠道 Android 原生封装（Direct APK + Google Play AAB）的完整 2048 游戏产品。
 
@@ -30,10 +30,10 @@
 ## 安卓 App（双渠道构建：官网直装 APK & Google Play AAB）
 项目已集成 Capacitor 7 Android 原生工程（`appId: net.terrieradder.game2048`，Target SDK 35，仅请求 `INTERNET` 最小权限，原生拦截物理返回键），支持双渠道永久正式签名打包：
 ```bash
-# 1. 官网直装版（含应用内自动更新与社区全功能）-> 2048-Arena-v16.1-direct-release.apk
+# 1. 官网直装版（含应用内自动更新与社区全功能）-> 2048-Arena-v17.0-direct-release.apk
 python scripts/build_apk.py --flavor direct
 
-# 2. Google Play 商店合规版（移除外部打赏、自更新与打赏图，输出签名 AAB）-> 2048-Arena-v16.0-playStore-release.aab
+# 2. Google Play 商店合规版（移除外部打赏、自更新与打赏图，输出签名 AAB）-> 2048-Arena-v17.0-playStore-release.aab
 python scripts/build_apk.py --flavor playStore --aab
 
 # 3. itch.io 静态网页游戏包 & Google Play 商店宣传图/1080×1920 截图自动生成

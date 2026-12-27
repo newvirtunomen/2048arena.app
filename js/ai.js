@@ -509,11 +509,272 @@
     return { bestDir, depth: 0, nodes: legal.length, elapsedMs: nowMs() - t0 };
   }
 
-  function runSelectedAlgo(gridMatrix, algo = "expectimax", fastArena = false, solverInst = defaultSolver, rng = Math.random) {
+  const DEFAULT_AI_DNA = { wEmpty: 100, wMono: 100, wSmooth: 100, wCorner: 120, wMerge: 100 };
+  const AI_DNA_PRESETS = {
+    balanced: { wEmpty: 100, wMono: 110, wSmooth: 100, wCorner: 130, wMerge: 100 },
+    aggressive: { wEmpty: 65, wMono: 75, wSmooth: 85, wCorner: 90, wMerge: 185 },
+    survival: { wEmpty: 190, wMono: 105, wSmooth: 125, wCorner: 115, wMerge: 80 },
+    snake: { wEmpty: 95, wMono: 185, wSmooth: 130, wCorner: 190, wMerge: 90 }
+  };
+
+  function sanitizeAiDna(raw) {
+    const src = (raw && typeof raw === "object") ? raw : DEFAULT_AI_DNA;
+    const clamp = (v, fb) => {
+      const n = Math.round(Number(v));
+      return Number.isFinite(n) ? Math.max(0, Math.min(200, n)) : fb;
+    };
+    return {
+      wEmpty: clamp(src.wEmpty, 100),
+      wMono: clamp(src.wMono, 100),
+      wSmooth: clamp(src.wSmooth, 100),
+      wCorner: clamp(src.wCorner, 120),
+      wMerge: clamp(src.wMerge, 100)
+    };
+  }
+
+  function encodeAiDna(dna) {
+    const d = sanitizeAiDna(dna);
+    return `DNA-${d.wEmpty}-${d.wMono}-${d.wSmooth}-${d.wCorner}-${d.wMerge}`;
+  }
+
+  function decodeAiDna(str) {
+    const m = String(str || "").trim().toUpperCase().match(/^DNA-(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})$/);
+    if (!m) return null;
+    return sanitizeAiDna({
+      wEmpty: Number(m[1]),
+      wMono: Number(m[2]),
+      wSmooth: Number(m[3]),
+      wCorner: Number(m[4]),
+      wMerge: Number(m[5])
+    });
+  }
+
+  function evalCustomDnaBoard(gridMatrix, rawDna) {
+    const d = sanitizeAiDna(rawDna);
+    const N = gridMatrix.length;
+    let empties = 0, merges = 0, smoothPen = 0, maxLog = 0, maxR = 0, maxC = 0;
+    const logs = Array.from({ length: N }, (_, r) =>
+      Array.from({ length: N }, (_, c) => {
+        const v = gridMatrix[r][c];
+        if (v === 0) { empties++; return 0; }
+        if (v < 0) return 0;
+        const lv = Math.log2(v);
+        if (lv > maxLog) { maxLog = lv; maxR = r; maxC = c; }
+        return lv;
+      })
+    );
+    let monoGood = 0;
+    for (let r = 0; r < N; r++) {
+      let inc = 0, dec = 0;
+      for (let c = 0; c < N - 1; c++) {
+        const a = logs[r][c], b = logs[r][c + 1];
+        if (a > 0 && b > 0) {
+          if (a === b) merges += a;
+          smoothPen += Math.abs(a - b);
+        }
+        if (a >= b) dec += (a - b + 0.5);
+        if (a <= b) inc += (b - a + 0.5);
+      }
+      monoGood += Math.max(inc, dec);
+    }
+    for (let c = 0; c < N; c++) {
+      let inc = 0, dec = 0;
+      for (let r = 0; r < N - 1; r++) {
+        const a = logs[r][c], b = logs[r + 1][c];
+        if (a > 0 && b > 0) {
+          if (a === b) merges += a;
+          smoothPen += Math.abs(a - b);
+        }
+        if (a >= b) dec += (a - b + 0.5);
+        if (a <= b) inc += (b - a + 0.5);
+      }
+      monoGood += Math.max(inc, dec);
+    }
+    // Weighted snake gradient anchored at top-left (or best corner)
+    const inCorner = (maxR === 0 || maxR === N - 1) && (maxC === 0 || maxC === N - 1);
+    const cornerBonus = inCorner ? Math.pow(maxLog, 1.9) * 36 : -Math.pow(maxLog, 1.6) * 20;
+    return (
+      empties * 42 * (d.wEmpty / 100) +
+      monoGood * 18 * (d.wMono / 100) -
+      smoothPen * 16 * (d.wSmooth / 100) +
+      cornerBonus * (d.wCorner / 100) +
+      merges * 26 * (d.wMerge / 100)
+    );
+  }
+
+  function runCustomDnaMove(gridMatrix, rawDna, maxDepth = 2) {
+    const t0 = performance.now();
+    const dna = sanitizeAiDna(rawDna);
+    let nodes = 0;
+    const searchChance = (g, depth) => {
+      nodes++;
+      if (depth <= 0) return evalCustomDnaBoard(g, dna);
+      const emp = [];
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (g[r][c] === 0) emp.push([r, c]);
+      if (!emp.length) return evalCustomDnaBoard(g, dna) - 600;
+      // Sample up to 4 representative empty cells when board is spacious to keep real-time speed
+      const step = emp.length > 4 ? Math.ceil(emp.length / 4) : 1;
+      let total = 0, cnt = 0;
+      for (let i = 0; i < emp.length; i += step) {
+        const [r, c] = emp[i];
+        let best2 = -1e9;
+        g[r][c] = 2;
+        let any2 = false;
+        for (let d = 0; d < 4; d++) {
+          const mv = simMove4(g, d);
+          if (!mv.moved) continue;
+          any2 = true;
+          const sc = depth > 1 ? searchChance(mv.grid, depth - 1) : evalCustomDnaBoard(mv.grid, dna) + mv.gained * 0.15 * (dna.wMerge / 100);
+          if (sc > best2) best2 = sc;
+        }
+        if (!any2) best2 = evalCustomDnaBoard(g, dna) - 800;
+        let best4 = best2;
+        if (depth === 1 && emp.length <= 6) {
+          g[r][c] = 4;
+          best4 = -1e9;
+          let any4 = false;
+          for (let d = 0; d < 4; d++) {
+            const mv = simMove4(g, d);
+            if (!mv.moved) continue;
+            any4 = true;
+            const sc = evalCustomDnaBoard(mv.grid, dna) + mv.gained * 0.15 * (dna.wMerge / 100);
+            if (sc > best4) best4 = sc;
+          }
+          if (!any4) best4 = evalCustomDnaBoard(g, dna) - 800;
+        }
+        g[r][c] = 0;
+        total += 0.9 * best2 + 0.1 * best4;
+        cnt++;
+      }
+      return cnt > 0 ? total / cnt : evalCustomDnaBoard(g, dna);
+    };
+
+    let bestDir = -1, bestVal = -Infinity;
+    const dirScores = [null, null, null, null];
+    for (let d = 0; d < 4; d++) {
+      const mv = simMove4(gridMatrix, d);
+      if (!mv.moved) continue;
+      const val = searchChance(mv.grid, Math.max(1, Math.min(2, maxDepth)) - 1) + mv.gained * 0.2 * (dna.wMerge / 100);
+      dirScores[d] = val;
+      if (val > bestVal) { bestVal = val; bestDir = d; }
+    }
+    return {
+      bestDir,
+      dirScores,
+      depth: Math.max(1, Math.min(2, maxDepth)),
+      nodes,
+      dna,
+      elapsedMs: Number((performance.now() - t0).toFixed(1))
+    };
+  }
+
+  function runBeamSearchMove(gridMatrix, beamWidth = 6, maxDepth = 4, solverInst = defaultSolver) {
+    ensureTables();
+    const t0 = nowMs();
+    let maxExp = 0;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const v = gridMatrix[r][c];
+        if (v > 0) {
+          const exp = Math.round(Math.log2(v));
+          if (exp > maxExp) maxExp = exp;
+        }
+      }
+    }
+    const expShift = Math.max(0, maxExp - 15);
+    const rows0 = new Uint16Array(4);
+    for (let r = 0; r < 4; r++) {
+      let code = 0;
+      for (let c = 0; c < 4; c++) {
+        const v = gridMatrix[r][c];
+        if (v > 0) {
+          const rank = Math.max(1, Math.min(15, Math.round(Math.log2(v)) - expShift));
+          code |= (rank & 0xf) << (c * 4);
+        }
+      }
+      rows0[r] = code;
+    }
+
+    let nodes = 0;
+    const tmpOut = new Uint16Array(4);
+    const evalRows = (rArr) => {
+      nodes++;
+      return evaluateBoard(rArr[0], rArr[1], rArr[2], rArr[3]);
+    };
+
+    const scoreRootDir = (rootDir) => {
+      const moved0 = applyMoveRows(rows0[0], rows0[1], rows0[2], rows0[3], rootDir, tmpOut);
+      if (!moved0) return null;
+      const startRows = [tmpOut[0], tmpOut[1], tmpOut[2], tmpOut[3]];
+      let beam = [{ rows: startRows, total: evalRows(startRows) }];
+
+      for (let ply = 1; ply < maxDepth; ply++) {
+        const nextMap = new Map();
+        for (const item of beam) {
+          const empties = [];
+          for (let r = 0; r < 4; r++) {
+            const row = item.rows[r];
+            for (let c = 0; c < 4; c++) {
+              if (((row >>> (c * 4)) & 0xf) === 0) empties.push([r, c]);
+            }
+          }
+          if (!empties.length) continue;
+          const picks = empties.length <= 2 ? empties : [empties[0], empties[empties.length - 1]];
+          for (const [er, ec] of picks) {
+            const sp = [item.rows[0], item.rows[1], item.rows[2], item.rows[3]];
+            sp[er] = (sp[er] | (1 << (ec * 4))) & 0xffff;
+            for (let d = 0; d < 4; d++) {
+              if (!applyMoveRows(sp[0], sp[1], sp[2], sp[3], d, tmpOut)) continue;
+              const nr0 = tmpOut[0], nr1 = tmpOut[1], nr2 = tmpOut[2], nr3 = tmpOut[3];
+              const key = `${nr0},${nr1},${nr2},${nr3}`;
+              const ev = evaluateBoard(nr0, nr1, nr2, nr3);
+              nodes++;
+              const prev = nextMap.get(key);
+              if (!prev || ev > prev.total) {
+                nextMap.set(key, { rows: [nr0, nr1, nr2, nr3], total: ev });
+              }
+            }
+          }
+        }
+        if (!nextMap.size) break;
+        beam = Array.from(nextMap.values()).sort((a, b) => b.total - a.total).slice(0, beamWidth);
+      }
+
+      if (!beam.length) return -1e9;
+      let sum = 0, wSum = 0;
+      for (let i = 0; i < Math.min(3, beam.length); i++) {
+        const w = 1 / (i + 1);
+        sum += beam[i].total * w;
+        wSum += w;
+      }
+      return sum / wSum;
+    };
+
+    let bestDir = -1, bestVal = -Infinity;
+    const dirScores = [null, null, null, null];
+    for (let d = 0; d < 4; d++) {
+      const sc = scoreRootDir(d);
+      if (sc === null) continue;
+      dirScores[d] = sc;
+      if (sc > bestVal) { bestVal = sc; bestDir = d; }
+    }
+    return {
+      bestDir,
+      dirScores,
+      depth: maxDepth,
+      beamWidth,
+      nodes,
+      elapsedMs: Number((nowMs() - t0).toFixed(1))
+    };
+  }
+
+  function runSelectedAlgo(gridMatrix, algo = "expectimax", fastArena = false, solverInst = defaultSolver, rng = Math.random, customDna = null) {
     if (gridMatrix.length !== 4 || gridMatrix.flat().some(v => v < 0)) {
       return solverInst.findBestMoveGeneral(gridMatrix);
     }
     if (algo === "expectimax_master") return solverInst.findBestMoveMaster(gridMatrix);
+    if (algo === "beam_search") return runBeamSearchMove(gridMatrix, fastArena ? 4 : 6, fastArena ? 3 : 4, solverInst);
+    if (algo === "custom_dna") return runCustomDnaMove(gridMatrix, customDna || DEFAULT_AI_DNA, fastArena ? 1 : 2);
     if (algo === "mcts") return runMctsMove(gridMatrix, fastArena ? 8 : 16, fastArena ? 14 : 20, rng);
     if (algo === "greedy") return runGreedyMove(gridMatrix, solverInst);
     if (algo === "random") return runRandomMove(gridMatrix, rng);
@@ -1311,6 +1572,14 @@
     planBestItemAction,
     encodeMatrixToRows,
     evaluateDirectionsExpectimax,
+    DEFAULT_AI_DNA,
+    AI_DNA_PRESETS,
+    sanitizeAiDna,
+    encodeAiDna,
+    decodeAiDna,
+    evalCustomDnaBoard,
+    runCustomDnaMove,
+    runBeamSearchMove,
     runMctsMove,
     runGreedyMove,
     runRandomMove,

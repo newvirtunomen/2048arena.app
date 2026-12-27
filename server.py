@@ -53,9 +53,9 @@ MAX_LIVE_ROOMS = 120
 PVP_ROOMS = {}
 PVP_ROOM_TTL = 120.0
 MAX_PVP_ROOMS = 80
-APP_VERSION = "v16.1"
-APP_VERSION_NAME = "16.1.0"
-APP_VERSION_CODE = 161
+APP_VERSION = "v17.0"
+APP_VERSION_NAME = "17.0.0"
+APP_VERSION_CODE = 170
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000
 DOWNLOADS_DIR = os.path.join(BASE_DIR, "downloads")
@@ -70,12 +70,12 @@ PVP_DISCONNECT_TIMEOUT = 25.0
 STARTED_AT = time.time()
 
 DEFAULT_APP_RELEASE_NOTES = {
-    "zh": "v16.1 正式发行加固版：完善社区广场/工坊/私聊/名片全场景举报屏蔽与黑名单解除、管理后台反馈与客服网页直回、AI 客服离线智能兜底、点赞防刷与 6 语全量补齐。",
-    "zh-TW": "v16.1 正式發行加固版：完善社區廣場/工坊/私聊/名片全場景檢舉封鎖與黑名單解除、後台回饋與客服網頁直回、AI 客服離線兜底與 6 語全量補齊。",
-    "en": "v16.1 Launch Hardening: Full UGC report/block across Plaza, Workshop, DMs & Profiles plus Unblock manager, Admin Feedback & Live Support reply inbox, resilient AI FAQ fallback, like anti-spam & complete 6-language i18n.",
-    "ja": "v16.1 正式リリース強化：広場・工房・DM・プロフィール全域の通報＆ブロック/解除管理、管理画面サポート返信、AI FAQフォールバック、6言語完全対応。",
-    "ko": "v16.1 정식 출시 강화: 광장/공방/DM/프로필 전체 신고·차단 및 차단 해제 관리, 관리자 지원 답변함, AI FAQ 폴백, 6개 국어 완전 대응.",
-    "es": "v16.1 Lanzamiento: Reporte/bloqueo UGC en Plaza, Taller, Mensajes y Perfiles + gestión de desbloqueo, bandeja de soporte admin, FAQ IA integrado y 6 idiomas completos.",
+    "zh": "v17.0 玩家创造与存档 Pro 大版本：新增工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
+    "zh-TW": "v17.0 玩家創造與存檔 Pro 大版本：新增工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊（開局預覽與人機同種 PK）、6 槽位 Pro 存檔中心（備註/鎖定/雲端同步/JSON 匯出入）及 9 項底層修復。",
+    "en": "v17.0 Creator & Save Pro Update: Stackable Workshop Rule Mutators + 1-click Remix, Beam-Expectimax & Custom AI DNA with Web Worker Genetic Evolution, Seed Studio (opening preview + AI same-seed race), 6-Slot Save Center Pro (notes, lock, Cloud Sync & JSON I/O), plus 9 deep-audit fixes.",
+    "ja": "v17.0 クリエイター＆セーブ Pro 大型更新：工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房（開局プレビュー＆AI同種対決）、6枠クラウド対応セーブセンター＆9件の安定性修正。",
+    "ko": "v17.0 크리에이터 & 세이브 Pro 업데이트: 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방(미리보기 & AI 동일 시드 대결), 6슬롯 클라우드 세이브 센터 및 9건 안정성 수정.",
+    "es": "v17.0 Actualización Creador y Guardado Pro: Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución en Web Worker, Estudio de Semillas con carrera vs IA, Centro de Guardado Pro de 6 ranuras con nube/bloqueo/JSON y 9 mejoras de estabilidad.",
 }
 
 
@@ -373,6 +373,7 @@ def push_support_to_telegram(session_id, name, category, text, msg_time):
 
 def telegram_reply_poller():
     write_log("[Telegram] Human support reply poller thread started.")
+    backoff_sec = 10.0
     while True:
         try:
             if not get_telegram_poll_enabled():
@@ -386,16 +387,17 @@ def telegram_reply_poller():
             with LOCK:
                 store = load_support_store_locked()
                 offset = store["tgUpdateOffset"]
-            url = f"https://api.telegram.org/bot{bot_token}/getUpdates?timeout=5&offset={offset}&allowed_updates=%5B%22message%22%5D"
+            url = f"https://api.telegram.org/bot{bot_token}/getUpdates?timeout=25&offset={offset}&allowed_updates=%5B%22message%22%5D"
             req = urllib.request.Request(url, method="GET")
-            with opener.open(req, timeout=12) as resp:
+            with opener.open(req, timeout=35) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
+            backoff_sec = 10.0
             if not data.get("ok"):
-                time.sleep(5.0)
+                time.sleep(8.0)
                 continue
             updates = data.get("result") or []
             if not updates:
-                time.sleep(1.5)
+                time.sleep(2.0)
                 continue
 
             max_uid = offset
@@ -483,11 +485,25 @@ def telegram_reply_poller():
                 if max_uid > store["tgUpdateOffset"]:
                     store["tgUpdateOffset"] = max_uid
                     save_support_store_locked(store)
+        except urllib.error.HTTPError as exc:
+            tok = get_telegram_config()[0]
+            safe_err = str(exc).replace(tok, "***") if tok else str(exc)
+            retry_after = 0.0
+            if exc.code == 429:
+                try:
+                    retry_after = float(exc.headers.get("Retry-After") or 0)
+                except (TypeError, ValueError):
+                    retry_after = 0.0
+            sleep_for = max(backoff_sec, retry_after + 2.0) if retry_after > 0 else backoff_sec
+            write_log(f"[Telegram] Reply poller error: {safe_err} (backoff {int(sleep_for)}s)")
+            time.sleep(sleep_for)
+            backoff_sec = min(120.0, backoff_sec * 2.0)
         except Exception as exc:
             tok = get_telegram_config()[0]
             safe_err = str(exc).replace(tok, "***") if tok else str(exc)
-            write_log(f"[Telegram] Reply poller error: {safe_err}")
-            time.sleep(6.0)
+            write_log(f"[Telegram] Reply poller error: {safe_err} (backoff {int(backoff_sec)}s)")
+            time.sleep(backoff_sec)
+            backoff_sec = min(120.0, backoff_sec * 2.0)
 
 
 def build_tg_opener(proxy_url):
@@ -1397,6 +1413,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_pvp_rankings_get()
             return
 
+        if parsed.path == "/api/saves/cloud":
+            self.handle_cloud_saves_get()
+            return
+
         if parsed.path == "/api/admin/analytics":
             self.handle_admin_analytics_get(parsed)
             return
@@ -1481,6 +1501,11 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_profile_recover_pin_post()
         elif path == "/api/auth/logout":
             self.handle_auth_logout_post()
+        elif path == "/api/saves/cloud":
+            if not self.check_rate_limit("cloud_saves", 20):
+                self.send_json(429, {"ok": False, "error": "云存档同步过于频繁，请稍后再试"})
+                return
+            self.handle_cloud_saves_post()
         elif path == "/api/ugc/report":
             if not self.check_rate_limit("ugc_report", 12):
                 self.send_json(429, {"ok": False, "error": "举报过于频繁，请稍后再试"})
@@ -2124,6 +2149,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             update_all_leaderboards_locked(old_key, action="rename", new_name=new_name)
             if old_key != new_key:
                 DB.rename_session_user(old_key, new_key)
+                DB.rename_cloud_saves(old_key, new_key)
 
             # Migrate friend chat threads & sender names
             all_threads = load_json(FRIEND_MSG_FILE, {})
@@ -2188,6 +2214,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             update_all_leaderboards_locked(key, action="delete")
             DB.revoke_session(user_key=key)
             DB.delete_user_blocks(key)
+            DB.delete_cloud_saves(key)
             DB.record_security_event("account_deleted", actor=deleted_name, ip=self.get_client_ip(), detail="User-initiated permanent deletion")
 
             all_threads = load_json(FRIEND_MSG_FILE, {})
@@ -2237,13 +2264,61 @@ class GameHandler(SimpleHTTPRequestHandler):
                 if isinstance(arr, list):
                     my_lbs[label] = [e for e in arr if isinstance(e, dict) and str(e.get("name", "")).lower() == key]
             blocks = DB.list_blocked_users(key)
+            cloud_saves = DB.get_cloud_saves(key)
         self.send_json(200, {
             "ok": True,
             "exportedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "account": export_prof,
             "blockedUsers": blocks,
+            "cloudSaves": cloud_saves,
             "leaderboards": my_lbs,
             "directMessages": my_dms,
+        })
+
+    def handle_cloud_saves_get(self):
+        raw_tok = self._get_request_session_token()
+        if not raw_tok:
+            self.send_json(401, {"ok": False, "error": "请先登录账号后再使用云存档"})
+            return
+        user_key = DB.lookup_session(hash_session_token(raw_tok))
+        if not user_key:
+            self.send_json(401, {"ok": False, "error": "登录会话已过期，请重新登录"})
+            return
+        data = DB.get_cloud_saves(user_key)
+        self.send_json(200, {"ok": True, "slots": data["slots"], "updatedAt": data["updatedAt"]})
+
+    def handle_cloud_saves_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=160000)
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "云存档数据格式无效或超出大小限制"})
+            return
+
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            ok_a, code_a, err_a, key, _ = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+
+        slots = payload.get("slots")
+        if not isinstance(slots, list):
+            self.send_json(400, {"ok": False, "error": "缺少 slots 存档列表"})
+            return
+        try:
+            saved = DB.upsert_cloud_saves(key, slots)
+        except ValueError as exc:
+            self.send_json(400, {"ok": False, "error": str(exc)})
+            return
+        self.send_json(200, {
+            "ok": True,
+            "slots": saved["slots"],
+            "updatedAt": saved["updatedAt"],
+            "count": sum(1 for s in saved["slots"] if s is not None),
         })
 
     def handle_profile_change_pin_post(self):
@@ -3162,6 +3237,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             payload.get("spawn4Prob", 0.1),
             payload.get("goalTile", 2048),
             clean_mat,
+            rules=payload.get("rules"),
         )
         self.send_json(200, {"ok": True, "level": lvl})
 

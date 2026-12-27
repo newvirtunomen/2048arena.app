@@ -112,6 +112,12 @@ class GameDatabase:
                         PRIMARY KEY (blocker_key, blocked_key)
                     );
 
+                    CREATE TABLE IF NOT EXISTS cloud_saves (
+                        user_key TEXT PRIMARY KEY,
+                        slots_json TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+
                     CREATE TABLE IF NOT EXISTS security_logs (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         event_type TEXT NOT NULL,
@@ -127,6 +133,7 @@ class GameDatabase:
                 for alter_sql in (
                     "ALTER TABLE workshop_levels ADD COLUMN likes INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE telemetry_events ADD COLUMN env TEXT NOT NULL DEFAULT 'prod'",
+                    "ALTER TABLE workshop_levels ADD COLUMN rules_json TEXT NOT NULL DEFAULT '{}'",
                 ):
                     try:
                         conn.execute(alter_sql)
@@ -369,7 +376,23 @@ class GameDatabase:
                 )
         return True
 
-    def create_workshop_level(self, author, title, board_size, spawn4_prob, goal_tile, matrix):
+    @staticmethod
+    def sanitize_workshop_rules(raw_rules):
+        if not isinstance(raw_rules, dict):
+            return {}
+        out = {}
+        for bk in ("fibonacci", "comboFreeSpawn", "gravity", "wildInterval", "mirror"):
+            if raw_rules.get(bk) is True:
+                out[bk] = True
+        try:
+            mm = int(raw_rules.get("maxMoves") or 0)
+            if 10 <= mm <= 300:
+                out["maxMoves"] = mm
+        except (TypeError, ValueError):
+            pass
+        return out
+
+    def create_workshop_level(self, author, title, board_size, spawn4_prob, goal_tile, matrix, rules=None):
         lvl_id = "ws_" + uuid.uuid4().hex[:10]
         now = int(time.time())
         clean_author = str(author or "").strip()[:16] or "匿名创作者"
@@ -378,15 +401,17 @@ class GameDatabase:
         prob4 = max(0.0, min(0.5, float(spawn4_prob if spawn4_prob is not None else 0.1)))
         goal = max(16, min(65536, int(goal_tile or 2048)))
         mat_json = json.dumps(matrix, separators=(",", ":"))
+        clean_rules = self.sanitize_workshop_rules(rules)
+        rules_json = json.dumps(clean_rules, separators=(",", ":"))
         with DB_LOCK:
             with self._connect() as conn:
                 conn.execute(
                     """
                     INSERT INTO workshop_levels
-                    (id, author, title, board_size, spawn4_prob, goal_tile, matrix_json, plays, clears, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+                    (id, author, title, board_size, spawn4_prob, goal_tile, matrix_json, rules_json, plays, clears, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
                     """,
-                    (lvl_id, clean_author, clean_title, n, prob4, goal, mat_json, now),
+                    (lvl_id, clean_author, clean_title, n, prob4, goal, mat_json, rules_json, now),
                 )
         return {
             "id": lvl_id,
@@ -396,6 +421,7 @@ class GameDatabase:
             "spawn4Prob": prob4,
             "goalTile": goal,
             "matrix": matrix,
+            "rules": clean_rules,
             "plays": 0,
             "clears": 0,
             "likes": 0,
@@ -408,7 +434,7 @@ class GameDatabase:
         with DB_LOCK:
             with self._connect() as conn:
                 rows = conn.execute(
-                    f"SELECT id, author, title, board_size, spawn4_prob, goal_tile, matrix_json, plays, clears, likes, created_at "
+                    f"SELECT id, author, title, board_size, spawn4_prob, goal_tile, matrix_json, rules_json, plays, clears, likes, created_at "
                     f"FROM workshop_levels ORDER BY {order_sql} LIMIT ?",
                     (lim,),
                 ).fetchall()
@@ -418,6 +444,10 @@ class GameDatabase:
                 mat = json.loads(r["matrix_json"])
             except Exception:
                 continue
+            try:
+                rules_raw = json.loads(r["rules_json"] or "{}")
+            except Exception:
+                rules_raw = {}
             out.append({
                 "id": r["id"],
                 "author": r["author"],
@@ -426,6 +456,7 @@ class GameDatabase:
                 "spawn4Prob": r["spawn4_prob"],
                 "goalTile": r["goal_tile"],
                 "matrix": mat,
+                "rules": self.sanitize_workshop_rules(rules_raw),
                 "plays": r["plays"],
                 "clears": r["clears"],
                 "likes": r["likes"],
@@ -650,3 +681,166 @@ class GameDatabase:
             },
             "workshopCount": workshop_count,
         }
+
+    # ---------- Cross-Device Cloud Save Slots (6-Slot Pro Saves) ----------
+    @staticmethod
+    def sanitize_save_snapshot(raw):
+        if not isinstance(raw, dict):
+            return None
+        mat = raw.get("matrix")
+        if not isinstance(mat, list) or not (3 <= len(mat) <= 6):
+            return None
+        n = len(mat)
+        clean_mat = []
+        for row in mat:
+            if not isinstance(row, list) or len(row) != n:
+                return None
+            clean_row = []
+            for cell in row:
+                try:
+                    v = int(cell)
+                except (TypeError, ValueError):
+                    return None
+                if v not in (-3, -2, -1, 0) and not (1 <= v <= 1048576):
+                    return None
+                clean_row.append(v)
+            clean_mat.append(clean_row)
+
+        def _safe_int(val, default=0, lo=0, hi=1000000000):
+            try:
+                x = int(val)
+            except (TypeError, ValueError):
+                return default
+            return max(lo, min(hi, x))
+
+        try:
+            prob4 = max(0.0, min(0.5, float(raw.get("spawn4Prob", 0.1))))
+        except (TypeError, ValueError):
+            prob4 = 0.1
+
+        valid_modes = {
+            "normal", "ranked", "speeddeath", "master", "obstacle", "endgame", "custom",
+            "roguelike", "items", "gravity", "goal", "fibonacci", "fog", "fever", "mirror",
+            "icemelt", "blackhole", "chainsurge", "goldenrush", "quantum", "magnet", "wildcard",
+        }
+        gmode = str(raw.get("gameMode", "normal")).strip().lower()
+        if gmode not in valid_modes:
+            gmode = "normal"
+
+        dir_counts = raw.get("dirCounts")
+        if isinstance(dir_counts, list) and len(dir_counts) == 4:
+            dir_counts = [_safe_int(x, 0, 0, 1000000) for x in dir_counts]
+        else:
+            dir_counts = [0, 0, 0, 0]
+
+        mode_state = raw.get("modeState")
+        if not isinstance(mode_state, dict) or len(json.dumps(mode_state, ensure_ascii=False)) > 8192:
+            mode_state = None
+        elif isinstance(mode_state.get("customRules"), dict):
+            mode_state = dict(mode_state)
+            mode_state["customRules"] = GameDatabase.sanitize_workshop_rules(mode_state.get("customRules"))
+
+        tile_meta = raw.get("tileMeta")
+        if not isinstance(tile_meta, list) or len(tile_meta) != n or len(json.dumps(tile_meta)) > 4096:
+            tile_meta = None
+
+        duel_sp4 = raw.get("duelSpawn4Override")
+        try:
+            duel_sp4_clean = max(0.0, min(0.5, float(duel_sp4))) if duel_sp4 is not None else None
+        except (TypeError, ValueError):
+            duel_sp4_clean = None
+
+        return {
+            "boardSize": n,
+            "spawn4Prob": round(prob4, 3),
+            "obstacleCount": _safe_int(raw.get("obstacleCount"), 0, 0, 36),
+            "puzzleGoal": _safe_int(raw.get("puzzleGoal"), 0, 0, 131072),
+            "puzzleTitle": str(raw.get("puzzleTitle", "")).strip()[:40],
+            "label": str(raw.get("label", "")).strip()[:28],
+            "locked": bool(raw.get("locked", False)),
+            "duelSeed": str(raw.get("duelSeed", "")).strip()[:24],
+            "duelSpawn4Override": duel_sp4_clean,
+            "duelChallenger": str(raw.get("duelChallenger", "")).strip()[:16],
+            "duelTarget": _safe_int(raw.get("duelTarget"), 0, 0, 1000000000),
+            "matrix": clean_mat,
+            "tileMeta": tile_meta,
+            "modeState": mode_state,
+            "score": _safe_int(raw.get("score"), 0, 0, 1000000000),
+            "maxTile": _safe_int(raw.get("maxTile"), 2, 1, 1048576),
+            "moves": _safe_int(raw.get("moves"), 0, 0, 1000000),
+            "mergeMoves": _safe_int(raw.get("mergeMoves"), 0, 0, 1000000),
+            "dirCounts": dir_counts,
+            "gameMode": gmode,
+            "isCustomEndgame": bool(raw.get("isCustomEndgame", False)),
+            "assistEnabledForRun": bool(raw.get("assistEnabledForRun", False)),
+            "usedAssistThisRun": bool(raw.get("usedAssistThisRun", False)),
+            "submittedThisRun": bool(raw.get("submittedThisRun", False)),
+            "gameOver": bool(raw.get("gameOver", False)),
+            "savedAt": str(raw.get("savedAt", "")).strip()[:32],
+        }
+
+    @classmethod
+    def sanitize_cloud_slots(cls, raw_slots, max_slots=6):
+        out = [None] * max_slots
+        if not isinstance(raw_slots, list):
+            return out
+        for i in range(min(max_slots, len(raw_slots))):
+            if raw_slots[i] is not None:
+                out[i] = cls.sanitize_save_snapshot(raw_slots[i])
+        return out
+
+    def get_cloud_saves(self, user_key):
+        uk = str(user_key or "").strip().lower()[:24]
+        if not uk:
+            return {"slots": [None] * 6, "updatedAt": 0}
+        with DB_LOCK:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT slots_json, updated_at FROM cloud_saves WHERE user_key = ?", (uk,)
+                ).fetchone()
+        if not row:
+            return {"slots": [None] * 6, "updatedAt": 0}
+        try:
+            parsed = json.loads(row["slots_json"])
+        except Exception:
+            parsed = [None] * 6
+        return {
+            "slots": self.sanitize_cloud_slots(parsed, 6),
+            "updatedAt": int(row["updated_at"] or 0),
+        }
+
+    def upsert_cloud_saves(self, user_key, raw_slots):
+        uk = str(user_key or "").strip().lower()[:24]
+        if not uk:
+            return {"slots": [None] * 6, "updatedAt": 0}
+        clean = self.sanitize_cloud_slots(raw_slots, 6)
+        raw_json = json.dumps(clean, ensure_ascii=False)
+        if len(raw_json.encode("utf-8")) > 120000:
+            raise ValueError("Cloud saves payload exceeds size limit")
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO cloud_saves(user_key, slots_json, updated_at) VALUES(?,?,?) "
+                    "ON CONFLICT(user_key) DO UPDATE SET slots_json=excluded.slots_json, updated_at=excluded.updated_at",
+                    (uk, raw_json, now),
+                )
+        return {"slots": clean, "updatedAt": now}
+
+    def delete_cloud_saves(self, user_key):
+        uk = str(user_key or "").strip().lower()[:24]
+        if not uk:
+            return
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM cloud_saves WHERE user_key = ?", (uk,))
+
+    def rename_cloud_saves(self, old_key, new_key):
+        ok = str(old_key or "").strip().lower()[:24]
+        nk = str(new_key or "").strip().lower()[:24]
+        if not ok or not nk or ok == nk:
+            return
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM cloud_saves WHERE user_key = ?", (nk,))
+                conn.execute("UPDATE cloud_saves SET user_key = ? WHERE user_key = ?", (nk, ok))

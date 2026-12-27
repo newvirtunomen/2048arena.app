@@ -901,6 +901,56 @@ def run_tests():
                         if orig_glm is not None:
                             os.environ["GLM_API_KEY"] = orig_glm
                     print("[PASS] 49. v16.1 SEO robots/sitemap, AI FAQ Fallback, Like Anti-Spam & Admin Support Web Reply verified")
+
+                    # 50. Player Innovation Suite: Workshop Rule Mutators persistence & sanitization
+                    c_wm, _, b_wm = req("/api/workshop", method="POST", body={
+                        "author": "RuleArchitect",
+                        "title": "Gravity Combo Lab",
+                        "spawn4Prob": 0.2,
+                        "goalTile": 1024,
+                        "matrix": [[256, 128, 64, 32], [16, 16, 8, 4], [2, 2, 0, 0], [0, 0, 0, 0]],
+                        "rules": {"comboFreeSpawn": True, "gravity": True, "maxMoves": 45, "bogusHack": True}
+                    })
+                    d_wm = json.loads(b_wm)
+                    assert c_wm == 200 and d_wm.get("ok"), f"Workshop mutator publish failed: {c_wm} {b_wm}"
+                    wm_rules = d_wm["level"].get("rules") or {}
+                    assert wm_rules == {"comboFreeSpawn": True, "gravity": True, "maxMoves": 45}, f"Rules not properly sanitized: {wm_rules}"
+                    c_wl, _, b_wl = req("/api/workshop?sort=new")
+                    d_wl = json.loads(b_wl)
+                    found_wm = next((lv for lv in d_wl.get("levels", []) if lv["id"] == d_wm["level"]["id"]), None)
+                    assert c_wl == 200 and found_wm is not None and found_wm.get("rules") == {"comboFreeSpawn": True, "gravity": True, "maxMoves": 45}, f"Persisted mutator rules mismatch: {found_wm}"
+                    print("[PASS] 50. Player Innovation Suite: Workshop Rule Mutators SQLite persistence & sanitization verified")
+
+                    # 51. v17.0 Cross-Device Cloud Saves (/api/saves/cloud) auth, 6-slot persistence, sanitization & account export/delete lifecycle
+                    c_cs401, _, _ = req("/api/saves/cloud")
+                    assert c_cs401 == 401, f"GET /api/saves/cloud without token must return 401, got {c_cs401}"
+                    c_cs_reg, _, b_cs_reg = req("/api/sync", method="POST", body={"name": "CloudSaver", "pin": "SavePass#17", "authMode": "register"})
+                    assert c_cs_reg == 200
+                    tok_cs = json.loads(b_cs_reg)["sessionToken"]
+                    sample_slots = [
+                        {
+                            "boardSize": 4, "spawn4Prob": 0.2, "score": 8840, "maxTile": 1024, "moves": 312,
+                            "gameMode": "normal", "label": "4096 Push", "locked": True, "duelSeed": "GOLD-2048",
+                            "matrix": [[1024, 512, 256, 128], [16, 32, 64, 0], [4, 2, 0, 0], [0, 0, 0, 0]],
+                            "modeState": {"customRules": {"comboFreeSpawn": True, "hack": True}}, "savedAt": "12-27 11:05"
+                        },
+                        None, None, None, None, None
+                    ]
+                    c_cp_save, _, b_cp_save = req("/api/saves/cloud", method="POST", body={"slots": sample_slots}, headers={"X-Session-Token": tok_cs})
+                    d_cp_save = json.loads(b_cp_save)
+                    assert c_cp_save == 200 and d_cp_save.get("ok") and d_cp_save.get("count") == 1, f"Cloud save POST failed: {c_cp_save} {b_cp_save}"
+                    c_cg_save, _, b_cg_save = req("/api/saves/cloud", headers={"X-Session-Token": tok_cs})
+                    d_cg_save = json.loads(b_cg_save)
+                    assert c_cg_save == 200 and len(d_cg_save.get("slots", [])) == 6
+                    s0 = d_cg_save["slots"][0]
+                    assert s0["label"] == "4096 Push" and s0["locked"] is True and s0["duelSeed"] == "GOLD-2048" and s0["modeState"]["customRules"] == {"comboFreeSpawn": True}, f"Cloud save fidelity mismatch: {s0}"
+                    # Verify account GDPR export includes cloudSaves
+                    c_exp_cs, _, b_exp_cs = req("/api/profile/export", method="POST", body={}, headers={"X-Session-Token": tok_cs})
+                    assert c_exp_cs == 200 and json.loads(b_exp_cs).get("cloudSaves", {}).get("slots", [None])[0]["label"] == "4096 Push"
+                    # Verify account deletion purges cloudSaves cleanly
+                    c_del_cs, _, _ = req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_cs})
+                    assert c_del_cs == 200 and srv_mod.DB.get_cloud_saves("cloudsaver")["slots"][0] is None
+                    print("[PASS] 51. v17.0 Cross-Device Cloud Saves (auth, 6-slot fidelity, sanitization, export & delete purge) verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

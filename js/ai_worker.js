@@ -4,7 +4,7 @@
  */
 "use strict";
 
-importScripts("/js/core.js?v=161", "/js/ai.js?v=161");
+importScripts("/js/core.js?v=170", "/js/ai.js?v=170");
 
 const Core = self.Game2048Core;
 const AI = self.Game2048AI;
@@ -17,7 +17,7 @@ function medianOf(arr) {
 }
 
 function runArenaTask(msg) {
-  const { jobId, algos = [], runsPer = 5, baseSeed = "arena-v14", depth = 2, maxMoves = 2600, timeoutMs = 45000 } = msg;
+  const { jobId, algos = [], runsPer = 5, baseSeed = "arena-v14", depth = 2, maxMoves = 2600, timeoutMs = 45000, customDna = null } = msg;
   const tStart = performance.now();
   const solverInst = new AI.SolverEngine();
   const summary = [];
@@ -67,11 +67,15 @@ function runArenaTask(msg) {
         if (algo.id === "expectimax_master") {
           const rM = solverInst.findBestMoveMaster(g);
           res = { bestDir: rM.bestDir, nodes: rM.nodes || 32 };
+        } else if (algo.id === "beam_search") {
+          res = AI.runBeamSearchMove(g, 4, 3, solverInst);
+        } else if (algo.id === "custom_dna") {
+          res = AI.runCustomDnaMove(g, customDna || AI.DEFAULT_AI_DNA, 1);
         } else if (algo.id === "expectimax") {
           const ev = AI.evaluateDirectionsExpectimax(g, Math.max(1, Math.min(3, depth)), solverInst);
           res = { bestDir: ev.bestDir, nodes: solverInst.nodes || 16 };
         } else {
-          res = AI.runSelectedAlgo(g, algo.id, true, solverInst, algoRng);
+          res = AI.runSelectedAlgo(g, algo.id, true, solverInst, algoRng, customDna);
         }
         gameMs += performance.now() - t0;
         gameNodes += Number(res.nodes || 1);
@@ -310,12 +314,137 @@ function runReplayAnalyzeTask(msg) {
   });
 }
 
+function runEvolveDnaTask(msg) {
+  const { jobId, baseDna = null, seed = "evolve-dna", generations = 2, candidates = 5, maxMoves = 380, timeoutMs = 20000 } = msg;
+  const tStart = performance.now();
+  const rng = Core.createSeededRng(`${seed}::mut`);
+  let champion = AI.sanitizeAiDna(baseDna || AI.DEFAULT_AI_DNA);
+
+  const evalDnaFitness = (dna) => {
+    let totalScore = 0, bestTile = 2;
+    for (let r = 1; r <= 2; r++) {
+      const bRng = Core.createSeededRng(`${seed}::g${r}`);
+      const g = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+      AI.simSpawn4(g, bRng);
+      AI.simSpawn4(g, bRng);
+      let sc = 0, mvCnt = 0;
+      while (mvCnt < maxMoves) {
+        const pick = AI.runCustomDnaMove(g, dna, 1);
+        if (pick.bestDir < 0) break;
+        const mv = AI.simMove4(g, pick.bestDir);
+        if (!mv.moved) break;
+        for (let rr = 0; rr < 4; rr++) g[rr] = mv.grid[rr];
+        AI.simSpawn4(g, bRng);
+        sc += mv.gained;
+        mvCnt++;
+      }
+      totalScore += sc;
+      bestTile = Math.max(bestTile, ...g.flat());
+    }
+    return { avgScore: Math.round(totalScore / 2), maxTile: bestTile };
+  };
+
+  const baseFit = evalDnaFitness(champion);
+  let bestFit = baseFit;
+  const history = [{ gen: 0, dna: champion, avgScore: bestFit.avgScore, maxTile: bestFit.maxTile }];
+  const keys = ["wEmpty", "wMono", "wSmooth", "wCorner", "wMerge"];
+
+  for (let gen = 1; gen <= Math.max(1, Math.min(4, generations)); gen++) {
+    if (performance.now() - tStart > timeoutMs) break;
+    const pool = [];
+    for (let c = 0; c < Math.max(2, Math.min(8, candidates)); c++) {
+      const mut = Object.assign({}, champion);
+      const numMut = 2 + Math.floor(rng() * 2);
+      for (let k = 0; k < numMut; k++) {
+        const fk = keys[Math.floor(rng() * keys.length)];
+        const delta = Math.round((rng() * 2 - 1) * (gen === 1 ? 45 : 25));
+        mut[fk] = Math.max(10, Math.min(200, mut[fk] + delta));
+      }
+      pool.push(AI.sanitizeAiDna(mut));
+    }
+    for (let idx = 0; idx < pool.length; idx++) {
+      if (performance.now() - tStart > timeoutMs) break;
+      self.postMessage({ type: "progress", jobId, kind: "evolve", gen, totalGens: generations, idx: idx + 1, totalCand: pool.length, bestAvg: bestFit.avgScore });
+      const fit = evalDnaFitness(pool[idx]);
+      if (fit.avgScore > bestFit.avgScore || (fit.avgScore === bestFit.avgScore && fit.maxTile > bestFit.maxTile)) {
+        champion = pool[idx];
+        bestFit = fit;
+      }
+    }
+    history.push({ gen, dna: champion, avgScore: bestFit.avgScore, maxTile: bestFit.maxTile });
+  }
+
+  self.postMessage({
+    type: "done",
+    jobId,
+    kind: "evolve",
+    baseAvg: baseFit.avgScore,
+    bestAvg: bestFit.avgScore,
+    bestMaxTile: bestFit.maxTile,
+    dna: champion,
+    dnaCode: AI.encodeAiDna(champion),
+    history,
+    elapsedMs: Math.round(performance.now() - tStart)
+  });
+}
+
+function runSeedAiTask(msg) {
+  const { jobId, seed = "2048-ARENA", spawn4Prob = 0.1, algo = "expectimax", customDna = null, maxMoves = 1400, timeoutMs = 20000 } = msg;
+  const tStart = performance.now();
+  const solverInst = new AI.SolverEngine();
+  const rng = Core.createSeededRng(seed);
+  const g = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  const prob4 = Math.max(0, Math.min(0.5, Number(spawn4Prob ?? 0.1)));
+  const spawnWithProb = (mat) => {
+    const emp = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (mat[r][c] === 0) emp.push([r, c]);
+    if (!emp.length) return false;
+    const [rr, cc] = emp[Math.floor(rng() * emp.length)];
+    mat[rr][cc] = rng() < prob4 ? 4 : 2;
+    return true;
+  };
+  spawnWithProb(g);
+  spawnWithProb(g);
+  let score = 0, moves = 0;
+  while (moves < maxMoves && performance.now() - tStart < timeoutMs) {
+    if ((moves & 31) === 0) {
+      self.postMessage({ type: "progress", jobId, kind: "seed_ai", moves, score, maxTile: Math.max(...g.flat()) });
+    }
+    let res;
+    if (algo === "expectimax_master") res = solverInst.findBestMoveMaster(g);
+    else if (algo === "beam_search") res = AI.runBeamSearchMove(g, 5, 3, solverInst);
+    else if (algo === "custom_dna") res = AI.runCustomDnaMove(g, customDna || AI.DEFAULT_AI_DNA, 1);
+    else res = AI.evaluateDirectionsExpectimax(g, 2, solverInst);
+    if (res.bestDir < 0) break;
+    const mv = AI.simMove4(g, res.bestDir);
+    if (!mv.moved) break;
+    for (let rr = 0; rr < 4; rr++) g[rr] = mv.grid[rr];
+    spawnWithProb(g);
+    score += mv.gained;
+    moves++;
+  }
+  self.postMessage({
+    type: "done",
+    jobId,
+    kind: "seed_ai",
+    seed,
+    algo,
+    score,
+    maxTile: Math.max(...g.flat()),
+    moves,
+    finalGrid: g,
+    elapsedMs: Math.round(performance.now() - tStart)
+  });
+}
+
 self.onmessage = (ev) => {
   const msg = ev.data || {};
   try {
     if (msg.type === "arena") runArenaTask(msg);
     else if (msg.type === "solver") runSolverTask(msg);
     else if (msg.type === "replay_analyze") runReplayAnalyzeTask(msg);
+    else if (msg.type === "evolve_dna") runEvolveDnaTask(msg);
+    else if (msg.type === "seed_ai") runSeedAiTask(msg);
   } catch (err) {
     self.postMessage({ type: "error", jobId: msg.jobId, error: String(err && err.message || err) });
   }

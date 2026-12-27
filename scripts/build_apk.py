@@ -32,12 +32,12 @@ LATEST_APK_DEST = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 RELEASE_META_DEST = os.path.join(DOWNLOADS_DIR, "app_release.json")
 
 DEFAULT_RELEASE_NOTES = {
-    "zh": "v16.1 正式发行加固版：补齐好友私聊与玩家名片举报拉黑、账号管理新增屏蔽名单解除、管理后台支持网页直接回复玩家反馈与客服、AI 客服内置双语离线 FAQ 兜底、点赞防刷与 6 语言全量补齐。",
-    "zh-TW": "v16.1 正式發行加固版：補齊好友私聊與玩家名片檢舉封鎖、帳號管理新增封鎖名單解除、管理後台支援網頁直接回覆玩家回饋與客服、AI 客服內建雙語離線 FAQ 兜底與 6 語言全量補齊。",
-    "en": "v16.1 Launch Hardening: Full UGC report/block across Plaza, Workshop, DMs & Profiles plus Unblock manager, Admin Feedback & Live Support web reply inbox, resilient bilingual AI FAQ fallback, like anti-spam & complete 6-language i18n.",
-    "ja": "v16.1 正式リリース強化：広場・工房・DM・プロフィール全域の通報＆ブロック/解除管理、管理画面サポート返信、AI FAQフォールバック、6言語完全対応。",
-    "ko": "v16.1 정식 출시 강화: 광장/공방/DM/프로필 전체 신고·차단 및 차단 해제 관리, 관리자 지원 답변함, AI FAQ 폴백, 6개 국어 완전 대응.",
-    "es": "v16.1 Lanzamiento: Reporte/bloqueo UGC en Plaza, Taller, Mensajes y Perfiles + gestión de desbloqueo, bandeja de soporte admin, FAQ IA integrado y 6 idiomas completos.",
+    "zh": "v17.0 玩家创造与存档 Pro 大版本：新增工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
+    "zh-TW": "v17.0 玩家創造與存檔 Pro 大版本：新增工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊（開局預覽與人機同種 PK）、6 槽位 Pro 存檔中心（備註/鎖定/雲端同步/JSON 匯出入）及 9 項底層修復。",
+    "en": "v17.0 Creator & Save Pro Update: Stackable Workshop Rule Mutators + 1-click Remix, Beam-Expectimax & Custom AI DNA with Web Worker Genetic Evolution, Seed Studio (opening preview + AI same-seed race), 6-Slot Save Center Pro (notes, lock, Cloud Sync & JSON I/O), plus 9 deep-audit fixes.",
+    "ja": "v17.0 クリエイター＆セーブ Pro 大型更新：工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房（開局プレビュー＆AI同種対決）、6枠クラウド対応セーブセンター＆9件の安定性修正。",
+    "ko": "v17.0 크리에이터 & 세이브 Pro 업데이트: 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방(미리보기 & AI 동일 시드 대결), 6슬롯 클라우드 세이브 센터 및 9건 안정성 수정.",
+    "es": "v17.0 Actualización Creador y Guardado Pro: Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución en Web Worker, Estudio de Semillas con carrera vs IA, Centro de Guardado Pro de 6 ranuras con nube/bloqueo/JSON y 9 mejoras de estabilidad.",
 }
 
 

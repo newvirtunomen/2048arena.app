@@ -5696,3 +5696,333 @@ body.fx-lite .tile-svg-blackhole {
   border-color: rgba(226, 171, 39, 0.72);
   background-image: linear-gradient(125deg, rgba(226, 171, 39, 0.12) 0%, transparent 55%);
 }
+
+/* =========================================================
+ * Player Innovation Suite: Workshop Mutators, AI DNA Designer & Seed Studio
+ * ========================================================= */
+.mutator-panel {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mutator-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mutator-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mutator-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.mutator-chip input {
+  accent-color: var(--btn-bg);
+  margin: 0;
+}
+.mutator-chip.is-on {
+  border-color: var(--btn-bg);
+  background: rgba(237, 194, 46, 0.16);
+}
+.mutator-moves-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.ws-mut-tag {
+  background: rgba(14, 165, 233, 0.14);
+  color: var(--text-strong);
+  border: 1px solid rgba(14, 165, 233, 0.36);
+}
+
+/* AI DNA Designer (#labPaneDna) */
+.dna-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.dna-sliders-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.dna-slider-row {
+  display: grid;
+  grid-template-columns: 118px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.dna-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--btn-bg);
+}
+.dna-slider-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.dna-code-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dna-evolve-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1.5px dashed var(--btn-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.dna-evolve-log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-main);
+}
+.lb-tabs.lb-tabs-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 480px) {
+  .lb-tabs.lb-tabs-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Upgraded 6-Slot Pro Save Manager */
+.save-auto-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1.5px dashed var(--btn-bg);
+}
+.save-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.save-toolbar .btn,
+.save-toolbar .btn-sec {
+  padding: 5px 9px;
+  font-size: 11.5px;
+}
+#saveModal .save-slot-list {
+  max-height: 44vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.save-slot-card.is-locked {
+  border-color: rgba(217, 119, 6, 0.55);
+  background: rgba(245, 158, 11, 0.06);
+}
+.save-slot-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.save-rename-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+.save-rename-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 7px;
+  font-size: 11.5px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-strong);
+}
+.save-slot-card .save-slot-btns {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.save-slot-card .save-slot-btns button {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+@media (max-width: 480px) {
+  .save-auto-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Seed Studio Modal (#seedStudioModal) & In-Game Seed Chip */
+.seed-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.seed-opts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.seed-curated-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.seed-curated-btn {
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+.seed-curated-btn:hover {
+  border-color: var(--btn-bg);
+  transform: translateY(-1px);
+}
+.seed-curated-btn strong {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.seed-curated-btn span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.seed-preview-wrap {
+  display: grid;
+  grid-template-columns: 122px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.seed-preview-board {
+  width: 116px;
+  height: 116px;
+  padding: 5px;
+  border-radius: 9px;
+  background: var(--board-bg);
+  display: grid;
+  gap: 4px;
+}
+.seed-preview-cell {
+  border-radius: 4px;
+  background: var(--cell-bg);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.seed-preview-cell.v-2 { background: var(--t2-bg); color: var(--t2-fg); }
+.seed-preview-cell.v-4 { background: var(--t4-bg); color: var(--t4-fg); }
+.seed-preview-cell.v-1 { background: var(--t2-bg); color: var(--t2-fg); }
+.seed-spawn-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.seed-spawn-pill {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+}
+.seed-spawn-pill.is-4 {
+  border-color: #d97706;
+  background: rgba(245, 158, 11, 0.18);
+}
+.seed-ai-card {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.seed-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 175px;
+  overflow-y: auto;
+}
+.seed-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+}
+.seed-hud-chip {
+  cursor: pointer;
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+}
+@media (max-width: 440px) {
+  .seed-curated-grid,
+  .seed-opts-row { grid-template-columns: 1fr; }
+  .seed-preview-wrap { grid-template-columns: 1fr; justify-items: center; }
+  .dna-slider-row { grid-template-columns: 94px 1fr 40px; font-size: 11px; }
+}

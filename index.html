@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>2048 Arena</title>
-  <link rel="stylesheet" href="/css/app.css?v=161" />
+  <link rel="stylesheet" href="/css/app.css?v=170" />
 </head>
 <body>
   <div id="a11yLiveRegion" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;"></div>
@@ -30,7 +30,7 @@
     <section class="view-section" id="loginView" aria-label="游戏账号登录页">
       <div class="login-gate-wrap">
         <div class="login-gate-topbar">
-          <span class="lb-mode-tag" style="font-size:11.5px;">2048 Arena · v16.1</span>
+          <span class="lb-mode-tag" style="font-size:11.5px;">2048 Arena · v17.0</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <button class="btn-sec" id="gateNoticeBtn" type="button" style="padding:4px 9px;font-size:11.5px;" data-i18n="noticeTitle">更新公告</button>
             <select class="btn-sec" id="gateLangBtn" aria-label="Language" style="padding:4px 7px;font-size:11.5px;cursor:pointer;">
@@ -62,7 +62,7 @@
             </div>
             <div class="login-gate-status-row" id="gateStatusRow"></div>
             <button class="btn" id="gateEnterLobbyBtn" data-i18n="gateEnterLobbyBtn" type="button" style="width:100%;padding:12px 16px;font-size:15px;">进入游戏大厅 →</button>
-            <button class="btn-sec" id="gateQuickPlayBtn" type="button" style="width:100%;padding:10px 14px;font-size:13.5px;font-weight:700;">⚡ 快速开一局经典</button>
+            <button class="btn-sec" id="gateQuickPlayBtn" data-i18n="gateQuickPlayBtn" type="button" style="width:100%;padding:10px 14px;font-size:13.5px;font-weight:700;">⚡ 快速开一局经典</button>
             <div style="text-align:center;margin-top:2px;">
               <button class="footer-link" id="gateSwitchAccountLink" data-i18n="gateSwitchLink" type="button">切换其他账号 / 重新登录</button>
             </div>
@@ -82,7 +82,7 @@
             </div>
 
             <div class="auth-field-group" id="gateRecoveryField" style="display:none;">
-              <label class="auth-field-label" for="gateRecoveryInput">8 位账号恢复码（XXXX-XXXX）</label>
+              <label class="auth-field-label" for="gateRecoveryInput" data-i18n="authRecCodeLbl">8 位账号恢复码（XXXX-XXXX）</label>
               <input class="lb-input" id="gateRecoveryInput" type="text" maxlength="12" placeholder="输入注册时保存的 8 位恢复码" style="text-transform:uppercase;font-family:ui-monospace,monospace;" />
             </div>
 
@@ -138,7 +138,7 @@
         <div class="home-hero-top">
           <div class="home-badge logo-grid" aria-label="2048 Arena"><span>2</span><span>0</span><span>4</span><span>8</span></div>
           <div class="home-title-group">
-            <h1 class="home-title">2048 Arena <span class="lb-mode-tag" style="font-size:11px;vertical-align:middle;">v16.1</span></h1>
+            <h1 class="home-title">2048 Arena <span class="lb-mode-tag" style="font-size:11px;vertical-align:middle;">v17.0</span></h1>
             <p class="home-sub">合并相同数字，合成不设上限</p>
           </div>
         </div>
@@ -256,17 +256,28 @@
             <span class="mode-card-arrow"><svg class="ui-ico" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>
           </button>
 
-          <button class="mode-card" id="startEndgamePuzzleBtn" type="button">
+          <button class="mode-card bento-half" id="startEndgamePuzzleBtn" type="button">
             <div class="mode-card-left">
               <div class="mode-icon">
                 <svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
               </div>
               <div>
                 <div class="mode-card-title" data-i18n="m_endgame">残局工坊</div>
-                <div class="mode-card-desc" data-i18n="m_endgame_desc">8 大官方残局关卡与社区玩家工坊</div>
+                <div class="mode-card-desc" data-i18n="m_endgame_desc">官方残局与玩家规则工坊</div>
               </div>
             </div>
-            <span class="mode-card-arrow"><svg class="ui-ico" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>
+          </button>
+
+          <button class="mode-card bento-half" id="openSeedStudioBtn" type="button" style="border-color:rgba(16,185,129,0.55);">
+            <div class="mode-card-left">
+              <div class="mode-icon" style="color:#059669;">
+                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="M12 12C12 7 7 4 3 4c0 5 3 8 9 8Z"/><path d="M12 12c0-5 5-8 9-8 0 5-3 8-9 8Z"/></svg>
+              </div>
+              <div>
+                <div class="mode-card-title" data-i18n="m_seed_studio">种子工坊</div>
+                <div class="mode-card-desc" data-i18n="m_seed_studio_desc">自定义种子 · 开局预览 · 人机同种 PK</div>
+              </div>
+            </div>
           </button>
         </div>
 
@@ -376,6 +387,19 @@
               </div>
             </div>
           </button>
+
+          <button class="mode-card" id="competeSeedStudioBtn" type="button" style="border-color:rgba(16,185,129,0.55);">
+            <div class="mode-card-left">
+              <div class="mode-icon" style="color:#059669;">
+                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="M12 12C12 7 7 4 3 4c0 5 3 8 9 8Z"/><path d="M12 12c0-5 5-8 9-8 0 5-3 8-9 8Z"/></svg>
+              </div>
+              <div>
+                <div class="mode-card-title" data-i18n="m_seed_studio">种子工坊 · 同种竞速与人机对比</div>
+                <div class="mode-card-desc" data-i18n="m_seed_studio_desc">自定义种子 · 开局预览 · 人机同种 PK</div>
+              </div>
+            </div>
+            <span class="mode-card-arrow"><svg class="ui-ico" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span>
+          </button>
         </div>
 
         <div class="mod-action-grid">
@@ -401,7 +425,8 @@
             支持固定随机种子复现的 Expectimax、UCB1-MCTS、Greedy 与 Random 批量评测，提供均值/中位数/达成率对比图与 JSON/CSV 导出，以及带 95% 置信区间的残局蒙特卡洛概率求解器。
           </p>
           <div class="mod-action-grid">
-            <button class="btn" id="modOpenLabArenaBtn" type="button" data-i18n="labBtnArena" style="padding:10px 12px;font-size:13px;">⚔️ 算法竞技场评测</button>
+            <button class="btn" id="modOpenLabDnaBtn" type="button" data-i18n="labBtnDna" style="grid-column:1 / -1;padding:10px 12px;font-size:13px;">🧬 自定义 AI 策略 DNA &amp; 自动进化</button>
+            <button class="btn-sec" id="modOpenLabArenaBtn" type="button" data-i18n="labBtnArena" style="padding:10px 12px;font-size:13px;">⚔️ 算法竞技场评测</button>
             <button class="btn-sec" id="modOpenLabSolverBtn" type="button" data-i18n="labBtnSolver" style="padding:10px 12px;font-size:13px;">🎯 残局概率求解器</button>
             <button class="btn-sec" id="modOpenAiLabBtn" type="button" data-i18n="labBtnEval" style="padding:9px 12px;font-size:12.5px;">📊 实时局势与走法教练</button>
             <button class="btn-sec" id="modReplayLabBtn" type="button" data-i18n="labBtnReplay" style="padding:9px 12px;font-size:12.5px;">🎬 历史对局复盘库</button>
@@ -491,7 +516,7 @@
               <button class="footer-link" id="homeHapticBtn" type="button">震动：开</button>
               <button class="footer-link" id="homeShortcutsBtn" type="button">快捷键</button>
               <button class="footer-link" id="homeReplayBtn" type="button">回放库</button>
-              <button class="footer-link" id="homeNoticeBtn" type="button">更新日志 v16.1</button>
+              <button class="footer-link" id="homeNoticeBtn" type="button">更新日志 v17.0</button>
             </div>
           </div>
         </details>
@@ -533,9 +558,9 @@
             </div>
           </div>
           <div class="ranked-fair-pills">
-            <span class="ranked-fair-pill">0 AI / 0 撤销</span>
-            <span class="ranked-fair-pill">防重放反作弊</span>
-            <span class="ranked-fair-pill">5 大官方榜单</span>
+            <span class="ranked-fair-pill" data-i18n="rkFairNoAi">0 AI / 0 撤销</span>
+            <span class="ranked-fair-pill" data-i18n="rkFairAntiCheat">防重放反作弊</span>
+            <span class="ranked-fair-pill" data-i18n="rkFairFiveBoards">5 大官方榜单</span>
           </div>
         </div>
         <div class="ranked-stat-strip">
@@ -599,16 +624,16 @@
 
         <div class="ranked-board-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <strong style="font-size:13.5px;color:var(--text-strong);" id="rkBoardHeading">实时全服前 5 强</strong>
-            <button class="btn-sec" id="rkRefreshBoardBtn" type="button" style="padding:3px 8px;font-size:11px;">刷新</button>
+            <strong style="font-size:13.5px;color:var(--text-strong);" id="rkBoardHeading" data-i18n="rkBoardHeading">实时全服前 5 强</strong>
+            <button class="btn-sec" id="rkRefreshBoardBtn" data-i18n="rkRefreshBtn" type="button" style="padding:3px 8px;font-size:11px;">刷新</button>
           </div>
           <div class="ranked-board-tabs" id="rankedLiveTabs">
-            <button class="ranked-board-tab active" type="button" data-rk-board="normal">总榜</button>
-            <button class="ranked-board-tab" type="button" data-rk-board="daily">今日榜</button>
-            <button class="ranked-board-tab" type="button" data-rk-board="weekly">周榜</button>
-            <button class="ranked-board-tab" type="button" data-rk-board="blitz">60s 限时</button>
-            <button class="ranked-board-tab" type="button" data-rk-board="speeddeath">极速死局</button>
-            <button class="ranked-board-tab" type="button" data-rk-board="pvp">1v1 Elo</button>
+            <button class="ranked-board-tab active" type="button" data-rk-board="normal" data-i18n="rkTabAll">总榜</button>
+            <button class="ranked-board-tab" type="button" data-rk-board="daily" data-i18n="rkTabDaily">今日榜</button>
+            <button class="ranked-board-tab" type="button" data-rk-board="weekly" data-i18n="rkTabWeekly">周榜</button>
+            <button class="ranked-board-tab" type="button" data-rk-board="blitz" data-i18n="rkTabBlitz">60s 限时</button>
+            <button class="ranked-board-tab" type="button" data-rk-board="speeddeath" data-i18n="rkTabSpeed">极速死局</button>
+            <button class="ranked-board-tab" type="button" data-rk-board="pvp" data-i18n="rkTabPvp">1v1 Elo</button>
           </div>
           <div class="ranked-top5-list" id="rankedTop5List">
             <div class="lb-empty" style="padding:14px 0;">正在加载实时榜...</div>
@@ -711,7 +736,7 @@
         <div id="pauseOverlay" class="pause-overlay" role="dialog" aria-modal="true" aria-label="Game Paused">
           <div class="pause-card">
             <h3 data-i18n="pauseTitle">游戏已暂停</h3>
-            <p style="font-size:12px;color:var(--text-muted);margin:0;" id="pauseSubInfo">计时与输入已暂停</p>
+            <p style="font-size:12px;color:var(--text-muted);margin:0;" id="pauseSubInfo" data-i18n="pauseSubInfo">计时与输入已暂停</p>
             <button class="btn" id="pauseResumeBtn" type="button" data-i18n="pauseResume">继续游戏</button>
             <button class="btn-sec" id="pauseRestartBtn" type="button" data-i18n="pauseRestart">重新开始</button>
             <button class="btn-sec" id="pauseSettingsBtn" type="button" data-i18n="pauseSettings">规则与快捷键</button>
@@ -754,6 +779,8 @@
             <button class="secret-btn" id="secretStepBtn">单步</button>
             <select class="theme-select" id="secretAlgoSelect" style="padding:3px 6px;font-size:11.5px;">
               <option value="expectimax_master">Expectimax 大师 (Depth 3-5)</option>
+              <option value="beam_search">Beam-Expectimax 束搜索 (Depth 4)</option>
+              <option value="custom_dna">自定义策略 DNA (我的 AI)</option>
               <option value="expectimax" selected>Expectimax 标准</option>
               <option value="mcts">UCB1-MCTS 蒙特卡洛</option>
               <option value="greedy">Greedy 贪心</option>
@@ -841,7 +868,7 @@
         <div class="share-tip" id="syncTip" style="text-align:left;min-height:14px;"></div>
       </div>
 
-      <div id="statsTierCard" style="padding:10px 12px;border-radius:11px;background:var(--score-bg);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:6px;"></div>
+      <div id="statsTierCard" style="padding:10px 12px;border-radius:11px;background:var(--bg-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:6px;"></div>
 
       <div>
         <div class="stats-section-title" data-i18n="stSecHistory">历史总览</div>
@@ -959,7 +986,34 @@
 
       <div class="editor-board" id="editorBoard"></div>
       <div class="share-tip" id="editorBoardHealth" style="text-align:center;min-height:15px;font-weight:700;"></div>
-      <div class="editor-hint" data-i18n="edHint">可自由组合棋盘大小、出 4 概率、障碍块与数字方块（自定义对局不计入常规榜）</div>
+      <div class="editor-hint" data-i18n="edHint">可自由组合棋盘大小、出 4 概率、障碍块、数字方块与规则词条（自定义对局不计入常规榜）</div>
+
+      <div class="mutator-panel" id="editorMutatorPanel">
+        <div class="mutator-head">
+          <div class="stats-section-title" style="margin:0;" data-i18n="edMutHead">玩家规则词条（自由叠加创造原创玩法）</div>
+          <button class="preset-btn" id="edMutRandomBtn" type="button" data-i18n="edMutRandomBtn">🎲 随机规则组合</button>
+        </div>
+        <div class="mutator-grid">
+          <label class="mutator-chip"><input type="checkbox" id="edMutFib" /><span data-i18n="mutFib">🌀 斐波那契合并</span></label>
+          <label class="mutator-chip"><input type="checkbox" id="edMutComboFree" /><span data-i18n="mutComboFree">⚡ 双消免出块</span></label>
+          <label class="mutator-chip"><input type="checkbox" id="edMutGravity" /><span data-i18n="mutGravity">🧲 周期重力(6步)</span></label>
+          <label class="mutator-chip"><input type="checkbox" id="edMutWild" /><span data-i18n="mutWild">★ 定时百搭(12步)</span></label>
+          <label class="mutator-chip"><input type="checkbox" id="edMutMirror" /><span data-i18n="mutMirror">🔮 镜像反转(8步)</span></label>
+          <label class="mutator-moves-wrap">
+            <span data-i18n="mutMaxMoves">⏳ 步数限制</span>
+            <select class="theme-select" id="edMutMaxMoves" style="padding:3px 6px;font-size:11.5px;">
+              <option value="0" data-i18n="mutUnlimited">不限</option>
+              <option value="15">15</option>
+              <option value="25">25</option>
+              <option value="40">40</option>
+              <option value="60">60</option>
+              <option value="100">100</option>
+              <option value="150">150</option>
+              <option value="200">200</option>
+            </select>
+          </label>
+        </div>
+      </div>
 
       <div class="lb-submit-bar">
         <input class="lb-input" id="workshopTitleInput" data-i18n-placeholder="workshopTitlePh" type="text" maxlength="28" placeholder="关卡标题（发布到社区工坊时填写）" />
@@ -1213,20 +1267,31 @@
     </div>
   </div>
 
-  <!-- 7. Save / Load Slots Modal -->
+  <!-- 7. Upgraded 6-Slot Pro Save / Load & Cloud Sync Modal -->
   <div class="modal-backdrop" id="saveModal">
-    <div class="modal-dialog">
+    <div class="modal-dialog" style="width:min(520px,95vw);max-height:90vh;overflow-y:auto;">
       <div class="modal-head">
-        <span data-i18n="saveModalTitle">存档管理（自动存档 + 3 个手动槽位）</span>
+        <span data-i18n="saveModalTitle">存档中心（实时自动存档 + 6 槽位 + 云端同步）</span>
         <button class="modal-close" data-close="saveModal">×</button>
+      </div>
+
+      <div id="saveAutoCard" class="save-auto-card" style="display:none;"></div>
+
+      <div class="save-toolbar">
+        <button class="btn" id="saveQuickBtn" type="button" data-i18n="saveQuickBtn">⚡ 快捷存入空槽</button>
+        <button class="btn-sec" id="saveCloudPushBtn" type="button" data-i18n="saveCloudPushBtn">☁️ 上传云端</button>
+        <button class="btn-sec" id="saveCloudPullBtn" type="button" data-i18n="saveCloudPullBtn">☁️ 拉取云端</button>
+        <button class="btn-sec" id="saveExportAllBtn" type="button" data-i18n="saveExportAllBtn">⬇ 导出全部</button>
+        <button class="btn-sec" id="saveImportJsonBtn" type="button" data-i18n="saveImportJsonBtn">⬆ 导入 JSON</button>
+        <input id="saveImportFileInput" type="file" accept="application/json,.json" style="display:none;" />
       </div>
 
       <div class="save-slot-list" id="saveSlotList"></div>
 
       <div class="lb-rules">
         <strong data-i18n="saveRulesHead">存档说明：</strong><br />
-        <span data-i18n="saveRule1">1. 单盘游戏每步自动实时存档，刷新或关闭页面重开后可在主页「继续上次对局」。</span><br />
-        <span data-i18n="saveRule2">2. 3 个手动槽位可随时存入、覆盖、读取或删除局面（限时/每日/3D/双盘对战不支持手动存档，保障公平）。</span>
+        <span data-i18n="saveRule1">1. 单盘游戏每步自动实时存档，支持一键恢复或转存至 6 个手动槽位，完整保留种子与规则词条。</span><br />
+        <span data-i18n="saveRule2">2. 支持自定义存档备注、🔒 加锁防误覆盖、单槽/全量 JSON 导入导出，以及登录后跨设备云存档同步（限时/每日/3D/双盘对战不支持手动存档）。</span>
       </div>
 
       <div class="share-tip" id="saveTip" style="text-align:left;min-height:14px;"></div>
@@ -1285,7 +1350,7 @@
         </div>
 
         <div class="auth-field-group" id="authRecoveryField" style="display:none;">
-          <label class="auth-field-label" for="authRecoveryInput">8 位账号恢复码（XXXX-XXXX）</label>
+          <label class="auth-field-label" for="authRecoveryInput" data-i18n="authRecCodeLbl">8 位账号恢复码（XXXX-XXXX）</label>
           <input class="lb-input" id="authRecoveryInput" type="text" maxlength="12" placeholder="输入注册时保存的 8 位恢复码" style="text-transform:uppercase;font-family:ui-monospace,monospace;" />
         </div>
 
@@ -1406,7 +1471,7 @@
         <span data-i18n="shortcutsTitle">快捷键与当前玩法规则</span>
         <button class="modal-close" data-close="shortcutsModal">×</button>
       </div>
-      <div id="shortcutsModeRuleBox" style="padding:8px 10px;border-radius:10px;background:var(--score-bg);border:1px solid var(--border-subtle);font-size:12px;line-height:1.5;color:var(--text-main);"></div>
+      <div id="shortcutsModeRuleBox" style="padding:8px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);font-size:12px;line-height:1.5;color:var(--text-main);"></div>
       <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13px;align-items:center;">
         <kbd style="padding:3px 7px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border);font-weight:700;">↑ ↓ ← → / WASD</kbd><span data-i18n="sc_move">移动并合并方块</span>
         <kbd style="padding:3px 7px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border);font-weight:700;">F</kbd><span data-i18n="sc_zen">一键切换极简专注模式（Zen Mode）</span>
@@ -1433,7 +1498,7 @@
         <span><span data-i18n="questsTitle">每日任务与荣誉称号</span> <span class="lb-mode-tag" id="questStarBadge">⭐ 0</span></span>
         <button class="modal-close" data-close="questsModal">×</button>
       </div>
-      <div id="checkInBox" style="padding:9px 11px;border-radius:11px;background:var(--score-bg);border:1px solid var(--border-subtle);margin:6px 0 10px;display:flex;flex-direction:column;gap:7px;"></div>
+      <div id="checkInBox" style="padding:9px 11px;border-radius:11px;background:var(--bg-subtle);border:1px solid var(--border-subtle);margin:6px 0 10px;display:flex;flex-direction:column;gap:7px;"></div>
       <div style="font-size:12px;color:var(--text-muted);" id="questDayHint">每日零点自动刷新 3 项悬赏任务，真实对局实时累计进度。</div>
       <div id="questListBox" style="display:flex;flex-direction:column;gap:8px;margin:8px 0 12px;"></div>
       <div style="font-size:13px;font-weight:800;color:var(--text-dark);margin-bottom:6px;" data-i18n="titleCatalogHead">荣誉称号图鉴（消耗星辉解锁 · 全服榜单与名片实时展示）</div>
@@ -1482,7 +1547,7 @@
         </div>
       </div>
       <div id="tipPaneKofi" style="display:none;flex-direction:column;gap:9px;">
-        <div style="padding:12px;border-radius:12px;background:var(--score-bg);border:1px solid var(--border-subtle);font-size:12.5px;line-height:1.6;color:var(--text-main);" data-i18n="tipKofiIntro">在 Ko-fi 请作者喝杯咖啡并留言支持（一次性打赏 0% 平台抽成，支持 PayPal 与国际卡）。</div>
+        <div style="padding:12px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border-subtle);font-size:12.5px;line-height:1.6;color:var(--text-main);" data-i18n="tipKofiIntro">在 Ko-fi 请作者喝杯咖啡并留言支持（一次性打赏 0% 平台抽成，支持 PayPal 与国际卡）。</div>
         <a class="btn tip-kofi-btn" id="tipKofiLink" href="https://ko-fi.com/newvirtunom" target="_blank" rel="noopener noreferrer" data-i18n="tipGoKofi">前往 Ko-fi 请喝咖啡 →</a>
         <div style="display:flex;gap:8px;">
           <button class="btn-sec" id="tipKofiCopyBtn" type="button" style="flex:1;" data-i18n="tipKofiCopyBtn">复制 Ko-fi 链接</button>
@@ -1563,7 +1628,7 @@
         <div class="share-tip" id="humanTip" data-i18n="humanTipDefault" style="text-align:left;min-height:14px;">消息直达作者 Telegram，作者回复将自动同步到本窗口</div>
 
         <div class="fb-mail-bar" style="flex-wrap:wrap;gap:6px;">
-          <span style="font-size:11.5px;">直联作者：<code>newvirtunomen@gmail.com</code> · <code>@newvirtunom</code></span>
+          <span style="font-size:11.5px;"><span data-i18n="chatDirectAuthor">直联作者：</span><code>newvirtunomen@gmail.com</code> · <code>@newvirtunom</code></span>
           <div style="display:flex;gap:5px;">
             <button class="btn-sec" id="humanCopyMailBtn" data-i18n="humanCopyMailBtn" type="button" style="padding:3px 7px;font-size:11px;">复制邮箱</button>
             <a class="btn-sec" href="https://t.me/newvirtunom" target="_blank" rel="noopener noreferrer" style="padding:3px 7px;font-size:11px;text-decoration:none;">Telegram</a>
@@ -1589,7 +1654,7 @@
         <input class="lb-input" id="playerSearchInput" type="text" maxlength="16" placeholder="全服搜玩家（留空看活跃榜单玩家）..." data-i18n-placeholder="playerSearchPh" />
         <button class="btn-sec" id="playerSearchBtn" type="button" style="flex-shrink:0;">全服搜索</button>
       </div>
-      <div id="playerSearchResults" style="display:none;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;padding:6px;border-radius:10px;background:var(--score-bg);border:1px solid var(--border-subtle);"></div>
+      <div id="playerSearchResults" style="display:none;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;padding:6px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);"></div>
       <div class="share-tip" id="friendsTip" style="text-align:left;min-height:14px;"></div>
 
       <div class="save-slot-list" id="friendsListWrap" style="max-height:44vh;overflow-y:auto;"></div>
@@ -1653,7 +1718,7 @@
           <button class="btn-sec" id="specRefreshBtn" data-i18n="specRefreshBtn" type="button" style="padding:4px 10px;font-size:12px;">刷新大厅</button>
         </div>
         <div class="save-slot-list" id="specRoomsList" style="max-height:46vh;overflow-y:auto;"></div>
-        <div class="share-tip" id="specLobbyTip" style="text-align:left;min-height:14px;">进入任意正在进行的对局即可实时围观棋盘与喝彩互动</div>
+        <div class="share-tip" id="specLobbyTip" data-i18n="specLobbyTip" style="text-align:left;min-height:14px;">进入任意正在进行的对局即可实时围观棋盘与喝彩互动</div>
       </div>
 
       <div id="specWatchView" style="display:none;flex-direction:column;gap:10px;">
@@ -1685,7 +1750,7 @@
         </div>
 
         <div class="spec-cheer-feed" id="specCheerFeed">
-          <span style="color:var(--text-muted);">点击上方按钮为主播加油喝彩~</span>
+          <span style="color:var(--text-muted);" data-i18n="specCheerHint">点击上方按钮为主播加油喝彩~</span>
         </div>
 
         <div class="modal-actions" style="flex-wrap:wrap;gap:8px;">
@@ -1718,9 +1783,9 @@
         </div>
 
         <div class="spec-stats-row">
-          <div class="spec-stat-box"><span>当前分数</span><strong id="replayScoreVal">0</strong></div>
-          <div class="spec-stat-box"><span>当前最大块</span><strong id="replayMaxVal">2</strong></div>
-          <div class="spec-stat-box"><span>播放速率</span><strong id="replaySpeedLabel">1×</strong></div>
+          <div class="spec-stat-box"><span data-i18n="replayScoreLbl">当前分数</span><strong id="replayScoreVal">0</strong></div>
+          <div class="spec-stat-box"><span data-i18n="replayMaxLbl">当前最大块</span><strong id="replayMaxVal">2</strong></div>
+          <div class="spec-stat-box"><span data-i18n="replaySpeedLbl">播放速率</span><strong id="replaySpeedLabel">1×</strong></div>
         </div>
 
         <div class="spec-board" id="replayBoardGrid"></div>
@@ -1736,7 +1801,7 @@
         </div>
 
         <div class="replay-speed-row">
-          <span style="font-size:11.5px;color:var(--text-muted);">速率：</span>
+          <span style="font-size:11.5px;color:var(--text-muted);" data-i18n="replaySpeedPrefix">速率：</span>
           <button class="replay-speed-btn" type="button" data-replay-speed="0.5">0.5×</button>
           <button class="replay-speed-btn active" type="button" data-replay-speed="1">1×</button>
           <button class="replay-speed-btn" type="button" data-replay-speed="2">2×</button>
@@ -1747,7 +1812,7 @@
 
         <div class="share-tip" id="replayTip" style="text-align:left;min-height:14px;">拖动进度条可自由定位任意一步，支持保存至本地回放库或导出 JSON 文件</div>
 
-        <div id="replayAnalysisBox" style="display:none;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:var(--score-bg);border:1px solid var(--border-subtle);font-size:12px;"></div>
+        <div id="replayAnalysisBox" style="display:none;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);font-size:12px;"></div>
 
         <div class="modal-actions" style="flex-wrap:wrap;">
           <button class="btn-sec" id="replayBranchPlayBtn" data-i18n="replayBranchPlayBtn" type="button">🎮 从此步续玩</button>
@@ -1965,10 +2030,11 @@
         </div>
       </div>
 
-      <div class="lb-tabs">
+      <div class="lb-tabs lb-tabs-4">
         <button class="lb-tab active" id="labTabEval" data-i18n="labTabEval" type="button">实时局势与走法</button>
         <button class="lb-tab" id="labTabArena" data-i18n="labTabArena" type="button">算法竞技场</button>
         <button class="lb-tab" id="labTabSolver" data-i18n="labTabSolver" type="button">残局求解器</button>
+        <button class="lb-tab" id="labTabDna" data-i18n="labTabDna" type="button">🧬 AI 策略工坊</button>
       </div>
 
       <!-- Pane 1: Real-time Board Evaluation & Move Coach -->
@@ -2002,6 +2068,8 @@
         <div class="spec-meta-bar" style="flex-wrap:wrap;gap:8px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;">
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkMaster" /> Master (Depth 3-5)</label>
+            <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkBeam" /> Beam-Expectimax</label>
+            <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkCustomDna" /> Custom DNA</label>
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkExpectimax" checked /> Expectimax</label>
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkMcts" checked /> UCB1-MCTS</label>
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkGreedy" checked /> Greedy</label>
@@ -2019,7 +2087,7 @@
           </div>
         </div>
 
-        <div class="lab-adv-only" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:6px 8px;border-radius:8px;background:var(--score-bg);">
+        <div class="lab-adv-only" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:6px 8px;border-radius:8px;background:var(--bg-subtle);">
           <label style="display:inline-flex;align-items:center;gap:5px;">
             <span data-i18n="labSeedLabel">固定种子</span>
             <input class="lb-input" id="arenaSeedInput" type="text" maxlength="24" value="arena-v14" style="width:110px;padding:3px 7px;font-size:11.5px;" />
@@ -2089,7 +2157,7 @@
           </div>
         </div>
 
-        <div class="lab-adv-only" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:6px 8px;border-radius:8px;background:var(--score-bg);">
+        <div class="lab-adv-only" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:6px 8px;border-radius:8px;background:var(--bg-subtle);">
           <label style="display:inline-flex;align-items:center;gap:5px;">
             <span data-i18n="labSeedLabel">固定种子</span>
             <input class="lb-input" id="solverSeedInput" type="text" maxlength="24" value="solver-v14" style="width:110px;padding:3px 7px;font-size:11.5px;" />
@@ -2118,6 +2186,116 @@
           <button class="btn-sec" data-close="aiLabModal" type="button">关闭</button>
         </div>
       </div>
+
+      <!-- Pane 4: Player Custom AI Heuristic DNA Designer & Web Worker Evolutionary Optimizer -->
+      <div id="labPaneDna" style="display:none;flex-direction:column;gap:9px;">
+        <div class="share-tip" style="text-align:left;" data-i18n="dnaIntro">自由调校 5 维启发权重，打造你的专属 AI 流派；支持导出 DNA 代码分享给好友，或交给 Web Worker 自动进化！</div>
+        <div class="dna-preset-row">
+          <button class="preset-btn" type="button" data-dna-preset="balanced" data-i18n="dnaPresetBalanced">⚖️ 均衡流</button>
+          <button class="preset-btn" type="button" data-dna-preset="aggressive" data-i18n="dnaPresetAggro">🔥 激进合块流</button>
+          <button class="preset-btn" type="button" data-dna-preset="survival" data-i18n="dnaPresetSurvive">🛡️ 极限求生流</button>
+          <button class="preset-btn" type="button" data-dna-preset="snake" data-i18n="dnaPresetSnake">🐍 死守蛇形流</button>
+        </div>
+        <div class="dna-sliders-box">
+          <label class="dna-slider-row"><span data-i18n="dnaWEmpty">空格生存权重</span><input id="dnaWEmpty" type="range" min="0" max="200" step="5" value="100" /><span class="dna-slider-val" id="dnaWEmptyVal">100%</span></label>
+          <label class="dna-slider-row"><span data-i18n="dnaWMono">单调蛇形权重</span><input id="dnaWMono" type="range" min="0" max="200" step="5" value="110" /><span class="dna-slider-val" id="dnaWMonoVal">110%</span></label>
+          <label class="dna-slider-row"><span data-i18n="dnaWSmooth">相邻平滑权重</span><input id="dnaWSmooth" type="range" min="0" max="200" step="5" value="100" /><span class="dna-slider-val" id="dnaWSmoothVal">100%</span></label>
+          <label class="dna-slider-row"><span data-i18n="dnaWCorner">大数锚角权重</span><input id="dnaWCorner" type="range" min="0" max="200" step="5" value="130" /><span class="dna-slider-val" id="dnaWCornerVal">130%</span></label>
+          <label class="dna-slider-row"><span data-i18n="dnaWMerge">连消合并权重</span><input id="dnaWMerge" type="range" min="0" max="200" step="5" value="100" /><span class="dna-slider-val" id="dnaWMergeVal">100%</span></label>
+        </div>
+        <div class="dna-code-bar">
+          <input class="lb-input" id="dnaCodeInput" type="text" maxlength="36" value="DNA-100-110-100-130-100" style="flex:1;min-width:165px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;" />
+          <button class="btn-sec" id="dnaCopyCodeBtn" type="button" data-i18n="dnaCopyCode" style="padding:6px 10px;font-size:12px;">复制代码</button>
+          <button class="btn-sec" id="dnaApplyCodeBtn" type="button" data-i18n="dnaApplyCode" style="padding:6px 10px;font-size:12px;">导入应用</button>
+        </div>
+        <div class="dna-evolve-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:12.5px;" data-i18n="dnaEvolveHead">🧬 Web Worker 遗传自动进化</strong>
+            <div style="display:flex;gap:6px;">
+              <button class="btn" id="dnaEvolveBtn" type="button" data-i18n="dnaEvolveBtn" style="padding:5px 11px;font-size:12px;">一键进化 (2 代)</button>
+              <button class="btn-sec" id="dnaEvolveStopBtn" type="button" data-i18n="labStopBtn" style="padding:5px 9px;font-size:12px;display:none;">停止</button>
+            </div>
+          </div>
+          <div class="share-tip" id="dnaEvolveStatus" style="text-align:left;min-height:15px;" data-i18n="dnaEvolveHint">在固定种子对局中自动变异并筛选更强基因，找到更高分权重并自动应用。</div>
+          <div class="dna-evolve-log" id="dnaEvolveLog"></div>
+        </div>
+        <div class="modal-actions" style="flex-wrap:wrap;gap:6px;">
+          <button class="btn" id="dnaUseLiveBtn" type="button" data-i18n="dnaUseLiveBtn">▶ 设为实盘 AI</button>
+          <button class="btn-sec" id="dnaBenchBtn" type="button" data-i18n="dnaBenchBtn">⚔️ 进入竞技场 PK</button>
+          <button class="btn-sec" data-close="aiLabModal" data-i18n="closeBtn" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 20.5 Seed Studio Modal (Rich Deterministic Seed Ecosystem) -->
+  <div class="modal-backdrop" id="seedStudioModal" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="width:min(520px,95vw);max-height:90vh;overflow-y:auto;">
+      <div class="modal-head">
+        <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span data-i18n="seedStudioTitle">🌱 种子工坊 · 确定性同种挑战</span>
+          <span class="lb-mode-tag">Mulberry32 PRNG</span>
+        </span>
+        <button class="modal-close" data-close="seedStudioModal" aria-label="关闭">×</button>
+      </div>
+
+      <div class="seed-input-row">
+        <input class="lb-input" id="seedStudioInput" type="text" maxlength="24" value="GOLD-2048" placeholder="输入任意字母/数字/词组作为种子..." data-i18n-placeholder="seedInputPh" style="flex:1;min-width:150px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;" />
+        <button class="btn-sec" id="seedRandomBtn" type="button" data-i18n="seedRandomBtn" style="padding:7px 11px;font-size:12px;">🎲 随机</button>
+      </div>
+
+      <div class="seed-opts-row">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--text-muted);">
+          <span data-i18n="seedModeLbl">适用玩法模式</span>
+          <select class="theme-select" id="seedModeSelect" style="padding:6px 8px;font-size:12px;">
+            <option value="normal" data-i18n="seedModeNormal">经典 4×4</option>
+            <option value="blitz" data-i18n="seedModeBlitz">限时冲刺 60s</option>
+            <option value="speeddeath" data-i18n="seedModeSpeed">极速死局</option>
+            <option value="master5" data-i18n="seedModeMaster5">大师 5×5</option>
+            <option value="fibonacci" data-i18n="seedModeFib">斐波那契 4×4</option>
+          </select>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--text-muted);">
+          <span data-i18n="seedProb4Lbl">生成数字 4 概率</span>
+          <select class="theme-select" id="seedProb4Select" style="padding:6px 8px;font-size:12px;">
+            <option value="10" selected>10% (标准)</option>
+            <option value="20">20% (高节奏)</option>
+            <option value="30">30% (四块风暴)</option>
+          </select>
+        </label>
+      </div>
+
+      <div>
+        <div class="stats-section-title" data-i18n="seedCuratedHead">精选特色种子（一键体验）</div>
+        <div class="seed-curated-grid" id="seedCuratedGrid"></div>
+      </div>
+
+      <div>
+        <div class="stats-section-title" data-i18n="seedPreviewHead">确定性开局与前 8 步出块预览</div>
+        <div class="seed-preview-wrap">
+          <div class="seed-preview-board" id="seedPreviewBoard"></div>
+          <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
+            <div style="font-size:12px;font-weight:800;color:var(--text-strong);" id="seedPreviewMeta">Seed: GOLD-2048</div>
+            <div style="font-size:11px;color:var(--text-muted);" data-i18n="seedNextSpawnsLbl">后续 8 次固定出块序列（人机完全一致）：</div>
+            <div class="seed-spawn-strip" id="seedPreviewSpawns"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn" id="seedStartRunBtn" type="button" data-i18n="seedStartRunBtn" style="flex:1;min-width:130px;">▶ 启动此种子对局</button>
+        <button class="btn-sec" id="seedCopyLinkBtn" type="button" data-i18n="seedCopyLinkBtn">🔗 复制战书链接</button>
+        <button class="btn-sec" id="seedRunAiBtn" type="button" data-i18n="seedRunAiBtn">🤖 AI 跑同种对比</button>
+        <button class="btn-sec" id="seedStopAiBtn" type="button" data-i18n="labStopBtn" style="display:none;">停止</button>
+      </div>
+
+      <div class="seed-ai-card" id="seedAiResultCard" style="display:none;"></div>
+      <div class="share-tip" id="seedStudioTip" style="text-align:left;min-height:14px;"></div>
+
+      <div>
+        <div class="stats-section-title" data-i18n="seedHistoryHead">我的种子战绩记录（点击重打或与 AI PK）</div>
+        <div class="seed-history-list" id="seedHistoryList"></div>
+      </div>
     </div>
   </div>
 
@@ -2144,24 +2322,24 @@
         <button class="btn-sec" id="pvpJoinBtn" data-i18n="pvpJoinBtn" type="button" style="flex-shrink:0;">加入房间</button>
       </div>
       <button class="btn-sec" id="pvpPlayBotBtn" data-i18n="pvpPlayBotBtn" type="button" style="width:100%;margin-top:2px;">🤖 无人在线？一键匹配 AI 陪练机器人</button>
-      <div class="share-tip" id="pvpLobbyTip" style="text-align:left;min-height:16px;">创建房间后可复制专属邀请链接发给好友，点开链接直接进房开战！</div>
+      <div class="share-tip" id="pvpLobbyTip" data-i18n="pvpLobbyTipDefault" style="text-align:left;min-height:16px;">创建房间后可复制专属邀请链接发给好友，点开链接直接进房开战！</div>
       <div style="border-top:1px solid var(--border-subtle);padding-top:8px;display:flex;flex-direction:column;gap:5px;">
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;color:var(--text-strong);">
           <span data-i18n="pvpEloRankTitle">🏆 1v1 真人 Elo 排位榜</span>
-          <button class="btn-sec" id="pvpEloRefreshBtn" type="button" style="padding:2px 8px;font-size:11px;">刷新</button>
+          <button class="btn-sec" id="pvpEloRefreshBtn" data-i18n="rkRefreshBtn" type="button" style="padding:2px 8px;font-size:11px;">刷新</button>
         </div>
         <div id="pvpEloRankList" style="max-height:130px;overflow-y:auto;font-size:12px;display:flex;flex-direction:column;gap:4px;"></div>
       </div>
     </div>
   </div>
 
-  <script src="/js/core.js?v=161"></script>
-  <script src="/js/ai.js?v=161"></script>
-  <script src="/js/sound.js?v=161"></script>
-  <script src="/js/i18n.js?v=161"></script>
-  <script src="/js/art.js?v=161"></script>
-  <script src="/js/avatar.js?v=161"></script>
-  <script src="/js/quests.js?v=161"></script>
+  <script src="/js/core.js?v=170"></script>
+  <script src="/js/ai.js?v=170"></script>
+  <script src="/js/sound.js?v=170"></script>
+  <script src="/js/i18n.js?v=170"></script>
+  <script src="/js/art.js?v=170"></script>
+  <script src="/js/avatar.js?v=170"></script>
+  <script src="/js/quests.js?v=170"></script>
   <script>
     (() => {
       "use strict";
@@ -2213,8 +2391,8 @@
       const STORAGE_SEEN_NOTICE = "game2048_seen_notice_v1";
       const STORAGE_FRIENDS_LOCAL = "game2048_friends_local_v1";
       const NATIVE_API_ORIGIN = "https://2048.terrier-adder.ts.net";
-      const NATIVE_APP_VERSION_CODE = 161;
-      const NATIVE_APP_VERSION_NAME = "16.1.0";
+      const NATIVE_APP_VERSION_CODE = 170;
+      const NATIVE_APP_VERSION_NAME = "17.0.0";
       const IS_PLAY_STORE_BUILD = Boolean(window.__PLAY_STORE_BUILD__);
       const STORAGE_DISMISSED_APP_VER = "game2048_dismissed_app_ver_v1";
       const IS_CAPACITOR_APP = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -2267,13 +2445,13 @@
       }
 
       const APP_ANNOUNCEMENT = {
-        version: "v16.1",
+        version: "v17.0",
         date: "2026-12-27",
         items: [
-          "<strong>社区安全与正式上线全链路加固</strong>：好友私聊与玩家名片补齐一键「举报」「拉黑」，账号管理新增「屏蔽名单」支持随时解除屏蔽；举报自动附带摘录内容，广场与工坊点赞加入服务端与本地双重防刷。",
-          "<strong>客服与意见反馈体验升级</strong>：管理后台新增「玩家反馈与在线客服收件箱」支持网页直接实时回复玩家；AI 客服内建双语智能 FAQ 兜底（不再受外部接口波动影响）；Bug 反馈支持勾选附带版本与屏幕诊断信息。",
-          "<strong>专属「冲榜中心」与 AI/肉鸽大升级</strong>：纯手打冲榜大厅一键直达五大榜单、肉鸽净合分 + 15 步冷却重平衡、工具栏显性 AI 助手开关 + 置换表 Expectimax 大师（Depth 3-5）、登录/注册分离与 8 位恢复码找回。",
-          "<strong>6 国语言与发行合规完善</strong>：补齐 AI 实验室/竞技/名片/反馈全部 6 语词条，更新隐私政策与服务条款至 v16.1，新增 OpenGraph 分享预览与 robots.txt / sitemap.xml。"
+          "<strong>玩家原创工坊升级（规则词条 + 一键 Remix）</strong>：自定义模式新增 6 项可叠加规则词条（斐波那契 / 双消免出块 / 周期重力 / 定时百搭 / 镜像反转 / 步数限制）与随机规则生成，支持持久化发布至社区工坊、筛选规则变体及一键「改编 / Remix」二次创作！",
+          "<strong>AI 实验室大进化（Beam 搜索 + 自定义 AI DNA + 遗传进化）</strong>：新增 Beam-Expectimax 束搜索（Depth 4）与玩家 5 维启发权重自定义流派，支持 DNA 代码分享及 Web Worker 2 代遗传自动进化并直接上场实盘或竞技场 PK！",
+          "<strong>🌱 种子工坊（Seed Studio）全面开放</strong>：支持任意词组种子、6 大精选种子、开局 2 块与前 8 步出块预览、Web Worker 人机同种跑分对比、跨模式种子（经典 / 60s 限时 / 极速死局 / 5×5 / 斐波那契）与历史战绩追踪。",
+          "<strong>存档中心 Pro 全面升级 + 9 项底层修复</strong>：扩容至 6 个手动槽位，新增实时自动存档直览与转存、自定义备注、🔒 加锁防误删、种子与词条完整保留、单槽/全量 JSON 导入导出与跨设备 SQLite 云存档同步；同时修复 1v1 PvP 同种随机流、浅色主题高对比度、备份脱敏等 9 项底层隐患。"
         ]
       };
 
@@ -3420,15 +3598,51 @@
       const FIB_SEQ = (window.Game2048Core && window.Game2048Core.FIB_SEQ) || [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711, 28657, 46368, 75025, 121393, 196418, 317811, 514229];
       const FIB_POW_MAP = (window.Game2048Core && window.Game2048Core.FIB_POW_MAP) || [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192];
 
+      function sanitizeCustomRules(raw) {
+        if (!raw || typeof raw !== "object") return {};
+        const out = {};
+        for (const k of ["fibonacci", "comboFreeSpawn", "gravity", "wildInterval", "mirror"]) {
+          if (raw[k]) out[k] = true;
+        }
+        const mm = Math.floor(Number(raw.maxMoves || 0));
+        if (Number.isFinite(mm) && mm >= 10 && mm <= 300) out.maxMoves = mm;
+        return out;
+      }
+
+      function hasActiveCustomRules() {
+        return Boolean(state.customRules && Object.keys(state.customRules).length > 0);
+      }
+
+      function isFibonacciRuleActive() {
+        return state.gameMode === "fibonacci" || Boolean(state.customRules && state.customRules.fibonacci);
+      }
+
+      function isMirrorRuleActive() {
+        return (state.gameMode === "mirror" || Boolean(state.customRules && state.customRules.mirror)) && Boolean(state.mirrorInverted);
+      }
+
+      function formatRuleBadges(rules, isEn) {
+        const r = sanitizeCustomRules(rules);
+        const out = [];
+        if (r.fibonacci) out.push(isEn ? "🌀 Fib" : "🌀 斐波那契");
+        if (r.comboFreeSpawn) out.push(isEn ? "⚡ 2+ FreeSpawn" : "⚡ 双消免出");
+        if (r.gravity) out.push(isEn ? "🧲 Gravity" : "🧲 重力");
+        if (r.wildInterval) out.push(isEn ? "★ Wild 12m" : "★ 百搭");
+        if (r.mirror) out.push(isEn ? "🔮 Mirror" : "🔮 镜像");
+        if (r.maxMoves) out.push(isEn ? `⏳ ≤${r.maxMoves}m` : `⏳ 限${r.maxMoves}步`);
+        return out;
+      }
+
       function getMergeResult(a, b) {
+        const effMode = isFibonacciRuleActive() ? "fibonacci" : state.gameMode;
         if (window.Game2048Core && typeof window.Game2048Core.getMergeResult === "function") {
-          return window.Game2048Core.getMergeResult(a, b, state.gameMode);
+          return window.Game2048Core.getMergeResult(a, b, effMode);
         }
         if (a === -3 && b === -3) return 64;
         if (a === -3 && b > 0 && b <= 512) return b * 2;
         if (b === -3 && a > 0 && a <= 512) return a * 2;
         if (a <= 0 || b <= 0) return 0;
-        if (state.gameMode === "fibonacci") {
+        if (effMode === "fibonacci") {
           if (a === 1 && b === 1) return 2;
           const ia = FIB_SEQ.indexOf(a);
           const ib = FIB_SEQ.indexOf(b);
@@ -3439,7 +3653,7 @@
       }
 
       function mapColorKeyVal(val) {
-        if (state.gameMode === "fibonacci" && val > 0) {
+        if (isFibonacciRuleActive() && val > 0) {
           const idx = FIB_SEQ.indexOf(val);
           if (idx >= 0) return idx < FIB_POW_MAP.length ? FIB_POW_MAP[idx] : 16384;
         }
@@ -3597,7 +3811,7 @@
         const [r, c] = empties[Math.floor(rand() * empties.length)];
         const prob4 = Math.max(0, Math.min(0.5, Number(state.spawn4Prob ?? 0.1)));
         let val = rand() < prob4 ? 4 : 2;
-        if (state.gameMode === "fibonacci") {
+        if (isFibonacciRuleActive()) {
           val = rand() < 0.85 ? 1 : 2;
         } else if (state.gameMode === "roguelike" && (state.rogueMinSpawn || 2) >= 4) {
           const baseMin = Math.max(4, Number(state.rogueMinSpawn || 4));
@@ -3674,7 +3888,8 @@
           magnetCountdown: state.magnetCountdown ?? 8,
           magnetPulls: state.magnetPulls || 0,
           wildCountdown: state.wildCountdown ?? 12,
-          wildMerges: state.wildMerges || 0
+          wildMerges: state.wildMerges || 0,
+          customRules: state.customRules ? Object.assign({}, state.customRules) : {}
         };
       }
 
@@ -3726,8 +3941,9 @@
         state.magnetPulls = Number(ms.magnetPulls || 0);
         state.wildCountdown = Number(ms.wildCountdown ?? 12);
         state.wildMerges = Number(ms.wildMerges || 0);
+        state.customRules = sanitizeCustomRules(ms.customRules);
         if (elBoardStage) {
-          elBoardStage.classList.toggle("mirror-active", state.gameMode === "mirror" && state.mirrorInverted);
+          elBoardStage.classList.toggle("mirror-active", isMirrorRuleActive());
           elBoardStage.classList.toggle("fever-active", state.gameMode === "fever" && state.feverLeft > 0);
         }
       }
@@ -4342,7 +4558,7 @@
         const pill = document.getElementById("swipeDirPill");
         if (!pill) return;
         const arrows = ["↑", "↓", "←", "→", "⇪", "⇩"];
-        const isMirror = state.gameMode === "mirror" && state.mirrorInverted;
+        const isMirror = isMirrorRuleActive();
         pill.textContent = isMirror ? `🔮 ${arrows[dir] || ""}` : (arrows[dir] || "");
         pill.classList.toggle("mirror", Boolean(isMirror));
         pill.classList.add("show");
@@ -4584,7 +4800,13 @@
           localStorage.setItem(STORAGE_BEST, String(state.bestScore));
         }
 
-        spawnRandomTile();
+        if (state.customRules && state.customRules.comboFreeSpawn && comboMerges >= 2) {
+          if (maxMergedPos) {
+            spawnTilePopup(maxMergedPos.r, maxMergedPos.c, isEnUi() ? "⚡ FREE SPAWN!" : "⚡ 双消免出块!", "#38bdf8", 1.05);
+          }
+        } else {
+          spawnRandomTile();
+        }
 
         let curMax = 0;
         for (let r = 0; r < N; r++) {
@@ -4865,8 +5087,15 @@
         state.isCustomEndgame = opts.isCustomEndgame !== undefined ? Boolean(opts.isCustomEndgame) : true;
         state.endgameAssistEnabled = opts.assistEnabled !== undefined ? Boolean(opts.assistEnabled) : true;
         state.gameMode = opts.mode || "custom";
+        state.customRules = sanitizeCustomRules(opts.rules);
+        state.gravityDir = 1;
+        state.gravityCountdown = 6;
+        state.wildCountdown = 12;
+        state.mirrorInverted = false;
+        state.mirrorCountdown = 8;
         state.seededRng = null;
         state.duelSeed = "";
+        state.duelSpawn4Override = null;
         state.duelTarget = 0;
         state.undoStack = [];
         state.usedAssistThisRun = false;
@@ -4935,10 +5164,18 @@
         const urgent = left <= 10;
         const isEn = isEnUi();
         elModeHudBar.classList.add("show");
+        const seedChip = state.duelSeed
+          ? `<button class="hud-chip hud-chip-btn seed-hud-chip" type="button" data-open-seed="${escapeHtml(state.duelSeed)}">🌱 ${escapeHtml(state.duelSeed)}</button>`
+          : "";
         elModeHudBar.innerHTML = `<div class="hud-row">
           <span class="hud-chip" style="${urgent ? "background:rgba(220,38,38,0.16);color:#b91c1c;border-color:rgba(220,38,38,0.45);" : ""}">${isEn ? `⏱ ${left.toFixed(1)}s left` : `⏱ 剩余 ${left.toFixed(1)} 秒`}</span>
+          ${seedChip}
           <span style="font-size:12px;color:var(--text-muted);">${state.blitzDurationSec === 60 ? (isEn ? "60s Lightning Blitz (Ranked)" : "60秒闪电冲刺（计入限时榜）") : (isEn ? "180s Endurance Rush" : "180秒极限竞速")}</span>
         </div>`;
+        const sBtn = elModeHudBar.querySelector("[data-open-seed]");
+        if (sBtn && typeof openSeedStudioModal === "function") {
+          sBtn.addEventListener("click", () => openSeedStudioModal(sBtn.getAttribute("data-open-seed")));
+        }
       }
       function startBlitzTimer() {
         stopBlitzTimer();
@@ -5027,30 +5264,38 @@
         finalizeRunAnalytics();
         setHiddenAi(false);
         hideHint();
+        state.customRules = {};
         const isStandard = state.gameMode === "normal" || state.gameMode === "daily" || state.gameMode === "speeddeath" || state.gameMode === "blitz";
         if (isStandard) {
           state.boardSize = 4;
-          state.spawn4Prob = 0.1;
+          state.spawn4Prob = (state.duelSeed && typeof state.duelSpawn4Override === "number")
+            ? Math.max(0, Math.min(0.5, state.duelSpawn4Override))
+            : 0.1;
           state.obstacleCount = 0;
           state.puzzleGoal = 0;
           state.puzzleTitle = "";
+        } else if (state.duelSeed && typeof state.duelSpawn4Override === "number") {
+          state.spawn4Prob = Math.max(0, Math.min(0.5, state.duelSpawn4Override));
         }
+        const seedEligibleMode = ["normal", "blitz", "speeddeath", "master", "fibonacci", "obstacle"].includes(state.gameMode);
         if (state.gameMode === "daily") {
           const dayKey = state.dailyDateKey || (window.Game2048Core ? window.Game2048Core.getTodayKey() : "today");
           state.dailyDateKey = dayKey;
           state.duelSeed = "";
+          state.duelSpawn4Override = null;
           state.duelChallenger = "";
           state.duelTarget = 0;
           state.duelBeaten = false;
           state.seededRng = window.Game2048Core ? window.Game2048Core.createSeededRng("daily-" + dayKey) : null;
           state.assistEnabledForRun = false;
-        } else if (state.duelSeed && state.gameMode === "normal") {
+        } else if (state.duelSeed && seedEligibleMode) {
           state.dailyDateKey = "";
           state.duelBeaten = false;
           state.seededRng = window.Game2048Core ? window.Game2048Core.createSeededRng(state.duelSeed) : null;
         } else {
           state.dailyDateKey = "";
           state.duelSeed = "";
+          state.duelSpawn4Override = null;
           state.duelChallenger = "";
           state.duelTarget = 0;
           state.duelBeaten = false;
@@ -5248,7 +5493,7 @@
         const dirEnMap = ["↑ Up", "↓ Down", "← Left", "→ Right", "⇪ Layer Up", "⇩ Layer Down"];
         const dirTxt = isEn ? (dirEnMap[res.bestDir] || "") : (ALL_DIR_LABELS[res.bestDir] || DIR_LABELS[res.bestDir] || "");
         const invDirMap = [1, 0, 3, 2];
-        const mirrorKeyNote = (state.gameMode === "mirror" && state.mirrorInverted && res.bestDir >= 0 && res.bestDir <= 3)
+        const mirrorKeyNote = (isMirrorRuleActive() && res.bestDir >= 0 && res.bestDir <= 3)
           ? (isEn
               ? ` · Mirror active: press ${dirEnMap[invDirMap[res.bestDir]]}`
               : ` · 镜像颠倒中请按 ${ALL_DIR_LABELS[invDirMap[res.bestDir]]}`)
@@ -5986,6 +6231,56 @@
         });
       }
 
+      function getEditorMutatorRules() {
+        const raw = {
+          fibonacci: Boolean(document.getElementById("edMutFib") && document.getElementById("edMutFib").checked),
+          comboFreeSpawn: Boolean(document.getElementById("edMutComboFree") && document.getElementById("edMutComboFree").checked),
+          gravity: Boolean(document.getElementById("edMutGravity") && document.getElementById("edMutGravity").checked),
+          wildInterval: Boolean(document.getElementById("edMutWild") && document.getElementById("edMutWild").checked),
+          mirror: Boolean(document.getElementById("edMutMirror") && document.getElementById("edMutMirror").checked),
+          maxMoves: Number((document.getElementById("edMutMaxMoves") && document.getElementById("edMutMaxMoves").value) || 0)
+        };
+        return sanitizeCustomRules(raw);
+      }
+
+      function syncEditorMutatorChips() {
+        document.querySelectorAll("#editorMutatorPanel .mutator-chip").forEach(chip => {
+          const inp = chip.querySelector("input[type='checkbox']");
+          chip.classList.toggle("is-on", Boolean(inp && inp.checked));
+        });
+      }
+
+      function setEditorMutatorRules(rules) {
+        const r = sanitizeCustomRules(rules);
+        const map = { edMutFib: "fibonacci", edMutComboFree: "comboFreeSpawn", edMutGravity: "gravity", edMutWild: "wildInterval", edMutMirror: "mirror" };
+        for (const [id, k] of Object.entries(map)) {
+          const el = document.getElementById(id);
+          if (el) el.checked = Boolean(r[k]);
+        }
+        const mm = document.getElementById("edMutMaxMoves");
+        if (mm) mm.value = String(r.maxMoves || 0);
+        syncEditorMutatorChips();
+      }
+
+      document.querySelectorAll("#editorMutatorPanel input[type='checkbox']").forEach(inp => {
+        inp.addEventListener("change", syncEditorMutatorChips);
+      });
+      const elEdMutRandomBtn = document.getElementById("edMutRandomBtn");
+      if (elEdMutRandomBtn) {
+        elEdMutRandomBtn.addEventListener("click", () => {
+          const flags = ["fibonacci", "comboFreeSpawn", "gravity", "wildInterval", "mirror"];
+          const picked = {};
+          const shuffled = flags.slice().sort(() => Math.random() - 0.5);
+          const count = 2 + Math.floor(Math.random() * 2);
+          for (let i = 0; i < count; i++) picked[shuffled[i]] = true;
+          if (Math.random() < 0.45) {
+            const movePool = [25, 40, 60, 100];
+            picked.maxMoves = movePool[Math.floor(Math.random() * movePool.length)];
+          }
+          setEditorMutatorRules(picked);
+        });
+      }
+
       document.getElementById("startEndgameBtn").addEventListener("click", () => {
         sound.unlock();
         const liveMat = getShareDisplayMatrix();
@@ -5995,6 +6290,7 @@
         document.querySelectorAll("[data-ed-size]").forEach(btn => {
           btn.classList.toggle("active", Number(btn.getAttribute("data-ed-size")) === editorSize);
         });
+        setEditorMutatorRules(state.customRules || {});
         syncEditorProbUI();
         renderEditorPalette();
         renderEditorBoard();
@@ -6026,6 +6322,7 @@
         loadCustomMatrix(editorMatrix, {
           mode: "custom",
           spawn4Prob: editorProb4,
+          rules: getEditorMutatorRules(),
           isCustomEndgame: true
         });
         document.getElementById("editorModal").classList.remove("open");
@@ -6275,6 +6572,7 @@
         if (modalEl.id === "friendChatModal" && typeof stopDmPolling === "function") stopDmPolling();
         if (modalEl.id === "replayModal" && typeof stopReplayPlayback === "function") stopReplayPlayback();
         if (modalEl.id === "aiLabModal" && typeof cancelAiLabTasks === "function") cancelAiLabTasks();
+        if (modalEl.id === "seedStudioModal" && typeof stopSeedAiBenchmark === "function") stopSeedAiBenchmark();
         return true;
       }
 
@@ -6825,7 +7123,8 @@
       }
 
       async function openLeaderboardModal(preferBoard = state.gameMode, friendsOnly = false) {
-        activeLbBoard = preferBoard === "speeddeath" ? "speeddeath" : (preferBoard === "daily" ? "daily" : "normal");
+        const validBoards = ["normal", "daily", "weekly", "blitz", "speeddeath"];
+        activeLbBoard = validBoards.includes(preferBoard) ? preferBoard : "normal";
         if (elLbFriendsOnlyToggle) elLbFriendsOnlyToggle.checked = Boolean(friendsOnly);
         elLbNameInput.value = localStorage.getItem(STORAGE_LB_NAME) || "";
         updateLbTabsAndRules();
@@ -6884,6 +7183,8 @@
                 ? "Hints, Undo & Easter Egg disabled — eligible for global leaderboards!"
                 : "禁用提示、撤销与隐藏彩蛋，纯手动成绩可提交上榜！",
               onSelect: () => {
+                state.duelSeed = "";
+                state.duelSpawn4Override = null;
                 state.gameMode = targetMode;
                 state.assistEnabledForRun = false;
                 resetGame();
@@ -6898,6 +7199,8 @@
                 ? "Enables Hint, Undo & AI Lab — scores will not enter leaderboards."
                 : "启用提示、撤销与隐藏彩蛋/算法实验室，本局成绩无法进入排行榜",
               onSelect: () => {
+                state.duelSeed = "";
+                state.duelSpawn4Override = null;
                 state.gameMode = targetMode;
                 state.assistEnabledForRun = true;
                 resetGame();
@@ -6963,6 +7266,8 @@
               title: isEn ? "60s Lightning Blitz (Ranked)" : "60 秒闪电冲刺（计入全服限时榜）",
               desc: isEn ? "Pure manual, no assist — push your max score in 1 minute!" : "纯手打、禁辅助，一分钟内极限手速冲高分！",
               onSelect: () => {
+                state.duelSeed = "";
+                state.duelSpawn4Override = null;
                 state.gameMode = "blitz";
                 state.blitzDurationSec = 60;
                 state.assistEnabledForRun = false;
@@ -6974,6 +7279,8 @@
               title: isEn ? "180s Endurance Rush (3 Min)" : "180 秒极限竞速（3 分钟）",
               desc: isEn ? "More breathing room to build 1024 / 2048 under time pressure!" : "更充裕的运营时间，挑战 3 分钟内合成 1024 / 2048！",
               onSelect: () => {
+                state.duelSeed = "";
+                state.duelSpawn4Override = null;
                 state.gameMode = "blitz";
                 state.blitzDurationSec = 180;
                 state.assistEnabledForRun = false;
@@ -7575,9 +7882,10 @@
           const isEnBk = isEnUi();
           const tip = document.getElementById("backupTip");
           const dump = { exportedAt: new Date().toISOString(), app: "2048", items: {} };
+          const SECRET_BACKUP_KEYS = new Set([STORAGE_SYNC_CREDS, STORAGE_SESSION_TOKEN, STORAGE_SUPPORT_SID]);
           for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && (k.startsWith("game2048_") || k.startsWith("cyber2048_")) && k !== STORAGE_SYNC_CREDS) {
+            if (k && (k.startsWith("game2048_") || k.startsWith("cyber2048_")) && !SECRET_BACKUP_KEYS.has(k)) {
               dump.items[k] = localStorage.getItem(k);
             }
           }
@@ -7614,8 +7922,9 @@
               throw new Error(isEnBk ? "Invalid 2048 backup file." : "不是有效的 2048 备份文件");
             }
             let cnt = 0;
+            const SECRET_IMPORT_KEYS = new Set([STORAGE_SYNC_CREDS, STORAGE_SESSION_TOKEN, STORAGE_SUPPORT_SID]);
             for (const [k, v] of Object.entries(parsed.items)) {
-              if ((k.startsWith("game2048_") || k.startsWith("cyber2048_")) && k !== STORAGE_SYNC_CREDS && typeof v === "string") {
+              if ((k.startsWith("game2048_") || k.startsWith("cyber2048_")) && !SECRET_IMPORT_KEYS.has(k) && typeof v === "string") {
                 try { localStorage.setItem(k, v); cnt++; } catch {}
               }
             }
@@ -7904,7 +8213,7 @@
       });
 
       function mapManualDir(dir) {
-        if (state.gameMode === "mirror" && state.mirrorInverted) {
+        if (isMirrorRuleActive()) {
           return dir === 0 ? 1 : dir === 1 ? 0 : dir === 2 ? 3 : 2;
         }
         return dir;
@@ -7978,7 +8287,9 @@
       const elSaveTip = document.getElementById("saveTip");
       const NON_SAVABLE_MODES = new Set(["daily", "blitz", "dual", "battle", "pvp", "cube3d"]);
 
-      function buildCurrentSnapshot() {
+      const SAVE_SLOT_COUNT = 6;
+
+      function buildCurrentSnapshot(meta = {}) {
         const now = new Date();
         const savedAt = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
         return {
@@ -7987,6 +8298,12 @@
           obstacleCount: state.obstacleCount || 0,
           puzzleGoal: state.puzzleGoal || 0,
           puzzleTitle: state.puzzleTitle || "",
+          label: String(meta.label || "").trim().slice(0, 28),
+          locked: Boolean(meta.locked),
+          duelSeed: state.duelSeed || "",
+          duelSpawn4Override: typeof state.duelSpawn4Override === "number" ? state.duelSpawn4Override : null,
+          duelChallenger: state.duelChallenger || "",
+          duelTarget: Number(state.duelTarget || 0),
           matrix: getValueMatrix(),
           tileMeta: captureTileMetaMatrix(),
           modeState: captureModeState(),
@@ -8002,6 +8319,55 @@
           submittedThisRun: state.submittedThisRun,
           gameOver: state.gameOver,
           savedAt
+        };
+      }
+
+      function sanitizeSaveSnapshotClient(raw) {
+        if (!raw || typeof raw !== "object" || !Array.isArray(raw.matrix)) return null;
+        const N = raw.matrix.length;
+        if (N < 3 || N > 6 || !raw.matrix.every(r => Array.isArray(r) && r.length === N)) return null;
+        const cleanMat = raw.matrix.map(r => r.map(c => {
+          const v = Math.floor(Number(c || 0));
+          if (!Number.isFinite(v)) return 0;
+          if (v === -3 || v === -2 || v === -1 || v === 0) return v;
+          return (v >= 1 && v <= 1048576) ? v : 0;
+        }));
+        const validModes = new Set([
+          "normal", "ranked", "speeddeath", "master", "obstacle", "endgame", "custom",
+          "roguelike", "items", "gravity", "goal", "fibonacci", "fog", "fever", "mirror",
+          "icemelt", "blackhole", "chainsurge", "goldenrush", "quantum", "magnet", "wildcard"
+        ]);
+        const gm = validModes.has(raw.gameMode) ? raw.gameMode : "normal";
+        const ms = (raw.modeState && typeof raw.modeState === "object") ? Object.assign({}, raw.modeState) : null;
+        if (ms && ms.customRules) ms.customRules = sanitizeCustomRules(ms.customRules);
+        return {
+          boardSize: N,
+          spawn4Prob: Math.max(0, Math.min(0.5, Number(raw.spawn4Prob ?? 0.1) || 0.1)),
+          obstacleCount: Math.max(0, Math.min(36, Math.floor(Number(raw.obstacleCount || 0) || 0))),
+          puzzleGoal: Math.max(0, Math.min(131072, Math.floor(Number(raw.puzzleGoal || 0) || 0))),
+          puzzleTitle: String(raw.puzzleTitle || "").trim().slice(0, 40),
+          label: String(raw.label || "").trim().slice(0, 28),
+          locked: Boolean(raw.locked),
+          duelSeed: String(raw.duelSeed || "").trim().slice(0, 24),
+          duelSpawn4Override: raw.duelSpawn4Override !== null && raw.duelSpawn4Override !== undefined && Number.isFinite(Number(raw.duelSpawn4Override))
+            ? Math.max(0, Math.min(0.5, Number(raw.duelSpawn4Override))) : null,
+          duelChallenger: String(raw.duelChallenger || "").trim().slice(0, 16),
+          duelTarget: Math.max(0, Math.floor(Number(raw.duelTarget || 0) || 0)),
+          matrix: cleanMat,
+          tileMeta: Array.isArray(raw.tileMeta) && raw.tileMeta.length === N ? raw.tileMeta : null,
+          modeState: ms,
+          score: Math.max(0, Math.floor(Number(raw.score || 0) || 0)),
+          maxTile: Math.max(2, Math.floor(Number(raw.maxTile || 2) || 2)),
+          moves: Math.max(0, Math.floor(Number(raw.moves || 0) || 0)),
+          mergeMoves: Math.max(0, Math.floor(Number(raw.mergeMoves || 0) || 0)),
+          dirCounts: Array.isArray(raw.dirCounts) && raw.dirCounts.length === 4 ? raw.dirCounts.map(x => Math.max(0, Math.floor(Number(x || 0) || 0))) : [0, 0, 0, 0],
+          gameMode: gm,
+          isCustomEndgame: Boolean(raw.isCustomEndgame),
+          assistEnabledForRun: raw.assistEnabledForRun !== undefined ? Boolean(raw.assistEnabledForRun) : Boolean(raw.usedAssistThisRun),
+          usedAssistThisRun: Boolean(raw.usedAssistThisRun),
+          submittedThisRun: Boolean(raw.submittedThisRun),
+          gameOver: Boolean(raw.gameOver),
+          savedAt: String(raw.savedAt || "").trim().slice(0, 32)
         };
       }
 
@@ -8062,10 +8428,24 @@
           "roguelike", "items", "gravity", "goal", "fibonacci", "fog", "fever", "mirror", "icemelt", "blackhole", "chainsurge", "goldenrush", "quantum", "magnet", "wildcard"
         ]);
         state.gameMode = validRestoreModes.has(snap.gameMode) ? snap.gameMode : "normal";
+        state.customRules = {};
         if (snap.modeState) restoreModeState(snap.modeState);
-        state.seededRng = null;
-        state.duelSeed = "";
-        state.duelTarget = 0;
+        state.duelSeed = String(snap.duelSeed || "").trim().slice(0, 24);
+        state.duelSpawn4Override = (snap.duelSpawn4Override !== null && snap.duelSpawn4Override !== undefined && Number.isFinite(Number(snap.duelSpawn4Override)))
+          ? Math.max(0, Math.min(0.5, Number(snap.duelSpawn4Override))) : null;
+        state.duelChallenger = String(snap.duelChallenger || "").trim().slice(0, 16);
+        state.duelTarget = Math.max(0, Math.floor(Number(snap.duelTarget || 0) || 0));
+        state.duelBeaten = Boolean(state.duelTarget > 0 && state.score > state.duelTarget);
+        if (state.duelSeed) {
+          const rng = (window.Game2048Core && window.Game2048Core.createSeededRng)
+            ? window.Game2048Core.createSeededRng(state.duelSeed)
+            : createSeededRng(state.duelSeed);
+          const skipRolls = Math.min(10000, (state.moves + 2) * 2);
+          for (let i = 0; i < skipRolls; i++) rng();
+          state.seededRng = rng;
+        } else {
+          state.seededRng = null;
+        }
         state.assistEnabledForRun = snap.assistEnabledForRun !== undefined ? Boolean(snap.assistEnabledForRun) : Boolean(snap.usedAssistThisRun);
         state.undoStack = [];
         state.isCustomEndgame = Boolean(snap.isCustomEndgame);
@@ -8109,16 +8489,22 @@
       }
 
       function loadSaveSlots() {
+        const out = Array(SAVE_SLOT_COUNT).fill(null);
         try {
-          const arr = JSON.parse(localStorage.getItem(STORAGE_SAVE_SLOTS) || "[null,null,null]");
-          if (Array.isArray(arr) && arr.length === 3) return arr;
+          const arr = JSON.parse(localStorage.getItem(STORAGE_SAVE_SLOTS) || "[]");
+          if (Array.isArray(arr)) {
+            for (let i = 0; i < Math.min(SAVE_SLOT_COUNT, arr.length); i++) {
+              out[i] = arr[i] ? sanitizeSaveSnapshotClient(arr[i]) : null;
+            }
+          }
         } catch {}
-        return [null, null, null];
+        return out;
       }
 
       function persistSaveSlots(slots) {
+        const norm = Array.from({ length: SAVE_SLOT_COUNT }, (_, i) => (slots && slots[i]) || null);
         try {
-          localStorage.setItem(STORAGE_SAVE_SLOTS, JSON.stringify(slots));
+          localStorage.setItem(STORAGE_SAVE_SLOTS, JSON.stringify(norm));
           return true;
         } catch {
           return false;
@@ -8156,28 +8542,122 @@
         return `<div class="save-mini-thumb" style="grid-template-columns:repeat(${N},1fr);grid-template-rows:repeat(${N},1fr);" aria-hidden="true">${cells.join("")}</div>`;
       }
 
+      function loadAutoSaveSnapshot() {
+        try {
+          const raw = localStorage.getItem(STORAGE_AUTOSAVE);
+          if (!raw) return null;
+          return sanitizeSaveSnapshotClient(JSON.parse(raw));
+        } catch {
+          return null;
+        }
+      }
+
+      function getSaveModeLabel(slot) {
+        if (!slot) return "";
+        if (slot.gameMode === "normal") return i18nT("m_classic");
+        if (slot.gameMode === "speeddeath") return i18nT("m_speed");
+        const mKey = slot.isCustomEndgame ? "mode_endgame" : (`mode_${slot.gameMode || "normal"}`);
+        return i18nT(mKey) !== mKey ? i18nT(mKey) : (slot.gameMode || i18nT("m_classic"));
+      }
+
+      function renderSaveSlotExtraTags(slot, isEn) {
+        if (!slot) return "";
+        const tags = [];
+        if (slot.locked) tags.push(`<span class="lb-mode-tag" style="background:rgba(245,158,11,0.18);color:#b45309;">🔒 ${isEn ? "Locked" : "已锁定"}</span>`);
+        if (slot.duelSeed) tags.push(`<span class="lb-mode-tag seed-hud-chip">🌱 ${escapeHtml(slot.duelSeed)}</span>`);
+        const cr = slot.modeState && slot.modeState.customRules ? formatRuleBadges(slot.modeState.customRules, isEn) : [];
+        if (cr.length) tags.push(`<span class="lb-mode-tag ws-mut-tag">${cr.join(" · ")}</span>`);
+        return tags.length ? `<div class="save-slot-tags">${tags.join("")}</div>` : "";
+      }
+
+      let editingSaveSlotIdx = -1;
+
       function renderSaveSlotsModal() {
         const slots = loadSaveSlots();
         const isEn = isEnUi();
+
+        // 1. Live Auto-Save Card
+        const autoCard = document.getElementById("saveAutoCard");
+        const autoSnap = loadAutoSaveSnapshot();
+        if (autoCard) {
+          if (autoSnap && Number(autoSnap.moves || 0) > 0) {
+            autoCard.style.display = "flex";
+            const aMode = getSaveModeLabel(autoSnap);
+            const aTime = formatSaveTimeLabel(autoSnap.savedAt);
+            autoCard.innerHTML = `<div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              ${renderMiniSaveThumbHtml(autoSnap.matrix)}
+              <div class="save-slot-info">
+                <div class="save-slot-title">⚡ ${isEn ? "Auto-Save" : "实时自动存档"} · ${escapeHtml(aMode)}</div>
+                <div class="save-slot-meta">${isEn ? `Score ${Number(autoSnap.score || 0).toLocaleString()} · Max ${Number(autoSnap.maxTile || 2).toLocaleString()} · ${Number(autoSnap.moves || 0)}m` : `得分 ${Number(autoSnap.score || 0).toLocaleString()} · 最大块 ${Number(autoSnap.maxTile || 2).toLocaleString()} · ${Number(autoSnap.moves || 0)} 步`}${aTime ? ` · ${escapeHtml(aTime)}` : ""}</div>
+                ${renderSaveSlotExtraTags(autoSnap, isEn)}
+              </div>
+            </div>
+            <div class="save-slot-btns" style="flex-shrink:0;">
+              <button class="btn" id="autoResumeBtn" type="button" style="padding:5px 9px;font-size:11.5px;">${isEn ? "Resume" : "恢复"}</button>
+              <button class="btn-sec" id="autoPinSlotBtn" type="button" style="padding:5px 9px;font-size:11.5px;">${isEn ? "Pin to Slot" : "转存空槽"}</button>
+            </div>`;
+            const resBtn = document.getElementById("autoResumeBtn");
+            if (resBtn) {
+              resBtn.addEventListener("click", () => {
+                elSaveModal.classList.remove("open");
+                showView("game");
+                if (applySnapshot(autoSnap, false)) {
+                  showMilestoneBanner(isEn ? "Resumed Auto-Save!" : "已恢复实时自动存档！", false);
+                }
+              });
+            }
+            const pinBtn = document.getElementById("autoPinSlotBtn");
+            if (pinBtn) {
+              pinBtn.addEventListener("click", () => {
+                const curSlots = loadSaveSlots();
+                const emptyIdx = curSlots.findIndex(s => !s);
+                if (emptyIdx < 0) {
+                  elSaveTip.textContent = isEn ? "All 6 slots are full — delete or overwrite an unlocked slot." : "6 个手动槽位已满，请先清空或覆盖一个未锁定槽位。";
+                  return;
+                }
+                curSlots[emptyIdx] = Object.assign({}, autoSnap);
+                persistSaveSlots(curSlots);
+                elSaveTip.textContent = isEn ? `Pinned Auto-Save into Slot ${emptyIdx + 1}!` : `已将自动存档转存至「存档位 ${emptyIdx + 1}」！`;
+                renderSaveSlotsModal();
+              });
+            }
+          } else {
+            autoCard.style.display = "none";
+            autoCard.innerHTML = "";
+          }
+        }
+
+        // 2. 6 Manual Save Slots
         elSaveSlotList.innerHTML = "";
         slots.forEach((slot, idx) => {
           const card = document.createElement("div");
-          card.className = "save-slot-card";
-          const mKey = slot ? (slot.isCustomEndgame ? "mode_endgame" : (`mode_${slot.gameMode || "normal"}`)) : "";
-          const modeLabel = !slot ? ""
-            : slot.gameMode === "normal" ? i18nT("m_classic")
-            : slot.gameMode === "speeddeath" ? i18nT("m_speed")
-            : (i18nT(mKey) !== mKey ? i18nT(mKey) : (slot.gameMode || i18nT("m_classic")));
+          card.className = "save-slot-card" + (slot && slot.locked ? " is-locked" : "");
+          const modeLabel = getSaveModeLabel(slot);
           const timeLbl = slot ? formatSaveTimeLabel(slot.savedAt) : "";
+          const titleDisplay = slot
+            ? (slot.label ? `${escapeHtml(slot.label)} (${escapeHtml(modeLabel)})` : `${isEn ? `Slot ${idx + 1}` : `存档位 ${idx + 1}`} · ${escapeHtml(modeLabel)}`)
+            : "";
+          const renameBoxHtml = (slot && editingSaveSlotIdx === idx)
+            ? `<div class="save-rename-row">
+                <input type="text" id="saveRenameInput_${idx}" maxlength="28" value="${escapeHtml(slot.label || "")}" placeholder="${isEn ? "Add save note (e.g. 4096 push)..." : "输入存档备注（如：冲 4096 拐点）..."}" />
+                <button class="btn" data-slot-rename-ok="${idx}" type="button" style="padding:4px 8px;font-size:11px;">${isEn ? "OK" : "确定"}</button>
+                <button class="btn-sec" data-slot-rename-cancel="${idx}" type="button" style="padding:4px 7px;font-size:11px;">✕</button>
+              </div>`
+            : "";
           card.innerHTML = slot
             ? `${renderMiniSaveThumbHtml(slot.matrix)}<div class="save-slot-info">
-                 <div class="save-slot-title">${isEn ? `Slot ${idx + 1}` : `存档位 ${idx + 1}`} · ${escapeHtml(modeLabel)}</div>
-                 <div class="save-slot-meta">${isEn ? `Score ${Number(slot.score || 0).toLocaleString()} · Max ${Number(slot.maxTile || 2).toLocaleString()} · ${Number(slot.moves || 0)}m` : `得分 ${Number(slot.score || 0).toLocaleString()} · 最大块 ${Number(slot.maxTile || 2).toLocaleString()} · ${Number(slot.moves || 0)} 步`}${timeLbl ? ` · ${escapeHtml(timeLbl)}` : ""}</div>
+                 <div class="save-slot-title">${titleDisplay}</div>
+                 <div class="save-slot-meta">${isEn ? `Slot ${idx + 1} · Score ${Number(slot.score || 0).toLocaleString()} · Max ${Number(slot.maxTile || 2).toLocaleString()} · ${Number(slot.moves || 0)}m` : `槽位 ${idx + 1} · 得分 ${Number(slot.score || 0).toLocaleString()} · 最大块 ${Number(slot.maxTile || 2).toLocaleString()} · ${Number(slot.moves || 0)} 步`}${timeLbl ? ` · ${escapeHtml(timeLbl)}` : ""}</div>
+                 ${renderSaveSlotExtraTags(slot, isEn)}
+                 ${renameBoxHtml}
                </div>
                <div class="save-slot-btns">
                  <button class="btn" data-slot-load="${idx}" type="button">${isEn ? "Load" : "读取"}</button>
-                 <button class="btn-sec" data-slot-save="${idx}" type="button">${isEn ? "Overwrite" : "覆盖"}</button>
-                 <button class="btn-sec" data-slot-del="${idx}" type="button">${isEn ? "Delete" : "删除"}</button>
+                 <button class="btn-sec" data-slot-save="${idx}" type="button" ${slot.locked ? "disabled" : ""}>${isEn ? "Overwrite" : "覆盖"}</button>
+                 <button class="btn-sec" data-slot-rename="${idx}" type="button" title="${isEn ? "Rename / Note" : "修改备注"}">✏️</button>
+                 <button class="btn-sec" data-slot-lock="${idx}" type="button" title="${slot.locked ? (isEn ? "Unlock Slot" : "解锁槽位") : (isEn ? "Lock Slot" : "锁定防误删")}">${slot.locked ? "🔓" : "🔒"}</button>
+                 <button class="btn-sec" data-slot-export="${idx}" type="button" title="${isEn ? "Export Slot JSON" : "导出单槽 JSON"}">⬇</button>
+                 <button class="btn-sec" data-slot-del="${idx}" type="button" ${slot.locked ? "disabled" : ""}>${isEn ? "Delete" : "删除"}</button>
                </div>`
             : `<div class="save-slot-info">
                  <div class="save-slot-title">${isEn ? `Slot ${idx + 1} · Empty` : `存档位 ${idx + 1} · 空槽位`}</div>
@@ -8206,7 +8686,12 @@
             }
             const idx = Number(btn.getAttribute("data-slot-save"));
             const slotsNow = loadSaveSlots();
-            slotsNow[idx] = buildCurrentSnapshot();
+            if (slotsNow[idx] && slotsNow[idx].locked) {
+              elSaveTip.textContent = isEn ? `Slot ${idx + 1} is locked. Unlock it before overwriting.` : `存档位 ${idx + 1} 已锁定，请先解锁再覆盖。`;
+              return;
+            }
+            const prevLabel = slotsNow[idx] ? (slotsNow[idx].label || "") : "";
+            slotsNow[idx] = buildCurrentSnapshot({ label: prevLabel, locked: false });
             if (!persistSaveSlots(slotsNow)) {
               elSaveTip.textContent = isEn
                 ? "Save failed: browser storage is full."
@@ -8224,11 +8709,74 @@
           btn.addEventListener("click", () => {
             const idx = Number(btn.getAttribute("data-slot-load"));
             const slotsNow = loadSaveSlots();
-            if (slotsNow[idx] && applySnapshot(slotsNow[idx], true)) {
+            if (slotsNow[idx]) {
               elSaveModal.classList.remove("open");
               showView("game");
-              showMilestoneBanner(isEn ? `Loaded Slot ${idx + 1}` : `已读取存档位 ${idx + 1}`, false);
+              if (applySnapshot(slotsNow[idx], true)) {
+                showMilestoneBanner(isEn ? `Loaded Slot ${idx + 1}` : `已读取存档位 ${idx + 1}`, false);
+              }
             }
+          });
+        });
+
+        elSaveSlotList.querySelectorAll("[data-slot-lock]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-slot-lock"));
+            const slotsNow = loadSaveSlots();
+            if (!slotsNow[idx]) return;
+            slotsNow[idx].locked = !slotsNow[idx].locked;
+            persistSaveSlots(slotsNow);
+            elSaveTip.textContent = slotsNow[idx].locked
+              ? (isEn ? `Locked Slot ${idx + 1} against overwrite/delete.` : `已锁定「存档位 ${idx + 1}」，防止误覆盖或误删。`)
+              : (isEn ? `Unlocked Slot ${idx + 1}.` : `已解锁「存档位 ${idx + 1}」。`);
+            renderSaveSlotsModal();
+          });
+        });
+
+        elSaveSlotList.querySelectorAll("[data-slot-rename]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-slot-rename"));
+            editingSaveSlotIdx = editingSaveSlotIdx === idx ? -1 : idx;
+            renderSaveSlotsModal();
+            const inp = document.getElementById(`saveRenameInput_${idx}`);
+            if (inp) { inp.focus(); inp.select(); }
+          });
+        });
+        elSaveSlotList.querySelectorAll("[data-slot-rename-ok]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-slot-rename-ok"));
+            const inp = document.getElementById(`saveRenameInput_${idx}`);
+            const slotsNow = loadSaveSlots();
+            if (slotsNow[idx] && inp) {
+              slotsNow[idx].label = inp.value.trim().slice(0, 28);
+              persistSaveSlots(slotsNow);
+              elSaveTip.textContent = isEn ? `Updated note for Slot ${idx + 1}.` : `已更新「存档位 ${idx + 1}」备注。`;
+            }
+            editingSaveSlotIdx = -1;
+            renderSaveSlotsModal();
+          });
+        });
+        elSaveSlotList.querySelectorAll("[data-slot-rename-cancel]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            editingSaveSlotIdx = -1;
+            renderSaveSlotsModal();
+          });
+        });
+
+        elSaveSlotList.querySelectorAll("[data-slot-export]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-slot-export"));
+            const slotsNow = loadSaveSlots();
+            if (!slotsNow[idx]) return;
+            const payload = { app: "2048 Arena", type: "save_slot", version: 2, exportedAt: new Date().toISOString(), slot: slotsNow[idx] };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `2048-save-slot-${idx + 1}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+            elSaveTip.textContent = isEn ? `Exported Slot ${idx + 1} JSON.` : `已导出「存档位 ${idx + 1}」JSON 文件。`;
           });
         });
 
@@ -8236,6 +8784,10 @@
           btn.addEventListener("click", () => {
             const idx = Number(btn.getAttribute("data-slot-del"));
             const slotsNow = loadSaveSlots();
+            if (slotsNow[idx] && slotsNow[idx].locked) {
+              elSaveTip.textContent = isEn ? `Slot ${idx + 1} is locked.` : `存档位 ${idx + 1} 已锁定，无法删除。`;
+              return;
+            }
             slotsNow[idx] = null;
             persistSaveSlots(slotsNow);
             elSaveTip.textContent = isEn
@@ -8246,7 +8798,188 @@
         });
       }
 
+      // Quick-Save to first empty slot, Cloud Push/Pull & JSON Bundle Export/Import
+      const elSaveQuickBtn = document.getElementById("saveQuickBtn");
+      if (elSaveQuickBtn) {
+        elSaveQuickBtn.addEventListener("click", () => {
+          const isEn = isEnUi();
+          if (!(elGameView && elGameView.classList.contains("active"))) {
+            elSaveTip.textContent = isEn ? "Enter a playable single-board game first." : "请先进入单盘对局后再快捷存档。";
+            return;
+          }
+          if (NON_SAVABLE_MODES.has(state.gameMode)) {
+            elSaveTip.textContent = isEn ? "Current mode does not support manual saves." : "当前模式不支持手动存档。";
+            return;
+          }
+          const slotsNow = loadSaveSlots();
+          const emptyIdx = slotsNow.findIndex(s => !s);
+          if (emptyIdx < 0) {
+            elSaveTip.textContent = isEn ? "All 6 slots are occupied — overwrite or clear an unlocked slot." : "6 个存档位已满，请手动覆盖或清空一个未锁定槽位。";
+            return;
+          }
+          slotsNow[emptyIdx] = buildCurrentSnapshot();
+          persistSaveSlots(slotsNow);
+          elSaveTip.textContent = isEn ? `Quick-saved current run into Slot ${emptyIdx + 1}!` : `已快捷存入「存档位 ${emptyIdx + 1}」！`;
+          renderSaveSlotsModal();
+        });
+      }
+
+      const elSaveCloudPushBtn = document.getElementById("saveCloudPushBtn");
+      if (elSaveCloudPushBtn) {
+        elSaveCloudPushBtn.addEventListener("click", async () => {
+          const isEn = isEnUi();
+          const creds = loadSyncCreds();
+          const tok = getSessionToken();
+          if (!tok && !creds) {
+            elSaveTip.textContent = isEn ? "Sign in with your account first to upload cloud saves." : "请先登录账号后再使用跨设备云存档。";
+            return;
+          }
+          elSaveCloudPushBtn.disabled = true;
+          elSaveTip.textContent = isEn ? "Uploading 6 save slots to cloud..." : "正在上传 6 个存档槽位至云端...";
+          try {
+            const body = { slots: loadSaveSlots() };
+            if (!tok && creds) { body.name = creds.name; body.pin = creds.pin; }
+            const res = await apiFetch("/api/saves/cloud", {
+              method: "POST",
+              headers: getAuthHeaders(),
+              body: JSON.stringify(body)
+            }, { retries: 1 });
+            const d = await res.json();
+            if (res.ok && d && d.ok) {
+              elSaveTip.textContent = isEn
+                ? `☁️ Uploaded ${d.count} save slot(s) to cloud!`
+                : `☁️ 云存档同步成功！已上传 ${d.count} 个有效槽位，可在其他设备一键拉取。`;
+            } else {
+              elSaveTip.textContent = (d && d.error) || (isEn ? "Cloud upload failed." : "云存档上传失败，请稍后重试。");
+            }
+          } catch {
+            elSaveTip.textContent = isEn ? "Network error — cloud upload failed." : "网络异常，云存档上传失败。";
+          } finally {
+            elSaveCloudPushBtn.disabled = false;
+          }
+        });
+      }
+
+      const elSaveCloudPullBtn = document.getElementById("saveCloudPullBtn");
+      if (elSaveCloudPullBtn) {
+        elSaveCloudPullBtn.addEventListener("click", async () => {
+          const isEn = isEnUi();
+          const tok = getSessionToken();
+          if (!tok) {
+            elSaveTip.textContent = isEn ? "Sign in with your account first to pull cloud saves." : "请先登录账号后再拉取云端存档。";
+            return;
+          }
+          elSaveCloudPullBtn.disabled = true;
+          elSaveTip.textContent = isEn ? "Fetching cloud saves..." : "正在从云端拉取存档...";
+          try {
+            const res = await apiFetch("/api/saves/cloud", {
+              method: "GET",
+              headers: getAuthHeaders(),
+              cache: "no-store"
+            }, { retries: 1 });
+            const d = await res.json();
+            if (res.ok && d && d.ok && Array.isArray(d.slots)) {
+              const cloudClean = d.slots.slice(0, SAVE_SLOT_COUNT).map(s => s ? sanitizeSaveSnapshotClient(s) : null);
+              const cloudCnt = cloudClean.filter(Boolean).length;
+              if (!cloudCnt) {
+                elSaveTip.textContent = isEn ? "No cloud saves found yet — upload your slots first." : "云端暂无存档，请先点击「上传云端」。";
+              } else {
+                const localSlots = loadSaveSlots();
+                const merged = localSlots.map((loc, i) => (loc && loc.locked) ? loc : (cloudClean[i] || loc));
+                persistSaveSlots(merged);
+                elSaveTip.textContent = isEn
+                  ? `☁️ Restored ${cloudCnt} slot(s) from cloud (locked local slots preserved)!`
+                  : `☁️ 已从云端恢复 ${cloudCnt} 个存档槽位（本地已锁定槽位自动保留）！`;
+                renderSaveSlotsModal();
+              }
+            } else {
+              elSaveTip.textContent = (d && d.error) || (isEn ? "Failed to pull cloud saves." : "云存档拉取失败，请重新登录。");
+            }
+          } catch {
+            elSaveTip.textContent = isEn ? "Network error — cloud pull failed." : "网络异常，云存档拉取失败。";
+          } finally {
+            elSaveCloudPullBtn.disabled = false;
+          }
+        });
+      }
+
+      const elSaveExportAllBtn = document.getElementById("saveExportAllBtn");
+      if (elSaveExportAllBtn) {
+        elSaveExportAllBtn.addEventListener("click", () => {
+          const isEn = isEnUi();
+          const slotsNow = loadSaveSlots();
+          const cnt = slotsNow.filter(Boolean).length;
+          if (!cnt) {
+            elSaveTip.textContent = isEn ? "No saved slots to export." : "当前没有可导出的手动存档。";
+            return;
+          }
+          const payload = { app: "2048 Arena", type: "save_bundle", version: 2, exportedAt: new Date().toISOString(), slots: slotsNow };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "2048-all-saves.json";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1200);
+          elSaveTip.textContent = isEn ? `Exported ${cnt} save slot(s) to 2048-all-saves.json.` : `已导出全部 ${cnt} 个存档槽位至 2048-all-saves.json。`;
+        });
+      }
+
+      const elSaveImportJsonBtn = document.getElementById("saveImportJsonBtn");
+      const elSaveImportFileInput = document.getElementById("saveImportFileInput");
+      if (elSaveImportJsonBtn && elSaveImportFileInput) {
+        elSaveImportJsonBtn.addEventListener("click", () => elSaveImportFileInput.click());
+        elSaveImportFileInput.addEventListener("change", (ev) => {
+          const isEn = isEnUi();
+          const file = ev.target.files && ev.target.files[0];
+          ev.target.value = "";
+          if (!file) return;
+          if (file.size > 1024 * 1024) {
+            elSaveTip.textContent = isEn ? "Save file too large (max 1 MB)." : "存档文件过大（上限 1 MB）。";
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || ""));
+              const cur = loadSaveSlots();
+              if (parsed && Array.isArray(parsed.slots)) {
+                let imported = 0;
+                for (let i = 0; i < Math.min(SAVE_SLOT_COUNT, parsed.slots.length); i++) {
+                  const clean = sanitizeSaveSnapshotClient(parsed.slots[i]);
+                  if (clean && !(cur[i] && cur[i].locked)) {
+                    cur[i] = clean;
+                    imported++;
+                  }
+                }
+                if (!imported) throw new Error("empty");
+                persistSaveSlots(cur);
+                elSaveTip.textContent = isEn ? `Imported ${imported} save slot(s)!` : `成功导入 ${imported} 个存档槽位（已锁定槽位自动保护）！`;
+                renderSaveSlotsModal();
+              } else {
+                const one = sanitizeSaveSnapshotClient(parsed && parsed.slot ? parsed.slot : parsed);
+                if (!one) throw new Error("bad");
+                const targetIdx = cur.findIndex(s => !s);
+                const writeIdx = targetIdx >= 0 ? targetIdx : cur.findIndex(s => !s.locked);
+                if (writeIdx < 0) {
+                  elSaveTip.textContent = isEn ? "All 6 slots are locked — unlock one to import." : "6 个槽位均已锁定，请先解锁一个槽位再导入。";
+                  return;
+                }
+                cur[writeIdx] = one;
+                persistSaveSlots(cur);
+                elSaveTip.textContent = isEn ? `Imported save into Slot ${writeIdx + 1}!` : `已成功导入存档至「存档位 ${writeIdx + 1}」！`;
+                renderSaveSlotsModal();
+              }
+            } catch {
+              elSaveTip.textContent = isEn ? "Invalid save JSON format." : "存档 JSON 文件格式无效，请检查文件。";
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
       function openSaveModal() {
+        editingSaveSlotIdx = -1;
         elSaveTip.textContent = "";
         renderSaveSlotsModal();
         elSaveModal.classList.add("open");
@@ -11192,7 +11925,7 @@
           }).join(" ");
           sparkSvg = `<div style="display:flex;flex-direction:column;gap:2px;margin:2px 0;">
             <span style="font-size:10.5px;color:var(--text-muted);">${isEn ? "Board Structure Health Trend (Expectimax Heuristic)" : "整局盘面健康度走势（单调/平滑/空格综合）"}</span>
-            <svg viewBox="0 0 300 42" width="100%" height="42" role="img" aria-label="Replay Health Trend" style="background:var(--score-bg);border-radius:6px;">
+            <svg viewBox="0 0 300 42" width="100%" height="42" role="img" aria-label="Replay Health Trend" style="background:var(--bg-subtle);border-radius:6px;">
               <polyline fill="none" stroke="var(--btn-bg)" stroke-width="2" points="${pts}" />
             </svg>
           </div>`;
@@ -11249,7 +11982,7 @@
               elReplayAnalyzeBtn.disabled = true;
               elReplayAnalysisBox.style.display = "flex";
               elReplayAnalysisBox.innerHTML = `<div style="color:var(--text-muted);">${isEn ? "Analyzing replay in Web Worker..." : "正在 Web Worker 后台逐帧复盘诊断..."}</div>`;
-              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=161");
+              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=170");
               replayAnalyzeWorker.onmessage = (ev) => {
                 const m = ev.data || {};
                 if (m.type === "done" && m.kind === "replay_analyze") {
@@ -11629,17 +12362,17 @@
           {
             title: isEn ? "3×3 Micro Grid" : "3×3 极限微盘",
             desc: isEn ? "Only 9 cells — every single swipe counts (aim for 256 / 512)" : "仅 9 格极限空间，每一步都惊心动魄（目标冲击 256 / 512）",
-            onSelect: () => { state.gameMode = "master"; state.boardSize = 3; state.spawn4Prob = 0.1; state.obstacleCount = 0; resetGame(); showView("game"); }
+            onSelect: () => { state.duelSeed = ""; state.duelSpawn4Override = null; state.gameMode = "master"; state.boardSize = 3; state.spawn4Prob = 0.1; state.obstacleCount = 0; resetGame(); showView("game"); }
           },
           {
             title: isEn ? "5×5 Master Board" : "5×5 大师棋盘",
             desc: isEn ? "25 spacious cells for huge combos and 8192 / 16384+ runs" : "25 格宽广战局，轻松连击，冲击 8192 / 16384+",
-            onSelect: () => { state.gameMode = "master"; state.boardSize = 5; state.spawn4Prob = 0.1; state.obstacleCount = 0; resetGame(); showView("game"); }
+            onSelect: () => { state.duelSeed = ""; state.duelSpawn4Override = null; state.gameMode = "master"; state.boardSize = 5; state.spawn4Prob = 0.1; state.obstacleCount = 0; resetGame(); showView("game"); }
           },
           {
             title: isEn ? "6×6 Epic Mega Board" : "6×6 史诗巨盘",
             desc: isEn ? "36-cell mega arena for unlimited high-tile merging" : "36 格超大棋盘，畅快爽玩无上限合成盛宴",
-            onSelect: () => { state.gameMode = "master"; state.boardSize = 6; state.spawn4Prob = 0.1; state.obstacleCount = 0; resetGame(); showView("game"); }
+            onSelect: () => { state.duelSeed = ""; state.duelSpawn4Override = null; state.gameMode = "master"; state.boardSize = 6; state.spawn4Prob = 0.1; state.obstacleCount = 0; resetGame(); showView("game"); }
           }
         ]);
       });
@@ -11651,17 +12384,17 @@
           {
             title: isEn ? "4×4 Light Obstacles (2 Stones)" : "4×4 简单突围（2 个障碍块）",
             desc: isEn ? "2 fixed immovable stones test your routing skill" : "棋盘随机生成 2 块不可移动石块，考验绕路合并能力",
-            onSelect: () => { state.gameMode = "obstacle"; state.boardSize = 4; state.spawn4Prob = 0.1; state.obstacleCount = 2; resetGame(); showView("game"); }
+            onSelect: () => { state.duelSeed = ""; state.duelSpawn4Override = null; state.gameMode = "obstacle"; state.boardSize = 4; state.spawn4Prob = 0.1; state.obstacleCount = 2; resetGame(); showView("game"); }
           },
           {
             title: isEn ? "4×4 Hard Lockout (3 Stones)" : "4×4 困难封锁（3 个障碍块）",
             desc: isEn ? "3 stone blocks cut across lanes for tight tactical play" : "3 块障碍纵横阻隔，极具策略挑战性",
-            onSelect: () => { state.gameMode = "obstacle"; state.boardSize = 4; state.spawn4Prob = 0.1; state.obstacleCount = 3; resetGame(); showView("game"); }
+            onSelect: () => { state.duelSeed = ""; state.duelSpawn4Override = null; state.gameMode = "obstacle"; state.boardSize = 4; state.spawn4Prob = 0.1; state.obstacleCount = 3; resetGame(); showView("game"); }
           },
           {
             title: isEn ? "5×5 Labyrinth (5 Stones)" : "5×5 迷宫炼狱（5 个障碍块）",
             desc: isEn ? "25-cell maze with 5 stone barriers — pure spatial strategy" : "25 格大棋盘 + 5 块障碍迷宫，策略与空间双重考验",
-            onSelect: () => { state.gameMode = "obstacle"; state.boardSize = 5; state.spawn4Prob = 0.1; state.obstacleCount = 5; resetGame(); showView("game"); }
+            onSelect: () => { state.duelSeed = ""; state.duelSpawn4Override = null; state.gameMode = "obstacle"; state.boardSize = 5; state.spawn4Prob = 0.1; state.obstacleCount = 5; resetGame(); showView("game"); }
           }
         ]);
       });
@@ -11735,6 +12468,7 @@
           mv: state.moves,
           g: flat
         };
+        if (hasActiveCustomRules()) payload.r = state.customRules;
         const json = JSON.stringify(payload);
         const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
         return `${location.origin}${location.pathname}?board=${b64}`;
@@ -11769,6 +12503,7 @@
             spawn4Prob: Math.max(0, Math.min(0.5, Number(data.p ?? 10) / 100)),
             score: safeScore,
             moves: safeMoves,
+            rules: data.r || {},
             isCustomEndgame: targetMode !== "fibonacci"
           });
           if (history.replaceState) {
@@ -11817,7 +12552,10 @@
           const seed = state.duelSeed || ("duel-" + Math.random().toString(36).slice(2, 8));
           const who = getCurrentPlayerDisplayName();
           const tgt = Math.max(0, Number(state.score || 0));
-          const url = `${location.origin}${location.pathname}?seed=${encodeURIComponent(seed)}&challenger=${encodeURIComponent(who)}&target=${tgt}`;
+          const smodeParam = state.gameMode === "master" && state.boardSize === 5 ? "master5"
+            : ["blitz", "speeddeath", "fibonacci"].includes(state.gameMode) ? state.gameMode : "normal";
+          const sp4Pct = Math.round((state.spawn4Prob ?? 0.1) * 100);
+          const url = `${location.origin}${location.pathname}?seed=${encodeURIComponent(seed)}&smode=${encodeURIComponent(smodeParam)}&sp4=${sp4Pct}&challenger=${encodeURIComponent(who)}&target=${tgt}`;
           try {
             await navigator.clipboard.writeText(url);
             elShareTip.textContent = isEn
@@ -13415,6 +14153,70 @@
             }
           }
           renderModeHud();
+        } else if (hasActiveCustomRules()) {
+          const rules = state.customRules || {};
+          const isEnC = isEnUi();
+          if (rules.gravity) {
+            const dirNames = isEnC ? ["Up ↑", "Down ↓", "Left ←", "Right →"] : DIR_LABELS;
+            state.gravityCountdown = (state.gravityCountdown || 6) - 1;
+            if (state.gravityCountdown <= 0) {
+              const cycle = [1, 2, 0, 3];
+              const nextIdx = (cycle.indexOf(state.gravityDir ?? 1) + 1) % cycle.length;
+              state.gravityDir = cycle[nextIdx];
+              state.gravityCountdown = 6;
+              showMilestoneBanner(isEnC ? `Gravity shifted: ${dirNames[state.gravityDir]}!` : `重力方向切换：${dirNames[state.gravityDir]}！`, false);
+            }
+            applyGravitySettlePass(state.gravityDir ?? 1);
+          }
+          if (rules.wildInterval) {
+            state.wildCountdown = (state.wildCountdown || 12) - 1;
+            if (state.wildCountdown <= 0) {
+              const N = state.boardSize || 4;
+              const wildCount = state.grid.flat().filter(t => t && t.value === -3).length;
+              if (wildCount < 1) {
+                const empties = [];
+                for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!state.grid[r][c]) empties.push([r, c]);
+                if (empties.length) {
+                  state.wildCountdown = 12;
+                  const [wr, wc] = empties[Math.floor(Math.random() * empties.length)];
+                  state.grid[wr][wc] = { id: state.nextTileId++, value: -3, r: wr, c: wc, isNew: true, justMerged: false, frozenTurns: 0, fogRevealTurns: 2, goldenTurns: 0 };
+                  spawnTileBurst(wr, wc, "prism", "★ WILD");
+                  renderBoard();
+                } else {
+                  state.wildCountdown = 3;
+                }
+              } else {
+                state.wildCountdown = 4;
+              }
+            }
+          }
+          if (rules.mirror) {
+            state.mirrorCountdown = (state.mirrorCountdown || 8) - 1;
+            if (state.mirrorCountdown <= 0) {
+              state.mirrorInverted = !state.mirrorInverted;
+              state.mirrorCountdown = 8;
+              elBoardStage.classList.toggle("mirror-active", state.mirrorInverted);
+              showMilestoneBanner(
+                state.mirrorInverted
+                  ? (isEnC ? "🔮 Mirror Mutator: Controls inverted!" : "🔮 镜像词条触发：方向键颠倒！")
+                  : (isEnC ? "✨ Controls restored!" : "✨ 镜像恢复正常方向！"),
+                false
+              );
+            }
+          }
+          if (rules.maxMoves > 0 && state.moves >= rules.maxMoves && !state.puzzleWon && !state.gameOver) {
+            showMilestoneBanner(
+              isEnC
+                ? `⏳ Move Limit Reached (${state.moves}/${rules.maxMoves})!`
+                : `⏳ 步数上限耗尽（${state.moves}/${rules.maxMoves} 步）！`,
+              false
+            );
+            handleGameOver();
+          }
+          renderModeHud();
+        }
+        if (state.duelSeed && typeof recordSeedRunHistory === "function") {
+          recordSeedRunHistory(state.duelSeed, state.gameMode, state.score, state.maxTile, state.moves, state.spawn4Prob);
         }
       }
 
@@ -13436,13 +14238,49 @@
 
       function renderModeHud() {
         const m = state.gameMode;
+        const isEn = isEnUi();
+        const showCustomMut = hasActiveCustomRules();
+        const activeSeedLabel = state.duelSeed || (m === "daily" && state.dailyDateKey ? `daily-${state.dailyDateKey}` : "");
         if (!["roguelike", "items", "gravity", "goal", "fibonacci", "fog", "fever", "mirror", "icemelt", "blackhole", "chainsurge", "goldenrush", "quantum", "magnet", "wildcard"].includes(m)) {
+          if (m === "blitz") return;
+          if (showCustomMut || activeSeedLabel) {
+            elModeHudBar.classList.add("show");
+            const chips = [];
+            if (activeSeedLabel) {
+              chips.push(`<button class="hud-chip hud-chip-btn seed-hud-chip" type="button" data-open-seed="${escapeHtml(activeSeedLabel)}">🌱 ${isEn ? "Seed" : "种子"}: ${escapeHtml(activeSeedLabel)}</button>`);
+              if (state.duelTarget > 0) {
+                chips.push(`<span class="hud-chip">${isEn ? `⚔️ Target ${state.duelTarget.toLocaleString()}` : `⚔️ 目标超越 ${state.duelTarget.toLocaleString()}`}</span>`);
+              }
+            }
+            if (showCustomMut) {
+              const r = state.customRules;
+              for (const tag of formatRuleBadges(r, isEn)) {
+                chips.push(`<span class="hud-chip ws-mut-tag">${tag}</span>`);
+              }
+              if (r.maxMoves > 0) {
+                const left = Math.max(0, r.maxMoves - (state.moves || 0));
+                chips.push(`<span class="hud-chip" style="${left <= 5 ? "background:rgba(220,38,38,0.16);color:#b91c1c;border-color:rgba(220,38,38,0.45);" : ""}">${isEn ? `Left ${left}/${r.maxMoves}m` : `余 ${left}/${r.maxMoves} 步`}</span>`);
+              }
+              if (r.gravity) {
+                const gd = isEn ? ["↑", "↓", "←", "→"][state.gravityDir ?? 1] : (DIR_LABELS[state.gravityDir ?? 1] || "");
+                chips.push(`<span class="hud-chip">${isEn ? `Gravity ${gd} (${state.gravityCountdown || 6}m)` : `重力${gd}(${state.gravityCountdown || 6}步)`}</span>`);
+              }
+              if (r.mirror && state.mirrorInverted) {
+                chips.push(`<span class="hud-chip" style="background:rgba(168,85,247,0.18);color:#7e22ce;border-color:#a855f7;">${isEn ? "🔮 INVERTED" : "🔮 镜像颠倒"}</span>`);
+              }
+            }
+            elModeHudBar.innerHTML = `<div class="hud-row" style="justify-content:flex-start;gap:5px;">${chips.join("")}</div>`;
+            const sBtn = elModeHudBar.querySelector("[data-open-seed]");
+            if (sBtn && typeof openSeedStudioModal === "function") {
+              sBtn.addEventListener("click", () => openSeedStudioModal(sBtn.getAttribute("data-open-seed")));
+            }
+            return;
+          }
           elModeHudBar.classList.remove("show");
           elModeHudBar.innerHTML = "";
           return;
         }
         elModeHudBar.classList.add("show");
-        const isEn = isEnUi();
         if (m === "roguelike") {
           const mult = ((state.rogueScoreMult || 1) * (state.rogueBurstLeft > 0 ? 1.5 : 1)).toFixed(2);
           const shields = Math.max(0, Number(state.rogueShields || 0));
@@ -13582,10 +14420,18 @@
             <div style="display:flex;gap:5px;flex-wrap:wrap;">${chips}</div>
           </div>`;
         } else if (m === "fibonacci") {
+          const seedBtn = state.duelSeed
+            ? `<button class="hud-chip hud-chip-btn seed-hud-chip" type="button" data-open-seed="${escapeHtml(state.duelSeed)}">🌱 ${escapeHtml(state.duelSeed)}</button>`
+            : "";
           elModeHudBar.innerHTML = `<div class="hud-row">
             <span class="hud-chip">${isEn ? "Fibonacci Rule" : "斐波那契规则"}</span>
+            ${seedBtn}
             <span style="font-size:11.5px;color:var(--text-muted);">1+1=2 · 1+2=3 · 2+3=5 · 3+5=8 · 5+8=13 · 8+13=21…</span>
           </div>`;
+          const fsBtn = elModeHudBar.querySelector("[data-open-seed]");
+          if (fsBtn && typeof openSeedStudioModal === "function") {
+            fsBtn.addEventListener("click", () => openSeedStudioModal(fsBtn.getAttribute("data-open-seed")));
+          }
         } else if (m === "fog") {
           elModeHudBar.innerHTML = `<div class="hud-row">
             <span class="hud-chip">${isEn ? `Fog of War · ${state.fogRadarActive ? "Radar Active…" : "Hides after 2 idle moves"}` : `迷雾盲棋 · ${state.fogRadarActive ? "雷达透视中..." : "静置 2 步隐身"}`}</span>
@@ -13668,17 +14514,18 @@
         return Array.from({ length: n }, () => Array(n).fill(0));
       }
 
-      function spawnMatTile(mat, valOverride = 0) {
+      function spawnMatTile(mat, valOverride = 0, rng = Math.random) {
+        const rand = typeof rng === "function" ? rng : Math.random;
         const N = mat.length;
         const emp = [];
         for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (mat[r][c] === 0) emp.push([r, c]);
         if (!emp.length) return false;
-        const [r, c] = emp[Math.floor(Math.random() * emp.length)];
-        mat[r][c] = valOverride !== 0 ? valOverride : (Math.random() < 0.9 ? 2 : 4);
+        const [r, c] = emp[Math.floor(rand() * emp.length)];
+        mat[r][c] = valOverride !== 0 ? valOverride : (rand() < 0.9 ? 2 : 4);
         return true;
       }
 
-      function moveMat(mat, dir, tempObsMap = null) {
+      function moveMat(mat, dir, tempObsMap = null, rng = Math.random) {
         const N = mat.length;
         const vecs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
         const [dr, dc] = vecs[dir];
@@ -13722,7 +14569,7 @@
               }
             }
           }
-          spawnMatTile(mat);
+          spawnMatTile(mat, 0, rng);
         }
         return { moved, gained, maxMerged };
       }
@@ -14023,7 +14870,7 @@
             );
             return false;
           }
-          const res = moveMat(p.matMe, dir, p.obsMe);
+          const res = moveMat(p.matMe, dir, p.obsMe, p.rng);
           if (!res.moved) return false;
           flashSwipeDir(dir);
           p.scoreMe += res.gained;
@@ -14399,6 +15246,7 @@
         extraState = {
           code: roomView.code,
           seed: pvpSeed,
+          rng: pvpRng,
           status: roomView.status,
           mySlot: roomView.mySlot,
           statusText: roomView.status === "playing"
@@ -14478,7 +15326,7 @@
         }
       }
 
-      async function pvpJoinByCode(rawCode) {
+      async function pvpJoinByCode(rawCode, fromDeepLink = false) {
         if (pvpLobbyBusy) return;
         const isEn = isEnUi();
         const code = String(rawCode || "").trim().toUpperCase();
@@ -14489,7 +15337,7 @@
         try {
           const res = await apiFetch("/api/pvp/join", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders(),
             body: JSON.stringify({ code, playerId: PVP_PLAYER_ID, name: getCurrentPlayerDisplayName() })
           }, { retries: 1 });
           const data = await res.json();
@@ -14498,10 +15346,20 @@
             if (typeof unlockAchievement === "function") unlockAchievement("pvp_play");
             enterPvpRoom(data.room);
           } else {
-            tip.textContent = (data && data.error) || (isEn ? "Join failed. Please verify the room code." : "加入失败，请核对房间码。");
+            const errMsg = (data && data.error) || (isEn ? "Join failed. Please verify the room code." : "加入失败，请核对房间码。");
+            tip.textContent = errMsg;
+            if (fromDeepLink) {
+              document.getElementById("pvpModal").classList.add("open");
+              showMilestoneBanner(errMsg, false);
+            }
           }
         } catch {
-          tip.textContent = isEn ? "Network error. Failed to join room." : "网络异常，加入房间失败。";
+          const netErr = isEn ? "Network error. Failed to join room." : "网络异常，加入房间失败。";
+          tip.textContent = netErr;
+          if (fromDeepLink) {
+            document.getElementById("pvpModal").classList.add("open");
+            showMilestoneBanner(netErr, false);
+          }
         } finally {
           pvpLobbyBusy = false;
         }
@@ -14520,7 +15378,7 @@
             wrap.innerHTML = `<div style="color:var(--text-muted);font-size:11.5px;">${isEn ? "No ranked 1v1 matches recorded yet — be the first champion!" : "暂无真人排位赛纪录，快开启首场 1v1 排位赛抢占榜首！"}</div>`;
             return;
           }
-          wrap.innerHTML = list.slice(0, 10).map((e, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 6px;border-radius:6px;background:var(--score-bg);">
+          wrap.innerHTML = list.slice(0, 10).map((e, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 6px;border-radius:6px;background:var(--bg-subtle);">
             <button type="button" class="player-name-btn" data-elo-profile="${escapeHtml(e.name)}" style="font-weight:700;font-size:12px;">#${i + 1} ${escapeHtml(e.name)}</button>
             <span style="font-variant-numeric:tabular-nums;color:var(--text-strong);font-weight:800;">${e.elo} Elo <span style="font-weight:500;color:var(--text-muted);font-size:11px;">(${e.wins}W/${e.losses}L)</span></span>
           </div>`).join("");
@@ -14673,6 +15531,8 @@
             ]);
             return;
           }
+          state.duelSeed = "";
+          state.duelSpawn4Override = null;
           state.gameMode = mode;
           state.boardSize = 4;
           state.spawn4Prob = 0.1;
@@ -14702,14 +15562,31 @@
       }
 
       // AI algorithms & board evaluator delegated to /js/ai.js
+      var STORAGE_AI_DNA = "game2048_custom_ai_dna_v1";
+      function loadCustomAiDna() {
+        const ai = window.Game2048AI;
+        const fallback = (ai && ai.DEFAULT_AI_DNA) ? Object.assign({}, ai.DEFAULT_AI_DNA) : { wEmpty: 100, wMono: 110, wSmooth: 100, wCorner: 130, wMerge: 100 };
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_AI_DNA) || "null");
+          return (ai && ai.sanitizeAiDna) ? ai.sanitizeAiDna(parsed || fallback) : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+      function saveCustomAiDna(dna) {
+        const ai = window.Game2048AI;
+        const clean = (ai && ai.sanitizeAiDna) ? ai.sanitizeAiDna(dna) : dna;
+        try { localStorage.setItem(STORAGE_AI_DNA, JSON.stringify(clean)); } catch {}
+        return clean;
+      }
       function evaluateDirectionsExpectimax(gridMatrix, maxDepth = 2) {
         return window.Game2048AI.evaluateDirectionsExpectimax(gridMatrix, maxDepth, solver);
       }
       function runGreedyMove(gridMatrix) {
         return window.Game2048AI.runGreedyMove(gridMatrix, solver);
       }
-      function runSelectedAlgo(gridMatrix, algo = "expectimax", fastArena = false) {
-        return window.Game2048AI.runSelectedAlgo(gridMatrix, algo, fastArena, solver);
+      function runSelectedAlgo(gridMatrix, algo = "expectimax", fastArena = false, solverArg = solver, rngArg = Math.random) {
+        return window.Game2048AI.runSelectedAlgo(gridMatrix, algo, fastArena, solverArg || solver, rngArg || Math.random, loadCustomAiDna());
       }
 
       function shouldGradeManualMove() {
@@ -14831,6 +15708,7 @@
       let labJobSeq = 0;
       let activeArenaJobId = 0;
       let activeSolverJobId = 0;
+      let activeEvolveJobId = 0;
       let lastArenaReport = null;
       let arenaCancel = false;
       let solverCancel = false;
@@ -14849,15 +15727,20 @@
         solverCancel = true;
         activeArenaJobId = 0;
         activeSolverJobId = 0;
+        activeEvolveJobId = 0;
         terminateLabWorker();
         const aStart = document.getElementById("arenaStartBtn");
         const aStop = document.getElementById("arenaStopBtn");
         const sRun = document.getElementById("solverRunBtn");
         const sStop = document.getElementById("solverStopBtn");
+        const eRun = document.getElementById("dnaEvolveBtn");
+        const eStop = document.getElementById("dnaEvolveStopBtn");
         if (aStart) aStart.disabled = false;
         if (aStop) aStop.style.display = "none";
         if (sRun) sRun.disabled = false;
         if (sStop) sStop.style.display = "none";
+        if (eRun) eRun.disabled = false;
+        if (eStop) eStop.style.display = "none";
       }
 
       const elLabAdvToggle = document.getElementById("labAdvToggle");
@@ -14896,7 +15779,15 @@
         // Inline zero-dependency SVG comparison chart
         if (chartWrap) {
           const maxAvg = Math.max(1, ...summary.map(x => Number(x.avgScore || 0)));
-          const palette = { expectimax: "#2563eb", mcts: "#059669", greedy: "#d97706", random: "#6b7280" };
+          const palette = {
+            expectimax_master: "#7c3aed",
+            beam_search: "#0ea5e9",
+            custom_dna: "#ec4899",
+            expectimax: "#2563eb",
+            mcts: "#059669",
+            greedy: "#d97706",
+            random: "#6b7280"
+          };
           const rowH = 26;
           const svgH = summary.length * rowH + 14;
           const barsSvg = summary.map((r, i) => {
@@ -14985,11 +15876,14 @@
       document.getElementById("arenaStartBtn").addEventListener("click", async () => {
         const algos = [];
         if (document.getElementById("arenaChkMaster") && document.getElementById("arenaChkMaster").checked) algos.push({ id: "expectimax_master", name: "Expectimax Master" });
+        if (document.getElementById("arenaChkBeam") && document.getElementById("arenaChkBeam").checked) algos.push({ id: "beam_search", name: "Beam-Expectimax" });
+        if (document.getElementById("arenaChkCustomDna") && document.getElementById("arenaChkCustomDna").checked) algos.push({ id: "custom_dna", name: "Custom DNA" });
         if (document.getElementById("arenaChkExpectimax").checked) algos.push({ id: "expectimax", name: "Expectimax" });
         if (document.getElementById("arenaChkMcts").checked) algos.push({ id: "mcts", name: "UCB1-MCTS" });
         if (document.getElementById("arenaChkGreedy").checked) algos.push({ id: "greedy", name: "Greedy" });
         if (document.getElementById("arenaChkRandom").checked) algos.push({ id: "random", name: "Random" });
         if (!algos.length) return;
+        const customDnaSnapshot = loadCustomAiDna();
 
         const runsPer = Number(document.getElementById("arenaRunsSelect").value || 5);
         const baseSeed = ((document.getElementById("arenaSeedInput") && document.getElementById("arenaSeedInput").value) || "arena-v14").trim() || "arena-v14";
@@ -15010,7 +15904,7 @@
         // Prefer dedicated Web Worker for zero main-thread jank
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=161");
+            labWorker = new Worker("/js/ai_worker.js?v=170");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeArenaJobId) return;
@@ -15049,7 +15943,7 @@
               startBtn.disabled = false;
               stopBtn.style.display = "none";
             };
-            labWorker.postMessage({ type: "arena", jobId, algos, runsPer, baseSeed, depth, maxMoves: 1800, timeoutMs: 45000 });
+            labWorker.postMessage({ type: "arena", jobId, algos, runsPer, baseSeed, depth, customDna: customDnaSnapshot, maxMoves: 1800, timeoutMs: 45000 });
             return;
           } catch {
             terminateLabWorker();
@@ -15176,7 +16070,7 @@
 
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=161");
+            labWorker = new Worker("/js/ai_worker.js?v=170");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSolverJobId) return;
@@ -15286,19 +16180,214 @@
       });
 
       // Lab modal tabs & entry
+      function syncAiDnaDesignerUI(dnaObj) {
+        const ai = window.Game2048AI;
+        const clean = saveCustomAiDna(dnaObj || loadCustomAiDna());
+        const map = [["dnaWEmpty", "wEmpty"], ["dnaWMono", "wMono"], ["dnaWSmooth", "wSmooth"], ["dnaWCorner", "wCorner"], ["dnaWMerge", "wMerge"]];
+        for (const [elId, key] of map) {
+          const inp = document.getElementById(elId);
+          const valEl = document.getElementById(elId + "Val");
+          if (inp) inp.value = String(clean[key]);
+          if (valEl) valEl.textContent = `${clean[key]}%`;
+        }
+        const codeEl = document.getElementById("dnaCodeInput");
+        if (codeEl && ai && ai.encodeAiDna) codeEl.value = ai.encodeAiDna(clean);
+        return clean;
+      }
+
+      function readAiDnaFromSliders() {
+        return {
+          wEmpty: Number((document.getElementById("dnaWEmpty") && document.getElementById("dnaWEmpty").value) || 100),
+          wMono: Number((document.getElementById("dnaWMono") && document.getElementById("dnaWMono").value) || 110),
+          wSmooth: Number((document.getElementById("dnaWSmooth") && document.getElementById("dnaWSmooth").value) || 100),
+          wCorner: Number((document.getElementById("dnaWCorner") && document.getElementById("dnaWCorner").value) || 130),
+          wMerge: Number((document.getElementById("dnaWMerge") && document.getElementById("dnaWMerge").value) || 100)
+        };
+      }
+
+      ["dnaWEmpty", "dnaWMono", "dnaWSmooth", "dnaWCorner", "dnaWMerge"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("input", () => syncAiDnaDesignerUI(readAiDnaFromSliders()));
+      });
+
+      document.querySelectorAll("[data-dna-preset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-dna-preset");
+          const presets = window.Game2048AI && window.Game2048AI.AI_DNA_PRESETS;
+          if (presets && presets[key]) {
+            syncAiDnaDesignerUI(presets[key]);
+            const stEl = document.getElementById("dnaEvolveStatus");
+            if (stEl) stEl.textContent = isEnUi() ? `Applied preset "${key}" and saved.` : `已切换并保存预设流派！`;
+          }
+        });
+      });
+
+      const elDnaCopyCodeBtn = document.getElementById("dnaCopyCodeBtn");
+      if (elDnaCopyCodeBtn) {
+        elDnaCopyCodeBtn.addEventListener("click", async () => {
+          const codeEl = document.getElementById("dnaCodeInput");
+          const stEl = document.getElementById("dnaEvolveStatus");
+          const code = (codeEl && codeEl.value || "").trim();
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code);
+            if (stEl) stEl.textContent = isEnUi() ? `Copied AI DNA code: ${code}` : `已复制 AI 基因代码：${code}`;
+          } catch {
+            if (stEl) stEl.textContent = code;
+          }
+        });
+      }
+
+      const elDnaApplyCodeBtn = document.getElementById("dnaApplyCodeBtn");
+      if (elDnaApplyCodeBtn) {
+        elDnaApplyCodeBtn.addEventListener("click", () => {
+          const codeEl = document.getElementById("dnaCodeInput");
+          const stEl = document.getElementById("dnaEvolveStatus");
+          const ai = window.Game2048AI;
+          const decoded = (ai && ai.decodeAiDna) ? ai.decodeAiDna(codeEl && codeEl.value) : null;
+          if (!decoded) {
+            if (stEl) stEl.textContent = isEnUi() ? "Invalid DNA format (expected DNA-100-110-100-130-100)." : "DNA 格式无效（示例：DNA-100-110-100-130-100）。";
+            return;
+          }
+          syncAiDnaDesignerUI(decoded);
+          if (stEl) stEl.textContent = isEnUi() ? "Imported & applied custom AI DNA!" : "已成功导入并应用自定义 AI 基因权重！";
+        });
+      }
+
+      const elDnaEvolveBtn = document.getElementById("dnaEvolveBtn");
+      const elDnaEvolveStopBtn = document.getElementById("dnaEvolveStopBtn");
+      if (elDnaEvolveBtn) {
+        elDnaEvolveBtn.addEventListener("click", () => {
+          const isEn = isEnUi();
+          const stEl = document.getElementById("dnaEvolveStatus");
+          const logEl = document.getElementById("dnaEvolveLog");
+          const baseDna = syncAiDnaDesignerUI(readAiDnaFromSliders());
+          if (typeof Worker === "undefined") {
+            if (stEl) stEl.textContent = isEn ? "Web Worker not supported in this browser." : "当前浏览器不支持 Web Worker 后台进化。";
+            return;
+          }
+          cancelAiLabTasks();
+          const jobId = ++labJobSeq;
+          activeEvolveJobId = jobId;
+          elDnaEvolveBtn.disabled = true;
+          if (elDnaEvolveStopBtn) elDnaEvolveStopBtn.style.display = "";
+          if (logEl) logEl.innerHTML = "";
+          const evoSeed = "evo-" + Date.now().toString(36).slice(-5);
+          if (stEl) stEl.textContent = isEn ? `Starting 2-generation evolution on seed ${evoSeed}...` : `正在基于固定种子 ${evoSeed} 启动 2 代遗传自动进化...`;
+          try {
+            labWorker = new Worker("/js/ai_worker.js?v=170");
+            labWorker.onmessage = (ev) => {
+              const m = ev.data || {};
+              if (m.jobId !== activeEvolveJobId) return;
+              if (m.type === "progress" && m.kind === "evolve") {
+                if (stEl) {
+                  stEl.textContent = isEn
+                    ? `Gen ${m.gen}/${m.totalGens} · Testing mutant ${m.idx}/${m.totalCand} · Best avg ${Number(m.bestAvg || 0).toLocaleString()} pts...`
+                    : `第 ${m.gen}/${m.totalGens} 代 · 评估变异体 ${m.idx}/${m.totalCand} · 当前冠军均分 ${Number(m.bestAvg || 0).toLocaleString()}...`;
+                }
+              } else if (m.type === "done" && m.kind === "evolve") {
+                syncAiDnaDesignerUI(m.dna);
+                const gain = Number(m.bestAvg || 0) - Number(m.baseAvg || 0);
+                if (stEl) {
+                  stEl.textContent = isEn
+                    ? `Evolution finished in ${m.elapsedMs}ms! Avg ${Number(m.baseAvg).toLocaleString()} → ${Number(m.bestAvg).toLocaleString()} (${gain >= 0 ? "+" : ""}${gain}) · Best Tile ${m.bestMaxTile} · Saved ${m.dnaCode}`
+                    : `进化完成（${m.elapsedMs}ms）！均分 ${Number(m.baseAvg).toLocaleString()} → ${Number(m.bestAvg).toLocaleString()}（${gain >= 0 ? "+" : ""}${gain}）· 最大块 ${m.bestMaxTile} · 已自动应用 ${m.dnaCode}`;
+                }
+                if (logEl && Array.isArray(m.history)) {
+                  logEl.innerHTML = m.history.map(h => {
+                    const c = (window.Game2048AI && window.Game2048AI.encodeAiDna) ? window.Game2048AI.encodeAiDna(h.dna) : "";
+                    return `<div><strong>Gen ${h.gen}</strong>: ${Number(h.avgScore || 0).toLocaleString()} pts · Max ${h.maxTile} · <code>${escapeHtml(c)}</code></div>`;
+                  }).join("");
+                }
+                elDnaEvolveBtn.disabled = false;
+                if (elDnaEvolveStopBtn) elDnaEvolveStopBtn.style.display = "none";
+                activeEvolveJobId = 0;
+                terminateLabWorker();
+              } else if (m.type === "error") {
+                if (stEl) stEl.textContent = (isEn ? "Evolution error: " : "进化出错：") + (m.error || "");
+                elDnaEvolveBtn.disabled = false;
+                if (elDnaEvolveStopBtn) elDnaEvolveStopBtn.style.display = "none";
+                activeEvolveJobId = 0;
+                terminateLabWorker();
+              }
+            };
+            labWorker.onerror = () => {
+              terminateLabWorker();
+              if (stEl) stEl.textContent = isEn ? "Worker failed to start." : "Worker 启动失败，请重试。";
+              elDnaEvolveBtn.disabled = false;
+              if (elDnaEvolveStopBtn) elDnaEvolveStopBtn.style.display = "none";
+            };
+            labWorker.postMessage({ type: "evolve_dna", jobId, baseDna, seed: evoSeed, generations: 2, candidates: 5, maxMoves: 380, timeoutMs: 20000 });
+          } catch {
+            terminateLabWorker();
+            elDnaEvolveBtn.disabled = false;
+            if (elDnaEvolveStopBtn) elDnaEvolveStopBtn.style.display = "none";
+          }
+        });
+      }
+      if (elDnaEvolveStopBtn) {
+        elDnaEvolveStopBtn.addEventListener("click", () => {
+          cancelAiLabTasks();
+          const stEl = document.getElementById("dnaEvolveStatus");
+          if (stEl) stEl.textContent = isEnUi() ? "Evolution stopped." : "进化已停止（Worker 已释放）。";
+        });
+      }
+
+      const elDnaUseLiveBtn = document.getElementById("dnaUseLiveBtn");
+      if (elDnaUseLiveBtn) {
+        elDnaUseLiveBtn.addEventListener("click", () => {
+          syncAiDnaDesignerUI(readAiDnaFromSliders());
+          if (elSecretAlgoSelect) elSecretAlgoSelect.value = "custom_dna";
+          closeModalElement(elAiLabModal);
+          if (!elGameView.classList.contains("active")) {
+            state.gameMode = "normal";
+            state.assistEnabledForRun = true;
+            state.duelSeed = "";
+            state.duelSpawn4Override = null;
+            resetGame();
+            showView("game");
+          }
+          if (!isAssistFeaturesAllowed()) {
+            state.assistEnabledForRun = true;
+            updateFunModeUI();
+          }
+          if (elSecretDrawer) elSecretDrawer.classList.add("visible");
+          showMilestoneBanner(isEnUi() ? "🧬 Custom AI DNA equipped in AI Assistant!" : "🧬 已将你的自定义 AI DNA 装配到实盘助手！", false);
+        });
+      }
+
+      const elDnaBenchBtn = document.getElementById("dnaBenchBtn");
+      if (elDnaBenchBtn) {
+        elDnaBenchBtn.addEventListener("click", () => {
+          syncAiDnaDesignerUI(readAiDnaFromSliders());
+          const chk = document.getElementById("arenaChkCustomDna");
+          if (chk) chk.checked = true;
+          const chkB = document.getElementById("arenaChkBeam");
+          if (chkB) chkB.checked = true;
+          switchLabTab("arena");
+        });
+      }
+
       function switchLabTab(tab) {
         document.getElementById("labTabEval").classList.toggle("active", tab === "eval");
         document.getElementById("labTabArena").classList.toggle("active", tab === "arena");
         document.getElementById("labTabSolver").classList.toggle("active", tab === "solver");
+        const td = document.getElementById("labTabDna");
+        if (td) td.classList.toggle("active", tab === "dna");
         document.getElementById("labPaneEval").style.display = tab === "eval" ? "flex" : "none";
         document.getElementById("labPaneArena").style.display = tab === "arena" ? "flex" : "none";
         document.getElementById("labPaneSolver").style.display = tab === "solver" ? "flex" : "none";
+        const pd = document.getElementById("labPaneDna");
+        if (pd) pd.style.display = tab === "dna" ? "flex" : "none";
         if (tab === "eval") refreshAiLabEvalUI();
+        if (tab === "dna") syncAiDnaDesignerUI(loadCustomAiDna());
       }
 
       document.getElementById("labTabEval").addEventListener("click", () => switchLabTab("eval"));
       document.getElementById("labTabArena").addEventListener("click", () => switchLabTab("arena"));
       document.getElementById("labTabSolver").addEventListener("click", () => switchLabTab("solver"));
+      const elLabTabDna = document.getElementById("labTabDna");
+      if (elLabTabDna) elLabTabDna.addEventListener("click", () => switchLabTab("dna"));
       document.getElementById("openAiLabBtn").addEventListener("click", () => {
         if (JSON.stringify(getValueMatrix()) !== solverBoardFingerprint) {
           solverBestFirstDir = -1;
@@ -15422,19 +16511,18 @@
           }
           const inv = (params.get("invite") || "").trim().slice(0, 16);
           if (inv) {
+            const isEnInv = isEnUi();
             trackEvent("friend_invite_visit", "invite_link", inv, 1);
             const names = loadLocalFriendNames();
             names.push(inv);
             saveLocalFriendNames(names);
-            if (history.replaceState && !params.get("board") && !params.get("pvp")) {
+            if (loadSyncCreds() && typeof toggleFriendByName === "function") {
+              toggleFriendByName(inv, "add", null).catch(() => {});
+            }
+            if (history.replaceState && !params.get("board") && !params.get("pvp") && !params.get("seed") && !params.get("player")) {
               history.replaceState(null, "", location.pathname);
             }
-            showMilestoneBanner(`已通过好友邀请添加「${inv}」！`, false);
-          }
-          const pvpCode = (params.get("pvp") || "").trim().toUpperCase().slice(0, 6);
-          if (pvpCode && pvpCode.length >= 4) {
-            if (history.replaceState) history.replaceState(null, "", location.pathname);
-            setTimeout(() => pvpJoinByCode(pvpCode), 250);
+            showMilestoneBanner(isEnInv ? `Added "${inv}" via friend invite!` : `已通过好友邀请添加「${inv}」！`, false);
           }
         } catch {}
       })();
@@ -15491,7 +16579,8 @@
               title,
               spawn4Prob: editorProb4,
               goalTile,
-              matrix: editorMatrix
+              matrix: editorMatrix,
+              rules: getEditorMutatorRules()
             })
           }, { retries: 1 });
           const data = await res.json();
@@ -15520,6 +16609,7 @@
 
       let workshopSizeFilter = 0;
       let workshopSearchQuery = "";
+      let workshopMutatedOnly = false;
 
       async function renderWorkshopLevelsTab(sortBy = workshopSortBy) {
         workshopSortBy = sortBy === "new" ? "new" : "hot";
@@ -15535,6 +16625,8 @@
             const q = workshopSearchQuery.trim().toLowerCase();
             const levels = allLevels.filter(lv => {
               if (workshopSizeFilter > 0 && Number(lv.boardSize) !== workshopSizeFilter) return false;
+              const cleanR = sanitizeCustomRules(lv.rules);
+              if (workshopMutatedOnly && Object.keys(cleanR).length === 0) return false;
               if (q && !(`${lv.title || ""} ${lv.author || ""}`).toLowerCase().includes(q)) return false;
               return true;
             });
@@ -15544,7 +16636,8 @@
             const sortBar = `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span style="font-size:12px;color:var(--text-muted);">${isEn ? `${levels.length} / ${allLevels.length} levels` : `显示 ${levels.length} / ${allLevels.length} 个玩家关卡`}</span>
-                <div style="display:flex;gap:6px;">
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  <button class="${workshopMutatedOnly ? "btn" : "btn-sec"}" id="wsMutFilterBtn" type="button" style="padding:3px 8px;font-size:11px;">${isEn ? "✨ Mutated Only" : "✨ 规则变体"}</button>
                   <button class="${workshopSortBy === "hot" ? "btn" : "btn-sec"}" id="wsSortHotBtn" type="button" style="padding:3px 9px;font-size:11.5px;">${isEn ? "Hot" : "最热"}</button>
                   <button class="${workshopSortBy === "new" ? "btn" : "btn-sec"}" id="wsSortNewBtn" type="button" style="padding:3px 9px;font-size:11.5px;">${isEn ? "Newest" : "最新"}</button>
                 </div>
@@ -15556,7 +16649,7 @@
             </div>`;
             if (!levels.length) {
               wrap.innerHTML = sortBar + `<div class="lb-empty">${allLevels.length
-                ? (isEn ? "No matching levels — try clearing search or size filter." : "没有符合筛选条件的关卡，试试切换尺寸或清空搜索词。")
+                ? (isEn ? "No matching levels — try clearing search or filters." : "没有符合筛选条件的关卡，试试切换筛选或清空搜索词。")
                 : (isEn ? "No community levels yet. Design a board in Custom mode and click Publish to be the first creator!" : "社区工坊暂无玩家投稿。去「自定义模式」设计棋盘并点击「发布到社区」成为首位创作者吧！")}</div>`;
             } else {
               const likedSet = getLikedWorkshopSet();
@@ -15568,20 +16661,25 @@
                 if (flat.includes(-2)) badges.push(isEn ? "🕳 Hole" : "🕳 黑洞");
                 if (flat.includes(-3)) badges.push(isEn ? "★ Wild" : "★ 百搭");
                 const specialHtml = badges.length ? ` <span class="lb-mode-tag" style="background:rgba(139,92,246,0.14);color:#6d28d9;">${badges.join(" · ")}</span>` : "";
+                const ruleTags = formatRuleBadges(lv.rules, isEn);
+                const rulesHtml = ruleTags.length ? ` <span class="lb-mode-tag ws-mut-tag">${ruleTags.join(" · ")}</span>` : "";
                 const clearRate = lv.plays > 0 ? ` · ${isEn ? "Clear" : "通关率"} ${Math.min(100, Math.round((lv.clears / lv.plays) * 100))}%` : "";
                 return `<div class="friend-card">
                   <div class="save-slot-info">
-                    <div class="save-slot-title">${escapeHtml(lv.title)} <span class="lb-mode-tag">${lv.boardSize}×${lv.boardSize} · ${isEn ? "Goal" : "目标"} ${lv.goalTile}</span>${specialHtml}</div>
+                    <div class="save-slot-title">${escapeHtml(lv.title)} <span class="lb-mode-tag">${lv.boardSize}×${lv.boardSize} · ${isEn ? "Goal" : "目标"} ${lv.goalTile}</span>${specialHtml}${rulesHtml}</div>
                     <div class="save-slot-meta">${isEn ? `By ${escapeHtml(lv.author)} · Plays ${lv.plays} · Clears ${lv.clears}${clearRate} · 👍 ${Number(lv.likes || 0)}` : `作者：${escapeHtml(lv.author)} · 游玩 ${lv.plays} · 通关 ${lv.clears}${clearRate} · 👍 ${Number(lv.likes || 0)}`}</div>
                   </div>
-                  <div style="display:flex;gap:5px;flex-shrink:0;align-items:center;">
+                  <div style="display:flex;gap:5px;flex-shrink:0;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
                     <button class="ugc-action-btn" data-ws-report="${lv.id}" data-ws-author="${escapeHtml(lv.author)}" data-ws-title="${escapeHtml(lv.title)}" type="button">${i18nT("ugcReport")}</button>
-                    <button class="${liked ? "btn" : "btn-sec"}" data-ws-like="${lv.id}" type="button" style="padding:6px 8px;font-size:11.5px;">👍 ${Number(lv.likes || 0)}</button>
+                    <button class="btn-sec" data-ws-remix="${idx}" type="button" style="padding:5px 8px;font-size:11px;" title="${isEn ? "Load into Editor & Remix" : "载入编辑器二次改编"}">${isEn ? "Remix" : "改编"}</button>
+                    <button class="${liked ? "btn" : "btn-sec"}" data-ws-like="${lv.id}" type="button" style="padding:5px 8px;font-size:11.5px;">👍 ${Number(lv.likes || 0)}</button>
                     <button class="btn" data-ws-idx="${idx}" type="button" style="padding:6px 11px;font-size:12px;">${isEn ? "Play" : "挑战"}</button>
                   </div>
                 </div>`;
               }).join("");
             }
+            const mBtn = document.getElementById("wsMutFilterBtn");
+            if (mBtn) mBtn.addEventListener("click", () => { workshopMutatedOnly = !workshopMutatedOnly; renderFilteredWorkshop(); });
             const hBtn = document.getElementById("wsSortHotBtn");
             const nBtn = document.getElementById("wsSortNewBtn");
             if (hBtn) hBtn.addEventListener("click", () => renderWorkshopLevelsTab("hot"));
@@ -15634,6 +16732,32 @@
                 }
               });
             });
+            wrap.querySelectorAll("[data-ws-remix]").forEach(btn => {
+              btn.addEventListener("click", () => {
+                const lv = levels[Number(btn.getAttribute("data-ws-remix"))];
+                if (!lv || !Array.isArray(lv.matrix)) return;
+                document.getElementById("puzzleModal").classList.remove("open");
+                editorSize = Math.max(3, Math.min(6, Number(lv.boardSize || lv.matrix.length || 4)));
+                editorProb4 = Number(lv.spawn4Prob ?? 0.1);
+                editorMatrix = lv.matrix.map(r => r.slice());
+                document.querySelectorAll("[data-ed-size]").forEach(b => {
+                  b.classList.toggle("active", Number(b.getAttribute("data-ed-size")) === editorSize);
+                });
+                setEditorMutatorRules(lv.rules || {});
+                syncEditorProbUI();
+                renderEditorPalette();
+                renderEditorBoard();
+                const tInp = document.getElementById("workshopTitleInput");
+                const gSel = document.getElementById("workshopGoalSelect");
+                const tipEl = document.getElementById("editorWorkshopTip");
+                if (tInp) tInp.value = (`Remix: ${lv.title}`).slice(0, 28);
+                if (gSel && [256, 512, 1024, 2048, 4096].includes(Number(lv.goalTile))) gSel.value = String(lv.goalTile);
+                if (tipEl) tipEl.textContent = isEn
+                  ? `Remixing "${lv.title}" by ${lv.author} — tweak tiles or rule mutators and publish your version!`
+                  : `正在改编「${lv.title}」（原作者 ${lv.author}）——自由修改盘面与规则词条后即可开玩或发布！`;
+                document.getElementById("editorModal").classList.add("open");
+              });
+            });
             wrap.querySelectorAll("[data-ws-idx]").forEach(btn => {
               btn.addEventListener("click", () => {
                 const lv = levels[Number(btn.getAttribute("data-ws-idx"))];
@@ -15653,6 +16777,7 @@
                   spawn4Prob: lv.spawn4Prob,
                   puzzleGoal: lv.goalTile,
                   puzzleTitle: lv.title,
+                  rules: lv.rules || {},
                   isCustomEndgame: true
                 });
                 showView("game");
@@ -15692,9 +16817,10 @@
         if (typeof renderArcadeBestBadges === "function") renderArcadeBestBadges();
         if (typeof updateLbTabsAndRules === "function") updateLbTabsAndRules();
         if (elHomeView && elHomeView.classList.contains("active") && typeof refreshHomeChampionBar === "function") {
-          refreshHomeChampionBar();
+          refreshHomeChampionBar(true);
         }
         if (typeof refreshHomeQuestsBtn === "function") refreshHomeQuestsBtn();
+        if (typeof refreshRankedHubUI === "function") refreshRankedHubUI(!(elRankedView && elRankedView.classList.contains("active")));
         if (elHomeSpectateLabel && typeof formatHomeSpectateText === "function") {
           elHomeSpectateLabel.textContent = formatHomeSpectateText(lastKnownLiveCount);
         }
@@ -15855,14 +16981,370 @@
         }
       };
       const elModOpenAiLabBtn = document.getElementById("modOpenAiLabBtn");
+      const elModOpenLabDnaBtn = document.getElementById("modOpenLabDnaBtn");
       const elModOpenLabArenaBtn = document.getElementById("modOpenLabArenaBtn");
       const elModOpenLabSolverBtn = document.getElementById("modOpenLabSolverBtn");
       const elModReplayLabBtn = document.getElementById("modReplayLabBtn");
       const elModPlazaBtn = document.getElementById("modPlazaBtn");
       const elModWorkshopBtn = document.getElementById("modWorkshopBtn");
       if (elModOpenAiLabBtn) elModOpenAiLabBtn.addEventListener("click", () => openHomeAiLabTab("eval"));
+      if (elModOpenLabDnaBtn) elModOpenLabDnaBtn.addEventListener("click", () => openHomeAiLabTab("dna"));
       if (elModOpenLabArenaBtn) elModOpenLabArenaBtn.addEventListener("click", () => openHomeAiLabTab("arena"));
       if (elModOpenLabSolverBtn) elModOpenLabSolverBtn.addEventListener("click", () => openHomeAiLabTab("solver"));
+
+      /* =========================================================
+       * 9.19 RICH SEED STUDIO (Deterministic Preview, History, Curated Seeds & AI Duel)
+       * ========================================================= */
+      var STORAGE_SEED_HISTORY = "game2048_seed_history_v1";
+      var seedAiWorker = null;
+      var activeSeedAiJobId = 0;
+
+      const CURATED_SEEDS = [
+        { seed: "GOLD-2048", mode: "normal", sp4: 10, zh: "黄金蛇形局", en: "Golden Snake", subZh: "经典 4×4 · 10%出4", subEn: "Classic 4×4 · 10% 4s" },
+        { seed: "CHAOS-4444", mode: "normal", sp4: 30, zh: "四块风暴", en: "Quad Storm", subZh: "经典 4×4 · 30%出4", subEn: "Classic 4×4 · 30% 4s" },
+        { seed: "BLITZ-TURBO", mode: "blitz", sp4: 20, zh: "60秒极速冲刺", en: "60s Turbo Blitz", subZh: "限时 60s · 20%出4", subEn: "Blitz 60s · 20% 4s" },
+        { seed: "FIB-SPIRAL", mode: "fibonacci", sp4: 10, zh: "黄金螺旋", en: "Golden Spiral", subZh: "斐波那契 · 同种序列", subEn: "Fibonacci · Deterministic" },
+        { seed: "TITAN-5X5", mode: "master5", sp4: 20, zh: "巨盘霸主 5×5", en: "Titan 5×5", subZh: "5×5 大师 · 20%出4", subEn: "5×5 Master · 20% 4s" },
+        { seed: "SPEED-ZERO", mode: "speeddeath", sp4: 10, zh: "极速死局考验", en: "Speed-Death Zero", subZh: "最少步数填盘", subEn: "Fewest moves lockout" }
+      ];
+
+      function loadSeedHistory() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(STORAGE_SEED_HISTORY) || "[]");
+          return Array.isArray(arr) ? arr.slice(0, 12) : [];
+        } catch { return []; }
+      }
+
+      function saveSeedHistory(list) {
+        try { localStorage.setItem(STORAGE_SEED_HISTORY, JSON.stringify((list || []).slice(0, 12))); } catch {}
+      }
+
+      function recordSeedRunHistory(seedStr, modeName, score, maxTile, moves, spawn4Prob = 0.1, aiScore = null) {
+        const cleanSeed = String(seedStr || "").trim().slice(0, 24);
+        if (!cleanSeed) return;
+        const list = loadSeedHistory();
+        const modeKey = (modeName === "master" && state.boardSize === 5) ? "master5" : (modeName || "normal");
+        const sp4 = Math.round(Math.max(0, Math.min(0.5, Number(spawn4Prob ?? 0.1))) * 100);
+        let item = list.find(x => x.seed === cleanSeed && x.mode === modeKey);
+        if (!item) {
+          item = { seed: cleanSeed, mode: modeKey, sp4, bestScore: 0, maxTile: 2, bestMoves: 0, aiScore: 0, updatedAt: Date.now() };
+          list.unshift(item);
+        }
+        if (Number(score || 0) > Number(item.bestScore || 0)) {
+          item.bestScore = Number(score || 0);
+          item.bestMoves = Number(moves || 0);
+        }
+        if (Number(maxTile || 2) > Number(item.maxTile || 2)) item.maxTile = Number(maxTile || 2);
+        if (aiScore !== null && Number(aiScore) > Number(item.aiScore || 0)) item.aiScore = Number(aiScore);
+        item.sp4 = sp4;
+        item.updatedAt = Date.now();
+        list.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+        saveSeedHistory(list);
+      }
+
+      function stopSeedAiBenchmark() {
+        activeSeedAiJobId = 0;
+        if (seedAiWorker) {
+          try { seedAiWorker.terminate(); } catch {}
+          seedAiWorker = null;
+        }
+        const runBtn = document.getElementById("seedRunAiBtn");
+        const stopBtn = document.getElementById("seedStopAiBtn");
+        if (runBtn) runBtn.disabled = false;
+        if (stopBtn) stopBtn.style.display = "none";
+      }
+
+      function renderSeedStudioPreview() {
+        const inp = document.getElementById("seedStudioInput");
+        const modeSel = document.getElementById("seedModeSelect");
+        const p4Sel = document.getElementById("seedProb4Select");
+        const boardEl = document.getElementById("seedPreviewBoard");
+        const metaEl = document.getElementById("seedPreviewMeta");
+        const spawnsEl = document.getElementById("seedPreviewSpawns");
+        if (!inp || !boardEl || !spawnsEl) return;
+
+        const seedStr = (inp.value || "").trim().slice(0, 24) || "GOLD-2048";
+        const modeVal = (modeSel && modeSel.value) || "normal";
+        const prob4 = Math.max(0, Math.min(0.5, Number((p4Sel && p4Sel.value) || 10) / 100));
+        const N = modeVal === "master5" ? 5 : 4;
+        const isFib = modeVal === "fibonacci";
+        const rng = (window.Game2048Core && window.Game2048Core.createSeededRng)
+          ? window.Game2048Core.createSeededRng(seedStr)
+          : createSeededRng(seedStr);
+
+        // Exact opening 2 tiles matching spawnRandomTile() consumption order!
+        const mat = Array.from({ length: N }, () => Array(N).fill(0));
+        for (let k = 0; k < 2; k++) {
+          const emp = [];
+          for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (mat[r][c] === 0) emp.push([r, c]);
+          const [rr, cc] = emp[Math.floor(rng() * emp.length)];
+          mat[rr][cc] = isFib ? (rng() < 0.85 ? 1 : 2) : (rng() < prob4 ? 4 : 2);
+        }
+        // Preview next 8 spawn values (consuming pos + val pairs just like real turns)
+        const nextVals = [];
+        for (let i = 0; i < 8; i++) {
+          rng(); // cell selection roll
+          const v = isFib ? (rng() < 0.85 ? 1 : 2) : (rng() < prob4 ? 4 : 2);
+          nextVals.push(v);
+        }
+
+        boardEl.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+        boardEl.style.gridTemplateRows = `repeat(${N}, 1fr)`;
+        boardEl.innerHTML = mat.flat().map(v => `<div class="seed-preview-cell${v > 0 ? " v-" + v : ""}">${v > 0 ? v : ""}</div>`).join("");
+        const isEn = isEnUi();
+        if (metaEl) {
+          metaEl.textContent = isEn
+            ? `Seed: ${seedStr} · ${N}×${N} · ${isFib ? "Fibonacci" : `${Math.round(prob4 * 100)}% 4-tile`}`
+            : `种子：${seedStr} · ${N}×${N} · ${isFib ? "斐波那契" : `出 4 概率 ${Math.round(prob4 * 100)}%`}`;
+        }
+        spawnsEl.innerHTML = nextVals.map((v, i) =>
+          `<span class="seed-spawn-pill${v === 4 ? " is-4" : ""}">#${i + 1}:${v}</span>`
+        ).join("");
+      }
+
+      function renderSeedCuratedAndHistory() {
+        const isEn = isEnUi();
+        const cGrid = document.getElementById("seedCuratedGrid");
+        if (cGrid) {
+          cGrid.innerHTML = CURATED_SEEDS.map((c, idx) => `<button class="seed-curated-btn" type="button" data-curated-idx="${idx}">
+            <strong>🌱 ${escapeHtml(c.seed)} · ${isEn ? c.en : c.zh}</strong>
+            <span>${isEn ? c.subEn : c.subZh}</span>
+          </button>`).join("");
+          cGrid.querySelectorAll("[data-curated-idx]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const item = CURATED_SEEDS[Number(btn.getAttribute("data-curated-idx"))];
+              if (!item) return;
+              const inp = document.getElementById("seedStudioInput");
+              const mSel = document.getElementById("seedModeSelect");
+              const pSel = document.getElementById("seedProb4Select");
+              if (inp) inp.value = item.seed;
+              if (mSel) mSel.value = item.mode;
+              if (pSel) pSel.value = String(item.sp4);
+              renderSeedStudioPreview();
+            });
+          });
+        }
+
+        const hWrap = document.getElementById("seedHistoryList");
+        if (hWrap) {
+          const hist = loadSeedHistory();
+          if (!hist.length) {
+            hWrap.innerHTML = `<div class="lb-empty" style="padding:10px;font-size:12px;">${isEn ? "No seeded runs recorded yet — pick a seed above and start!" : "暂无种子战绩记录——挑选上方种子开始你的第一场同种挑战吧！"}</div>`;
+          } else {
+            hWrap.innerHTML = hist.map((h, idx) => `<div class="seed-history-row">
+              <div style="min-width:0;">
+                <div style="font-weight:800;color:var(--text-strong);">🌱 ${escapeHtml(h.seed)} <span class="lb-mode-tag">${escapeHtml(h.mode)}</span></div>
+                <div style="color:var(--text-muted);font-size:11px;">${isEn
+                  ? `You: ${Number(h.bestScore || 0).toLocaleString()} (Max ${h.maxTile || 2})${h.aiScore ? ` · 🤖 AI: ${Number(h.aiScore).toLocaleString()}` : ""}`
+                  : `我的最佳：${Number(h.bestScore || 0).toLocaleString()}（最大 ${h.maxTile || 2}）${h.aiScore ? ` · 🤖 AI：${Number(h.aiScore).toLocaleString()}` : ""}`}</div>
+              </div>
+              <div style="display:flex;gap:4px;flex-shrink:0;">
+                <button class="btn-sec" type="button" data-sh-load="${idx}" style="padding:4px 8px;font-size:11px;">${isEn ? "Load" : "载入"}</button>
+                <button class="btn" type="button" data-sh-play="${idx}" style="padding:4px 9px;font-size:11px;">${isEn ? "Replay" : "重打"}</button>
+              </div>
+            </div>`).join("");
+            hWrap.querySelectorAll("[data-sh-load]").forEach(btn => {
+              btn.addEventListener("click", () => {
+                const h = hist[Number(btn.getAttribute("data-sh-load"))];
+                if (!h) return;
+                document.getElementById("seedStudioInput").value = h.seed;
+                document.getElementById("seedModeSelect").value = h.mode || "normal";
+                document.getElementById("seedProb4Select").value = String(h.sp4 || 10);
+                renderSeedStudioPreview();
+              });
+            });
+            hWrap.querySelectorAll("[data-sh-play]").forEach(btn => {
+              btn.addEventListener("click", () => {
+                const h = hist[Number(btn.getAttribute("data-sh-play"))];
+                if (!h) return;
+                launchSeededRun(h.seed, h.mode || "normal", Number(h.sp4 || 10) / 100);
+              });
+            });
+          }
+        }
+      }
+
+      function launchSeededRun(seedStr, modeVal = "normal", prob4 = 0.1, challenger = "", targetScore = 0) {
+        const cleanSeed = String(seedStr || "").trim().slice(0, 24) || ("SEED-" + Math.random().toString(36).slice(2, 7).toUpperCase());
+        stopSeedAiBenchmark();
+        const modal = document.getElementById("seedStudioModal");
+        if (modal) modal.classList.remove("open");
+        state.duelSeed = cleanSeed;
+        state.duelChallenger = challenger || "";
+        state.duelTarget = Number(targetScore || 0);
+        state.duelBeaten = false;
+        state.duelSpawn4Override = Math.max(0, Math.min(0.5, Number(prob4 ?? 0.1)));
+        state.assistEnabledForRun = true;
+        if (modeVal === "master5") {
+          state.gameMode = "master";
+          state.boardSize = 5;
+          state.obstacleCount = 0;
+        } else if (modeVal === "blitz") {
+          state.gameMode = "blitz";
+          state.blitzDurationSec = 60;
+          state.assistEnabledForRun = false;
+        } else if (modeVal === "speeddeath") {
+          state.gameMode = "speeddeath";
+          state.boardSize = 4;
+        } else if (modeVal === "fibonacci") {
+          state.gameMode = "fibonacci";
+          state.boardSize = 4;
+        } else {
+          state.gameMode = "normal";
+          state.boardSize = 4;
+        }
+        showView("game");
+        resetGame();
+        trackEvent("feature_use", "seed_studio_start", `${modeVal}:${cleanSeed}`, 1);
+      }
+
+      function openSeedStudioModal(prefillSeed = "") {
+        sound.unlock();
+        const inp = document.getElementById("seedStudioInput");
+        const mSel = document.getElementById("seedModeSelect");
+        const pSel = document.getElementById("seedProb4Select");
+        const tipEl = document.getElementById("seedStudioTip");
+        const aiCard = document.getElementById("seedAiResultCard");
+        if (inp) inp.value = String(prefillSeed || state.duelSeed || inp.value || "GOLD-2048").trim().slice(0, 24);
+        if (mSel && prefillSeed) {
+          mSel.value = state.gameMode === "master" && state.boardSize === 5 ? "master5"
+            : ["blitz", "speeddeath", "fibonacci"].includes(state.gameMode) ? state.gameMode : "normal";
+        }
+        if (pSel && prefillSeed && typeof state.spawn4Prob === "number") {
+          const pct = Math.round(state.spawn4Prob * 100);
+          pSel.value = [10, 20, 30].includes(pct) ? String(pct) : "10";
+        }
+        if (tipEl) tipEl.textContent = "";
+        if (aiCard) aiCard.style.display = "none";
+        renderSeedCuratedAndHistory();
+        renderSeedStudioPreview();
+        const modal = document.getElementById("seedStudioModal");
+        if (modal) modal.classList.add("open");
+      }
+
+      ["openSeedStudioBtn", "competeSeedStudioBtn"].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener("click", () => openSeedStudioModal(""));
+      });
+      ["seedStudioInput", "seedModeSelect", "seedProb4Select"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("input", renderSeedStudioPreview);
+        if (el) el.addEventListener("change", renderSeedStudioPreview);
+      });
+      const elSeedRandomBtn = document.getElementById("seedRandomBtn");
+      if (elSeedRandomBtn) {
+        elSeedRandomBtn.addEventListener("click", () => {
+          const prefixes = ["NOVA", "APEX", "ZEN", "CYBER", "LUCKY", "OMEGA", "PRISM", "DRAGON"];
+          const tag = prefixes[Math.floor(Math.random() * prefixes.length)] + "-" + Math.floor(1000 + Math.random() * 9000);
+          const inp = document.getElementById("seedStudioInput");
+          if (inp) inp.value = tag;
+          renderSeedStudioPreview();
+        });
+      }
+      const elSeedStartRunBtn = document.getElementById("seedStartRunBtn");
+      if (elSeedStartRunBtn) {
+        elSeedStartRunBtn.addEventListener("click", () => {
+          const seedStr = (document.getElementById("seedStudioInput").value || "").trim() || "GOLD-2048";
+          const modeVal = document.getElementById("seedModeSelect").value || "normal";
+          const prob4 = Number(document.getElementById("seedProb4Select").value || 10) / 100;
+          launchSeededRun(seedStr, modeVal, prob4);
+        });
+      }
+      const elSeedCopyLinkBtn = document.getElementById("seedCopyLinkBtn");
+      if (elSeedCopyLinkBtn) {
+        elSeedCopyLinkBtn.addEventListener("click", async () => {
+          const isEn = isEnUi();
+          const seedStr = (document.getElementById("seedStudioInput").value || "").trim() || "GOLD-2048";
+          const modeVal = document.getElementById("seedModeSelect").value || "normal";
+          const sp4 = Number(document.getElementById("seedProb4Select").value || 10);
+          const who = getCurrentPlayerDisplayName();
+          const hist = loadSeedHistory().find(x => x.seed === seedStr && x.mode === modeVal);
+          const tgt = hist ? Number(hist.bestScore || 0) : 0;
+          const url = `${location.origin}${location.pathname}?seed=${encodeURIComponent(seedStr)}&smode=${encodeURIComponent(modeVal)}&sp4=${sp4}&challenger=${encodeURIComponent(who)}&target=${tgt}`;
+          const tipEl = document.getElementById("seedStudioTip");
+          try {
+            await navigator.clipboard.writeText(url);
+            if (tipEl) tipEl.textContent = isEn
+              ? `Copied deterministic duel link for seed "${seedStr}"!`
+              : `已复制种子「${seedStr}」的专属战书链接！好友点开将面对完全一致的出块序列。`;
+          } catch {
+            if (tipEl) tipEl.textContent = url;
+          }
+        });
+      }
+      const elSeedRunAiBtn = document.getElementById("seedRunAiBtn");
+      const elSeedStopAiBtn = document.getElementById("seedStopAiBtn");
+      if (elSeedRunAiBtn) {
+        elSeedRunAiBtn.addEventListener("click", () => {
+          const isEn = isEnUi();
+          const seedStr = (document.getElementById("seedStudioInput").value || "").trim() || "GOLD-2048";
+          const modeVal = document.getElementById("seedModeSelect").value || "normal";
+          const prob4 = Number(document.getElementById("seedProb4Select").value || 10) / 100;
+          const card = document.getElementById("seedAiResultCard");
+          if (modeVal === "master5" || modeVal === "fibonacci") {
+            if (card) {
+              card.style.display = "flex";
+              card.innerHTML = `<span>${isEn ? "🤖 Same-seed AI Worker benchmark currently supports standard 4×4 seeds (Classic / Blitz / Speed-Death)." : "🤖 同种子 AI 基准对照当前支持 4×4 规则种子（经典 / 限时 / 极速死局）。"}</span>`;
+            }
+            return;
+          }
+          if (typeof Worker === "undefined") return;
+          stopSeedAiBenchmark();
+          const jobId = ++labJobSeq;
+          activeSeedAiJobId = jobId;
+          elSeedRunAiBtn.disabled = true;
+          if (elSeedStopAiBtn) elSeedStopAiBtn.style.display = "";
+          if (card) {
+            card.style.display = "flex";
+            card.innerHTML = `<strong>🤖 ${isEn ? `AI running exact seed "${escapeHtml(seedStr)}"...` : `AI 正在后台跑同一种子「${escapeHtml(seedStr)}」...`}</strong>`;
+          }
+          try {
+            seedAiWorker = new Worker("/js/ai_worker.js?v=170");
+            seedAiWorker.onmessage = (ev) => {
+              const m = ev.data || {};
+              if (m.jobId !== activeSeedAiJobId) return;
+              if (m.type === "progress" && m.kind === "seed_ai") {
+                if (card) {
+                  card.innerHTML = `<strong>🤖 ${isEn ? "Expectimax Playing Same Seed..." : "Expectimax 同种子实战中..."}</strong>
+                    <span>${isEn ? `Move ${m.moves} · Score ${Number(m.score || 0).toLocaleString()} · Max ${m.maxTile}` : `第 ${m.moves} 步 · 当前得分 ${Number(m.score || 0).toLocaleString()} · 最大块 ${m.maxTile}`}</span>`;
+                }
+              } else if (m.type === "done" && m.kind === "seed_ai") {
+                recordSeedRunHistory(seedStr, modeVal, 0, 2, 0, prob4, m.score);
+                const histItem = loadSeedHistory().find(x => x.seed === seedStr && x.mode === modeVal);
+                const myBest = histItem ? Number(histItem.bestScore || 0) : 0;
+                const diffTxt = myBest > 0
+                  ? (myBest >= m.score
+                      ? (isEn ? `🏆 You beat AI by +${(myBest - m.score).toLocaleString()} pts!` : `🏆 你领先 AI +${(myBest - m.score).toLocaleString()} 分！`)
+                      : (isEn ? `⚔️ AI leads your best (${myBest.toLocaleString()}) by +${(m.score - myBest).toLocaleString()} pts` : `⚔️ AI 领先你当前最佳（${myBest.toLocaleString()}）+${(m.score - myBest).toLocaleString()} 分`))
+                  : (isEn ? "Play this seed now to challenge the AI's score!" : "现在点击「启动此种子对局」向 AI 同种子成绩发起挑战！");
+                if (card) {
+                  card.innerHTML = `<strong>🤖 ${isEn ? `AI Same-Seed Result (${m.elapsedMs}ms)` : `AI 同种子基准战绩（耗时 ${m.elapsedMs}ms）`}</strong>
+                    <div>${isEn ? `Score <strong>${Number(m.score).toLocaleString()}</strong> · Max Tile <strong>${m.maxTile}</strong> · ${m.moves} moves` : `得分 <strong>${Number(m.score).toLocaleString()}</strong> · 最大方块 <strong>${m.maxTile}</strong> · 共 ${m.moves} 步`}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">${diffTxt}</div>`;
+                }
+                renderSeedCuratedAndHistory();
+                stopSeedAiBenchmark();
+              } else if (m.type === "error") {
+                if (card) card.innerHTML = `<span>${escapeHtml(m.error || "Worker error")}</span>`;
+                stopSeedAiBenchmark();
+              }
+            };
+            seedAiWorker.onerror = () => stopSeedAiBenchmark();
+            const chosenAlgo = (elSecretAlgoSelect && ["expectimax", "expectimax_master", "beam_search", "custom_dna"].includes(elSecretAlgoSelect.value))
+              ? elSecretAlgoSelect.value : "expectimax";
+            seedAiWorker.postMessage({ type: "seed_ai", jobId, seed: seedStr, spawn4Prob: prob4, algo: chosenAlgo, customDna: loadCustomAiDna(), maxMoves: 1400, timeoutMs: 20000 });
+          } catch {
+            stopSeedAiBenchmark();
+          }
+        });
+      }
+      if (elSeedStopAiBtn) {
+        elSeedStopAiBtn.addEventListener("click", () => {
+          stopSeedAiBenchmark();
+          const card = document.getElementById("seedAiResultCard");
+          if (card) card.innerHTML = `<span>${isEnUi() ? "AI benchmark stopped." : "已停止 AI 同种子对比。"}</span>`;
+        });
+      }
       if (elModReplayLabBtn) elModReplayLabBtn.addEventListener("click", () => { const rb = document.getElementById("homeReplayBtn"); if (rb) rb.click(); });
       if (elModPlazaBtn) {
         elModPlazaBtn.addEventListener("click", () => {
@@ -15952,21 +17434,20 @@
         const initDuelSeed = initParams.get("seed");
         if (initPvpCode && initPvpCode.trim().length >= 4) {
           history.replaceState(null, "", location.pathname);
-          pvpJoinByCode(initPvpCode.trim());
+          pvpJoinByCode(initPvpCode.trim(), true);
         } else if (initDuelSeed && initDuelSeed.trim().length >= 3) {
           const isEnInit = isEnUi();
           const challenger = (initParams.get("challenger") || (isEnInit ? "Friend" : "好友")).trim().slice(0, 16);
           const rawTarget = Number(initParams.get("target") || 0);
           const targetScore = Number.isFinite(rawTarget) ? Math.max(0, Math.floor(rawTarget)) : 0;
+          const rawSmode = (initParams.get("smode") || "normal").trim().toLowerCase();
+          const validSmode = ["normal", "blitz", "speeddeath", "master5", "fibonacci"].includes(rawSmode) ? rawSmode : "normal";
+          const rawSp4 = Number(initParams.get("sp4"));
+          const sp4Prob = Number.isFinite(rawSp4) && rawSp4 >= 0 && rawSp4 <= 50 ? rawSp4 / 100 : 0.1;
           history.replaceState(null, "", location.pathname);
-          state.gameMode = "normal";
-          state.assistEnabledForRun = false;
-          state.duelSeed = initDuelSeed.trim().slice(0, 24);
-          state.duelChallenger = challenger;
-          state.duelTarget = targetScore;
-          state.duelBeaten = false;
-          resetGame();
-          showView("game");
+          launchSeededRun(initDuelSeed.trim().slice(0, 24), validSmode, sp4Prob, challenger, targetScore);
+          if (validSmode === "normal") state.assistEnabledForRun = false;
+          updateFunModeUI();
           showMilestoneBanner(
             targetScore > 0
               ? (isEnInit
@@ -15983,9 +17464,15 @@
           setTimeout(() => openPlayerProfileCard(initPlayerName.trim()), 260);
         }
       } catch {}
-      async function refreshHomeChampionBar() {
+      var champBarInFlight = false;
+      var champBarLastAt = 0;
+      async function refreshHomeChampionBar(force = false) {
         const bar = document.getElementById("homeChampionBar");
         if (!bar) return;
+        const now = Date.now();
+        if (!force && (champBarInFlight || now - champBarLastAt < 5000)) return;
+        champBarInFlight = true;
+        champBarLastAt = now;
         try {
           const [rw, rd] = await Promise.all([
             apiFetch("/api/leaderboard?board=weekly", { cache: "no-store" }, { retries: 0 }).then(r => r.json()).catch(() => null),
@@ -16007,7 +17494,9 @@
           bar.querySelectorAll("[data-champ-name]").forEach(btn => {
             btn.addEventListener("click", () => openPlayerProfileCard(btn.getAttribute("data-champ-name")));
           });
-        } catch {}
+        } catch {} finally {
+          champBarInFlight = false;
+        }
       }
 
       setInterval(() => {
@@ -16016,7 +17505,7 @@
       }, 1000);
 
       // ---- v16.0 Dedicated Ranked Arena Hub Controller ----
-      let activeRankedPreviewBoard = "normal";
+      var activeRankedPreviewBoard = "normal";
 
       async function loadRankedTop5(board = activeRankedPreviewBoard) {
         activeRankedPreviewBoard = board || "normal";
@@ -16074,7 +17563,7 @@
         }
       }
 
-      function refreshRankedHubUI() {
+      function refreshRankedHubUI(skipFetch = false) {
         const isEn = isEnUi();
         const creds = loadSyncCreds();
         const tr = computePlayerTier(state.bestScore, state.bestTile);
@@ -16095,9 +17584,7 @@
         if (tileEl) tileEl.textContent = Number(state.bestTile || 2).toLocaleString();
         const dailyInfo = typeof computeDailyStreak === "function" ? computeDailyStreak() : { streak: 0 };
         if (strEl) strEl.textContent = isEn ? `${dailyInfo.streak || 0}d streak` : `连胜 ${dailyInfo.streak || 0} 天`;
-        const rkHead = document.getElementById("rkBoardHeading");
-        if (rkHead) rkHead.textContent = isEn ? "Live Top-5 Standings" : "实时全服前 5 强";
-        loadRankedTop5(activeRankedPreviewBoard);
+        if (!skipFetch) loadRankedTop5(activeRankedPreviewBoard || "normal");
       }
 
       const openRankedHub = () => { sound.unlock(); showView("ranked"); };
