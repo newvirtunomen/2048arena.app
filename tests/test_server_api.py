@@ -852,6 +852,55 @@ def run_tests():
                     c_after_lo, _, _ = req("/api/profile/export", method="POST", body={}, headers={"X-Session-Token": d_rok["sessionToken"]})
                     assert c_after_lo == 401, f"Session must be revoked after allDevices logout, got {c_after_lo}"
                     print("[PASS] 48. v16.0 Auth Login/Register Split (404/409), 8-Char Recovery Code Reset & All-Devices Logout verified")
+
+                    # 49. v16.1 Launch Hardening: robots.txt, sitemap.xml, AI FAQ fallback, Like Anti-Spam & Admin Support Inbox/Reply
+                    c_rb, _, b_rb = req("/robots.txt")
+                    assert c_rb == 200 and "Disallow: /admin" in b_rb, f"/robots.txt invalid: {c_rb} {b_rb}"
+                    c_sm, _, b_sm = req("/sitemap.xml")
+                    assert c_sm == 200 and "/privacy" in b_sm and "/terms" in b_sm, f"/sitemap.xml invalid: {c_sm}"
+                    # Local FAQ fallback never exposes .env or GLM_API_KEY
+                    orig_env_file = srv_mod.ENV_FILE
+                    orig_glm = os.environ.get("GLM_API_KEY")
+                    orig_plaza_f = srv_mod.PLAZA_FILE
+                    orig_sup_f = srv_mod.SUPPORT_FILE
+                    orig_fb_f = srv_mod.FEEDBACK_FILE
+                    try:
+                        srv_mod.ENV_FILE = os.path.join(tmpdir, "no_such.env")
+                        srv_mod.PLAZA_FILE = os.path.join(tmpdir, "plaza_v161.json")
+                        srv_mod.SUPPORT_FILE = os.path.join(tmpdir, "support_v161.json")
+                        srv_mod.FEEDBACK_FILE = os.path.join(tmpdir, "feedback_v161.json")
+                        os.environ.pop("GLM_API_KEY", None)
+                        c_faq, _, b_faq = req("/api/chat", method="POST", body={"messages": [{"role": "user", "content": "冲榜和自由模式有什么区别？"}]})
+                        d_faq = json.loads(b_faq)
+                        assert c_faq == 200 and d_faq.get("ok") and "冲榜" in d_faq.get("reply", "") and "GLM_API_KEY" not in d_faq.get("reply", "") and ".env" not in d_faq.get("reply", ""), f"Bad FAQ fallback: {b_faq}"
+                        # Plaza like IP anti-spam dedupe
+                        c_pp, _, b_pp = req("/api/plaza", method="POST", body={"name": "LikeTester", "text": "Like dedupe check"})
+                        pid = json.loads(b_pp)["message"]["id"]
+                        c_lk1, _, b_lk1 = req("/api/plaza/like", method="POST", body={"id": pid})
+                        c_lk2, _, b_lk2 = req("/api/plaza/like", method="POST", body={"id": pid})
+                        assert c_lk1 == 200 and json.loads(b_lk1)["likes"] == 1
+                        assert c_lk2 == 200 and json.loads(b_lk2)["likes"] == 1 and json.loads(b_lk2).get("alreadyLiked") is True, f"Like dedupe failed: {b_lk2}"
+                        # Admin Support Inbox & Web Reply round-trip
+                        c_sup_s, _, _ = req("/api/support/send", method="POST", body={"sessionId": "v161_sid", "name": "BugPlayer", "category": "Bug 反馈", "text": "Help me test support!"})
+                        assert c_sup_s == 200
+                        c_as_no, _, _ = req("/api/admin/support")
+                        assert c_as_no == 401, f"/api/admin/support must enforce 401, got {c_as_no}"
+                        c_as, _, b_as = req("/api/admin/support", headers={"X-Admin-Token": "test_secret_admin_tok_12345"})
+                        d_as = json.loads(b_as)
+                        assert c_as == 200 and any(s["sessionId"] == "v161_sid" and s["needsReply"] is True for s in d_as.get("sessions", [])), f"Admin support inbox missing session: {b_as}"
+                        c_ar, _, b_ar = req("/api/admin/support/reply", method="POST", body={"sessionId": "v161_sid", "text": "Fixed in v16.1!"}, headers={"X-Admin-Token": "test_secret_admin_tok_12345"})
+                        assert c_ar == 200 and json.loads(b_ar).get("ok") is True
+                        c_pm, _, b_pm = req("/api/support/messages?sessionId=v161_sid")
+                        d_pm = json.loads(b_pm)
+                        assert c_pm == 200 and any(m.get("from") == "agent" and "Fixed in v16.1!" in m.get("text", "") for m in d_pm.get("messages", [])), f"Player did not receive admin reply: {b_pm}"
+                    finally:
+                        srv_mod.ENV_FILE = orig_env_file
+                        srv_mod.PLAZA_FILE = orig_plaza_f
+                        srv_mod.SUPPORT_FILE = orig_sup_f
+                        srv_mod.FEEDBACK_FILE = orig_fb_f
+                        if orig_glm is not None:
+                            os.environ["GLM_API_KEY"] = orig_glm
+                    print("[PASS] 49. v16.1 SEO robots/sitemap, AI FAQ Fallback, Like Anti-Spam & Admin Support Web Reply verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

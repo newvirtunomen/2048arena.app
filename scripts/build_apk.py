@@ -32,12 +32,12 @@ LATEST_APK_DEST = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 RELEASE_META_DEST = os.path.join(DOWNLOADS_DIR, "app_release.json")
 
 DEFAULT_RELEASE_NOTES = {
-    "zh": "v16.0 全面升级：新增纯手打「冲榜中心」专属入口页；肉鸽模式净合分+15步选卡间隔重平衡与多Bug修复；移除隐蔽彩蛋改为显性AI助手按钮（仍支持点击2048开关）并升级置换表大师AI；登录系统升级注册/登录分离与8位恢复码找回。",
-    "zh-TW": "v16.0 全面升級：新增純手打「衝榜中心」專屬入口頁；肉鴿模式淨合分+15步選卡間隔重平衡與多Bug修復；移除隱蔽彩蛋改為顯性AI助手按鈕（仍支援點擊2048開關）並升級置換表大師AI；登入系統升級註冊/登入分離與8位恢復碼找回。",
-    "en": "v16.0 Update: Dedicated Ranked Arena hub, rebalanced Roguelike (raw-merge pacing & 15-move draft gap + bug fixes), explicit AI Assist button (plus 2048-title toggle) & Transposition-Table Master AI, and upgraded Auth with Login/Register split & 8-char Recovery Codes.",
-    "ja": "v16.0 更新：ランクアリーナ専用ページ、ローグライク均衡調整＆不具合修正、AIアシスタント明示ボタン＆トランスポジション表マスターAI、ログイン/登録分離＆8桁復元コード対応。",
-    "ko": "v16.0 업데이트: 랭크 아레나 전용 허브, 로그라이크 밸런스 및 버그 수정, AI 어시스트 버튼 및 마스터 AI 업그레이드, 로그인/가입 분리 및 8자리 복구 코드 지원.",
-    "es": "v16.0: Nueva Arena Clasificatoria, Roguelike reequilibrado, botón de Asistente IA + IA Maestra con tabla de transposición, y acceso con registro separado y código de recuperación.",
+    "zh": "v16.1 正式发行加固版：补齐好友私聊与玩家名片举报拉黑、账号管理新增屏蔽名单解除、管理后台支持网页直接回复玩家反馈与客服、AI 客服内置双语离线 FAQ 兜底、点赞防刷与 6 语言全量补齐。",
+    "zh-TW": "v16.1 正式發行加固版：補齊好友私聊與玩家名片檢舉封鎖、帳號管理新增封鎖名單解除、管理後台支援網頁直接回覆玩家回饋與客服、AI 客服內建雙語離線 FAQ 兜底與 6 語言全量補齊。",
+    "en": "v16.1 Launch Hardening: Full UGC report/block across Plaza, Workshop, DMs & Profiles plus Unblock manager, Admin Feedback & Live Support web reply inbox, resilient bilingual AI FAQ fallback, like anti-spam & complete 6-language i18n.",
+    "ja": "v16.1 正式リリース強化：広場・工房・DM・プロフィール全域の通報＆ブロック/解除管理、管理画面サポート返信、AI FAQフォールバック、6言語完全対応。",
+    "ko": "v16.1 정식 출시 강화: 광장/공방/DM/프로필 전체 신고·차단 및 차단 해제 관리, 관리자 지원 답변함, AI FAQ 폴백, 6개 국어 완전 대응.",
+    "es": "v16.1 Lanzamiento: Reporte/bloqueo UGC en Plaza, Taller, Mensajes y Perfiles + gestión de desbloqueo, bandeja de soporte admin, FAQ IA integrado y 6 idiomas completos.",
 }
 
 

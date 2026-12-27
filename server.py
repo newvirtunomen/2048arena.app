@@ -53,9 +53,11 @@ MAX_LIVE_ROOMS = 120
 PVP_ROOMS = {}
 PVP_ROOM_TTL = 120.0
 MAX_PVP_ROOMS = 80
-APP_VERSION = "v16.0"
-APP_VERSION_NAME = "16.0.0"
-APP_VERSION_CODE = 160
+APP_VERSION = "v16.1"
+APP_VERSION_NAME = "16.1.0"
+APP_VERSION_CODE = 161
+LIKE_DEDUPE = {}
+LIKE_DEDUPE_MAX = 8000
 DOWNLOADS_DIR = os.path.join(BASE_DIR, "downloads")
 APK_LATEST_FILE = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 APK_RELEASE_META_FILE = os.path.join(DOWNLOADS_DIR, "app_release.json")
@@ -68,12 +70,12 @@ PVP_DISCONNECT_TIMEOUT = 25.0
 STARTED_AT = time.time()
 
 DEFAULT_APP_RELEASE_NOTES = {
-    "zh": "v14.0 正式发行版：五模块全新大厅、独立 Web Worker AI 实验室（固定种子评测/UCB1 MCTS）、PBKDF2+会话令牌安全加固、UGC 举报屏蔽与安卓返回键适配。",
-    "zh-TW": "v14.0 正式發行版：五模組全新大廳、獨立 Web Worker AI 實驗室、PBKDF2+會話權杖安全加固、UGC 檢舉封鎖與安卓返回鍵適配。",
-    "en": "v14.0 Release: 5-module UI, Web Worker AI Lab (seeded benchmarks & UCB1 MCTS), PBKDF2 + session tokens, UGC report/block, colorblind & instant animation modes, Android back-button support.",
-    "ja": "v14.0 正式版：5モジュールUI、Web Worker AIラボ、PBKDF2＋セッショントークン認証、通報・ブロック機能、色覚補助、Android戻るボタン対応。",
-    "ko": "v14.0 정식판: 5모듈 UI, Web Worker AI 랩, PBKDF2+세션 토큰 보안 강화, 신고/차단 기능, 색각 보조 및 Android 뒤로가기 지원.",
-    "es": "v14.0 Oficial: UI de 5 módulos, Laboratorio IA en Web Worker, seguridad PBKDF2 + tokens de sesión, reportes/bloqueos UGC, modo daltónico y botón Atrás en Android.",
+    "zh": "v16.1 正式发行加固版：完善社区广场/工坊/私聊/名片全场景举报屏蔽与黑名单解除、管理后台反馈与客服网页直回、AI 客服离线智能兜底、点赞防刷与 6 语全量补齐。",
+    "zh-TW": "v16.1 正式發行加固版：完善社區廣場/工坊/私聊/名片全場景檢舉封鎖與黑名單解除、後台回饋與客服網頁直回、AI 客服離線兜底與 6 語全量補齊。",
+    "en": "v16.1 Launch Hardening: Full UGC report/block across Plaza, Workshop, DMs & Profiles plus Unblock manager, Admin Feedback & Live Support reply inbox, resilient AI FAQ fallback, like anti-spam & complete 6-language i18n.",
+    "ja": "v16.1 正式リリース強化：広場・工房・DM・プロフィール全域の通報＆ブロック/解除管理、管理画面サポート返信、AI FAQフォールバック、6言語完全対応。",
+    "ko": "v16.1 정식 출시 강화: 광장/공방/DM/프로필 전체 신고·차단 및 차단 해제 관리, 관리자 지원 답변함, AI FAQ 폴백, 6개 국어 완전 대응.",
+    "es": "v16.1 Lanzamiento: Reporte/bloqueo UGC en Plaza, Taller, Mensajes y Perfiles + gestión de desbloqueo, bandeja de soporte admin, FAQ IA integrado y 6 idiomas completos.",
 }
 
 
@@ -143,12 +145,67 @@ GLM_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
 SUPPORT_SYSTEM_PROMPT = (
     "你是「2048 Arena」游戏平台的官方智能客服，语气友好简洁、回答准确（尽量控制在 150 字以内）。"
     "你熟悉本游戏的全部功能：\n"
-    "1. 模式：经典模式（4×4，开局可选关闭辅助纯手打冲榜，或开启辅助自由畅玩）、每日同种子挑战（14天打卡日历与30天历史日榜）、限时冲刺（60s独立限时榜/180s）、极速死局（最少步数死局榜）、大师模式（3×3/5×5/6×6）、障碍模式、残局模式（8大官方关卡含黑洞与百搭残局+社区工坊）、自定义模式，以及创意工坊 18 大扩展玩法（万能百搭、磁力聚合、量子跃迁、幸运金块、连锁充能、引力黑洞、Roguelike 24遗物、道具模式 12大道具、双棋盘、重力、目标、AI/真人1v1联机对战、Fibonacci斐波那契、三维3×3×3、迷雾盲棋、狂热连击、镜像反转、冰霜裂变）。\n"
-    "2. 账号与安全：支持游客零门槛直接游玩，或使用「昵称 + 4~16 位口令/密码」登录（PBKDF2-SHA256 慢哈希 + 会话令牌保护），跨设备同步最高分、头像、称号与统计，支持数据一键导出与永久注销；支持 6 国语言（简中/繁中/英/日/韩/西）切换。\n"
-    "3. 排行榜与 AI 实验室：五大榜单仅纯手打对局可提交，经服务端防作弊校验；内置独立 Web Worker AI 实验室，支持 Expectimax、MCTS(UCB1)、Greedy、Random 固定种子可复现评测与残局概率分析。\n"
-    "4. 社区与无障碍：支持 15 套皮肤、色觉障碍辅助配色、高对比度、无动画/快慢速动画、5 套音效包与主音量调节；社区广场、残局工坊与私聊内置「举报」与「拉黑」安全机制。\n"
-    "5. 隐私与联系：隐私政策见 /privacy，服务条款见 /terms；如需联系作者本人、反馈 Bug 或申诉，请引导玩家切换到顶部「真人客服 / 反馈」标签直接发消息，或联系 newvirtunomen@gmail.com。\n"
+    "1. 模式与冲榜中心：设有专属「冲榜中心」（一键直达经典4×4冲榜、每日同种子挑战、60s闪电冲刺、极速死局、1v1真人排位赛）；还包含大师模式（3×3/5×5/6×6）、障碍模式、残局与社区工坊（8大官方关卡+玩家自制）、自定义模式，以及创意工坊 18 大扩展玩法（含已深度平衡的肉鸽24遗物与12大道具模式）。\n"
+    "2. 账号与安全：支持游客免登录畅玩，或注册/登录「昵称 + 4~16 位口令」（PBKDF2-SHA256 哈希 + 会话令牌 + 8位一次性恢复码找回 + 一键退出全部设备），支持数据导出与永久注销；支持 6 国语言切换。\n"
+    "3. 排行榜与 AI：五大榜单仅纯手打对局可提交，经服务端反作弊校验；允许辅助模式时可点工具栏「AI 助手」或点「2048」标题呼出置换表 Expectimax 大师 AI（带四方向评分条与目标自动暂停）；AI 实验室在独立 Web Worker 运行。\n"
+    "4. 社区与无障碍：支持 15 套皮肤、色觉辅助、高对比度、无动画与 5 套音效包；广场、工坊、私聊与名片均内置「举报」与「拉黑」，且可在「账号管理 → 屏蔽名单」随时解除屏蔽。\n"
+    "5. 隐私与联系：隐私政策见 /privacy，服务条款见 /terms；如需联系作者、提交 Bug 反馈或申诉，请引导玩家切换到顶部「真人客服 / 意见反馈」标签直接发消息，或发邮件至 newvirtunomen@gmail.com。\n"
 )
+
+
+def build_local_faq_reply(user_text):
+    """Resilient built-in bilingual FAQ fallback when external LLM is unconfigured or unavailable."""
+    raw = str(user_text or "").strip()
+    low = raw.lower()
+    is_en = bool(raw) and not re.search(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]", raw)
+
+    if any(k in low for k in ("冲榜", "自由", "纯手打", "排行", "leaderboard", "ranked", "assist", "manual", "cheat")):
+        return (
+            "Ranked Arena modes (Classic Ranked, Daily Seed, 60s Blitz, Speed-Death & 1v1 Ranked) disable Undo, Hints & AI so every score is pure-manual and verified server-side. Free/Assist modes unlock Undo, AI Assist (click the 'AI Assist' button or the '2048' heading), and all 18 Arcade modes."
+            if is_en else
+            "「冲榜中心」下的纯手打模式（经典冲榜、每日挑战、60s闪电、极速死局、1v1排位）会禁用撤销、提示与 AI 辅助，成绩经服务端反作弊校验实时上榜；自由/辅助模式可使用撤销、道具、AI 助手（点「AI 助手」按钮或点「2048」标题开关）与 18 大创意玩法，但不计入官方冲榜。"
+        )
+    if any(k in low for k in ("同步", "账号", "登录", "注册", "密码", "口令", "恢复码", "注销", "sync", "account", "login", "register", "passphrase", "pin", "recovery", "delete")):
+        return (
+            "Tap Account / Sign In to register with a Nickname + 4–16 char Passphrase (no email required) — your best scores, stats, avatars, and friends sync across devices. Save your 8-char recovery code to reset a forgotten passphrase anytime, or manage export, all-device sign-out, and permanent deletion under Account → Manage."
+            if is_en else
+            "点击顶部「登录 / 切换」→「注册新账号」，设置「昵称 + 4~16 位口令」即可免邮箱跨设备云同步战绩、头像与好友；注册后会发放 8 位一次性恢复码用于忘记口令时自助找回。在「头像与管理」内也可导出数据、退出全部设备或永久注销账号。"
+        )
+    if any(k in low for k in ("肉鸽", "遗物", "道具", "凤凰", "roguelike", "relic", "item", "phoenix")):
+        return (
+            "In Roguelike mode (24 relics), relic drafts trigger from raw unmultiplied merge points with a 15-move cooldown so pacing stays balanced (mult cap ×2.50, min spawn cap 16). Click your Phoenix Shield in the HUD or press X anytime to clear 4 small tiles & sort, or keep it for auto-revive!"
+            if is_en else
+            "肉鸽模式（24 遗物）按纯净合并净分触发三选一，并有 15 步选卡冷却（倍率上限 ×2.50，最低出块上限 16）；凤凰盾可随时在 HUD 点击或按 X 主动清 4 小块+蛇形重排，也可留着死局自动保命。道具模式按快捷键 1–9 / 0 / - / = 可快速释放全部 12 枚战术道具。"
+        )
+    if any(k in low for k in ("ai", "算法", "自动", "大师", "彩蛋", "expectimax", "mcts", "lab", "worker")):
+        return (
+            "In any Assist-enabled mode, click the 'AI Assist' button on the toolbar (or click the '2048' title) to open the AI panel featuring Transposition-Table Expectimax Master (Depth 3–5), 4-direction live ratings, and auto-stop targets. Open the AI Lab tab for reproducible Web Worker benchmarks and endgame probability solving."
+            if is_en else
+            "在允许辅助的模式中，点击工具栏「AI 助手」按钮或点击棋盘上方的「2048」标题即可开关 AI 面板，内置带置换表的 Expectimax 大师（Depth 3-5）、四方向实时评分条与目标方块自动暂停；大厅「AI 实验室」支持 Web Worker 固定种子算法评测与残局概率求解。"
+        )
+    if any(k in low for k in ("举报", "拉黑", "屏蔽", "广场", "私聊", "好友", "report", "block", "unblock", "plaza", "friend", "dm")):
+        return (
+            "You can report inappropriate content or block users directly in Community Plaza, Workshop levels, Friend DMs, and Player Profile Cards. Signed-in users can view or unblock anyone anytime under Account → Manage → Blocked Users."
+            if is_en else
+            "社区广场、残局工坊、好友私聊与玩家名片均提供一键「举报」与「拉黑」按钮；登录账号后，可随时前往「头像与管理 → 屏蔽名单」查看或解除屏蔽。"
+        )
+    if any(k in low for k in ("安卓", "apk", "app", "下载", "更新", "android", "download", "update")):
+        return (
+            "2048 Arena is completely free and ad-free on Web/PWA and Android! Open the 'Me' tab → 'Android App / Update' to check the latest signed APK release or install directly as a PWA to your home screen."
+            if is_en else
+            "2048 Arena 免费无广告，支持网页 PWA 离线安装与官方安卓正式版 APK！在首页「个人中心 → 安卓 App / 更新」即可一键检查并下载最新签名 APK。"
+        )
+    if any(k in low for k in ("bug", "报错", "反馈", "作者", "联系", "建议", "feedback", "contact", "author", "help")):
+        return (
+            "To report a bug, suggest a feature, or message the developer directly, switch to the 'Human Support / Feedback' tab above (tick the diagnostic checkbox for bugs!) or email newvirtunomen@gmail.com."
+            if is_en else
+            "如需反馈 Bug、提功能建议或直接联系作者，请点击上方切换到「真人客服 / 意见反馈」标签留言（反馈 Bug 时可勾选附带诊断信息），消息会直达作者并可在本窗口收到回复，也可发邮件至 newvirtunomen@gmail.com。"
+        )
+    return (
+        "Thanks for asking! You can ask me about Ranked Arena vs Free modes, Cloud Sync & Recovery Codes, Roguelike/Items, AI Assistant, Community safety (Report/Block), or Android App — or switch to the 'Human Support / Feedback' tab above to message the developer directly."
+        if is_en else
+        "收到你的提问！你可以问我关于「冲榜与自由模式区别」「跨设备同步与恢复码」「肉鸽/道具玩法」「AI 助手与实验室」「举报/屏蔽管理」或「安卓 App 下载」的问题；如需直接联系作者或提交 Bug 反馈，请切换上方「真人客服 / 意见反馈」标签留言~"
+    )
 
 
 def is_public_plaza_enabled():
@@ -1159,6 +1216,16 @@ class GameHandler(SimpleHTTPRequestHandler):
             if os.path.isfile(sw_path):
                 self.send_gzip_static(sw_path, "application/javascript; charset=utf-8", "no-cache", head_only=head_only)
                 return True
+        if parsed.path == "/robots.txt":
+            rb_path = os.path.join(BASE_DIR, "robots.txt")
+            if os.path.isfile(rb_path):
+                self.send_gzip_static(rb_path, "text/plain; charset=utf-8", "public, max-age=3600", head_only=head_only)
+                return True
+        if parsed.path == "/sitemap.xml":
+            sm_path = os.path.join(BASE_DIR, "sitemap.xml")
+            if os.path.isfile(sm_path):
+                self.send_gzip_static(sm_path, "application/xml; charset=utf-8", "public, max-age=3600", head_only=head_only)
+                return True
         if parsed.path == "/manifest.json":
             mf_path = os.path.join(BASE_DIR, "manifest.json")
             if os.path.isfile(mf_path):
@@ -1342,6 +1409,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_admin_reports_get(parsed)
             return
 
+        if parsed.path == "/api/admin/support":
+            self.handle_admin_support_get(parsed)
+            return
+
         if parsed.path == "/api/admin/health":
             self.handle_admin_health_get(parsed)
             return
@@ -1500,6 +1571,8 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_admin_moderation_post()
         elif path == "/api/admin/reports/resolve":
             self.handle_admin_report_resolve_post()
+        elif path == "/api/admin/support/reply":
+            self.handle_admin_support_reply_post()
         elif path == "/api/admin/prune":
             self.handle_admin_prune_post()
         else:
@@ -2505,11 +2578,13 @@ class GameHandler(SimpleHTTPRequestHandler):
             return
 
         api_key, model = get_glm_config()
+        last_user_msg = cleaned[-1]["content"] if cleaned else ""
         if not api_key:
             self.send_json(200, {
                 "ok": True,
                 "configured": False,
-                "reply": "AI 客服尚未配置 GLM_API_KEY（请作者在服务器 .env 中填入智谱 API Key）。你也可以直接点击「意见反馈」或发邮件至 newvirtunomen@gmail.com 联系作者！"
+                "fallback": "local_faq",
+                "reply": build_local_faq_reply(last_user_msg),
             })
             return
 
@@ -2531,7 +2606,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             reply = (
                 data.get("choices", [{}])[0]
@@ -2540,13 +2615,15 @@ class GameHandler(SimpleHTTPRequestHandler):
                 .strip()
             )
             if not reply:
-                reply = "抱歉，我暂时没组织好语言，请换个方式问我或通过意见反馈联系作者~"
+                reply = build_local_faq_reply(last_user_msg)
             self.send_json(200, {"ok": True, "configured": True, "reply": reply})
-        except urllib.error.HTTPError as e:
-            err_msg = f"智谱接口返回错误 ({e.code})，请稍后再试。"
-            self.send_json(502, {"ok": False, "error": err_msg})
         except Exception:
-            self.send_json(502, {"ok": False, "error": "连接 AI 客服超时，请稍后再试或使用意见反馈。"})
+            self.send_json(200, {
+                "ok": True,
+                "configured": True,
+                "fallback": "local_faq",
+                "reply": build_local_faq_reply(last_user_msg),
+            })
 
     def enrich_friends_list(self, friend_names, profiles, lb_entries):
         lb_best = {}
@@ -3107,7 +3184,22 @@ class GameHandler(SimpleHTTPRequestHandler):
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
-        ok, likes = DB.like_workshop_level(payload.get("id", ""))
+        lid = str(payload.get("id", "")).strip()[:32]
+        if not lid:
+            self.send_json(400, {"ok": False, "error": "缺少关卡 ID"})
+            return
+        dedupe_key = f"ws:{lid}:{self.get_client_ip()}"
+        with LOCK:
+            if dedupe_key in LIKE_DEDUPE:
+                # Idempotent: return current likes without incrementing again
+                lvls = DB.list_workshop_levels(sort_by="new", limit=200)
+                cur = next((int(x.get("likes", 0)) for x in lvls if str(x.get("id", "")) == lid), 0)
+                self.send_json(200, {"ok": True, "alreadyLiked": True, "likes": cur})
+                return
+            if len(LIKE_DEDUPE) >= LIKE_DEDUPE_MAX:
+                LIKE_DEDUPE.clear()
+            LIKE_DEDUPE[dedupe_key] = time.time()
+        ok, likes = DB.like_workshop_level(lid)
         self.send_json(200 if ok else 404, {"ok": ok, "likes": likes})
 
     def prune_pvp_rooms_locked(self, now):
@@ -3674,6 +3766,75 @@ class GameHandler(SimpleHTTPRequestHandler):
                             content_deleted = True
         self.send_json(200, {"ok": True, "id": rid, "status": new_st, "contentDeleted": content_deleted})
 
+    def handle_admin_support_get(self, parsed):
+        if not self._is_admin_authed(parsed):
+            self.send_json(401, {"ok": False, "error": "Unauthorized: invalid admin token"})
+            return
+        with LOCK:
+            store = load_support_store_locked()
+            raw_sessions = store.get("sessions", {}) if isinstance(store, dict) else {}
+            sessions = []
+            for sid, sdata in raw_sessions.items():
+                if not isinstance(sdata, dict):
+                    continue
+                msgs = list(sdata.get("messages", []))[-30:]
+                last_m = msgs[-1] if msgs else {}
+                sessions.append({
+                    "sessionId": sid,
+                    "name": str(sdata.get("name") or "匿名玩家"),
+                    "category": str(sdata.get("category") or "在线咨询"),
+                    "updatedTs": float(sdata.get("updatedTs") or 0),
+                    "needsReply": bool(last_m and last_m.get("from") == "user"),
+                    "messages": msgs,
+                })
+            sessions.sort(key=lambda x: (-int(x["needsReply"]), -x["updatedTs"]))
+            fb_items = load_json(FEEDBACK_FILE, [])
+            if not isinstance(fb_items, list):
+                fb_items = []
+        self.send_json(200, {
+            "ok": True,
+            "sessions": sessions[:50],
+            "feedback": fb_items[:100],
+        })
+
+    def handle_admin_support_reply_post(self):
+        if not self._is_admin_authed():
+            self.send_json(401, {"ok": False, "error": "Unauthorized: invalid admin token"})
+            return
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        sid = str(payload.get("sessionId", "")).strip()[:24]
+        text = str(payload.get("text", "")).strip()[:600]
+        if not sid or not text:
+            self.send_json(400, {"ok": False, "error": "缺少会话 ID 或回复内容"})
+            return
+        now_str = datetime.datetime.now().strftime("%m-%d %H:%M")
+        reply_msg = {
+            "id": uuid.uuid4().hex[:10],
+            "from": "agent",
+            "senderName": "作者（真人客服）",
+            "text": text,
+            "time": now_str,
+        }
+        with LOCK:
+            store = load_support_store_locked()
+            sess = store.get("sessions", {}).get(sid)
+            if not isinstance(sess, dict):
+                self.send_json(404, {"ok": False, "error": "未找到该客服会话"})
+                return
+            sess.setdefault("messages", []).append(reply_msg)
+            sess["messages"] = sess["messages"][-50:]
+            sess["updatedTs"] = time.time()
+            store["sessions"][sid] = sess
+            save_support_store_locked(store)
+            msgs_out = list(sess["messages"])
+        self.send_json(200, {"ok": True, "sessionId": sid, "messages": msgs_out})
+
     def handle_plaza_get(self, parsed=None):
         if not is_public_plaza_enabled():
             self.send_json(200, {"ok": True, "disabled": True, "messages": []})
@@ -3759,6 +3920,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         if not mid:
             self.send_json(400, {"ok": False, "error": "缺少留言 ID"})
             return
+        dedupe_key = f"plaza:{mid}:{self.get_client_ip()}"
         with LOCK:
             msgs = load_json(PLAZA_FILE, [])
             if not isinstance(msgs, list):
@@ -3766,12 +3928,18 @@ class GameHandler(SimpleHTTPRequestHandler):
             target = None
             for m in msgs:
                 if isinstance(m, dict) and str(m.get("id", "")) == mid:
-                    m["likes"] = int(m.get("likes", 0)) + 1
                     target = m
                     break
             if not target:
                 self.send_json(404, {"ok": False, "error": "未找到该留言"})
                 return
+            if dedupe_key in LIKE_DEDUPE:
+                self.send_json(200, {"ok": True, "id": mid, "alreadyLiked": True, "likes": int(target.get("likes", 0))})
+                return
+            if len(LIKE_DEDUPE) >= LIKE_DEDUPE_MAX:
+                LIKE_DEDUPE.clear()
+            LIKE_DEDUPE[dedupe_key] = time.time()
+            target["likes"] = int(target.get("likes", 0)) + 1
             save_json(PLAZA_FILE, msgs)
         self.send_json(200, {"ok": True, "id": mid, "likes": target["likes"]})
 

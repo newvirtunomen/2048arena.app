@@ -143,6 +143,12 @@
           <div id="botArenaBox"><div class="empty">加载中...</div></div>
         </div>
         <div class="panel" style="grid-column:1 / -1;">
+          <h2>玩家意见反馈与在线客服收件箱（支持直接网页回复玩家）</h2>
+          <div id="adminSupportSessionsBox"><div class="empty">加载中...</div></div>
+          <div style="font-size:12.5px;font-weight:700;margin-top:8px;">最近反馈归档（含 Bug 报告与建议）</div>
+          <div id="adminFeedbackListBox"><div class="empty">加载中...</div></div>
+        </div>
+        <div class="panel" style="grid-column:1 / -1;">
           <h2>社区 UGC 举报审核队列与安全审计日志</h2>
           <div id="ugcReportsBox"><div class="empty">加载中...</div></div>
           <div style="font-size:12.5px;font-weight:700;margin-top:8px;">近期安全审计事件（防爆破锁定 / 榜单异常拦截 / 账号注销 / 举报）</div>
@@ -211,6 +217,7 @@
           loadHealthInfo();
           loadModerationInfo();
           loadReportsAndSecurity();
+          loadSupportInbox();
 
           document.getElementById("kpiGrid").innerHTML = [
             ["独立访问会话", a.uniqueSessions],
@@ -353,6 +360,67 @@
                 `<tr><td><code>${esc(l.event_type)}</code></td><td>${esc(l.actor || "-")}</td><td>${esc(l.ip || "-")}</td><td>${esc(l.detail || "")}</td></tr>`
               ).join("")}</tbody></table>`
             : '<div class="empty">暂无安全审计事件</div>';
+        } catch {}
+      }
+
+      async function loadSupportInbox() {
+        const tok = tokenEl.value.trim();
+        const sessBox = document.getElementById("adminSupportSessionsBox");
+        const fbBox = document.getElementById("adminFeedbackListBox");
+        if (!tok || !sessBox || !fbBox) return;
+        try {
+          const res = await fetch("/api/admin/support", { headers: { "X-Admin-Token": tok }, cache: "no-store" });
+          const d = await res.json();
+          if (!res.ok || !d.ok) return;
+          const sessions = Array.isArray(d.sessions) ? d.sessions : [];
+          sessBox.innerHTML = sessions.length
+            ? sessions.slice(0, 15).map(s => {
+                const badge = s.needsReply
+                  ? '<span style="background:#dc2626;color:#fff;padding:1px 6px;border-radius:99px;font-size:11px;font-weight:700;">待回复</span>'
+                  : '<span style="background:#059669;color:#fff;padding:1px 6px;border-radius:99px;font-size:11px;font-weight:700;">已回复</span>';
+                const thread = (s.messages || []).slice(-6).map(m =>
+                  `<div style="font-size:12px;margin:2px 0;color:${m.from === "agent" ? "var(--ok)" : "var(--ink)"};"><strong>${esc(m.senderName || m.from)}</strong> <span style="color:var(--muted);">(${esc(m.time || "")})</span>：${esc(m.text || "")}</div>`
+                ).join("");
+                return `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--sub);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <span><strong>${esc(s.name)}</strong> · <code>#${esc(s.sessionId)}</code> · ${esc(s.category)} ${badge}</span>
+                  </div>
+                  <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px;">${thread || '<span class="empty">暂无消息</span>'}</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <input type="text" maxlength="600" data-reply-input="${esc(s.sessionId)}" placeholder="输入给「${esc(s.name)}」的实时回复..." style="flex:1;min-width:200px;background:var(--card);" />
+                    <button type="button" data-reply-send="${esc(s.sessionId)}">立即回复玩家</button>
+                  </div>
+                </div>`;
+              }).join("")
+            : '<div class="empty">当前暂无在线客服会话</div>';
+
+          sessBox.querySelectorAll("[data-reply-send]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              const sid = btn.getAttribute("data-reply-send");
+              const inp = sessBox.querySelector(`[data-reply-input="${sid}"]`);
+              const txt = (inp ? inp.value : "").trim();
+              if (!txt) return;
+              btn.disabled = true;
+              const r = await fetch("/api/admin/support/reply", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-Admin-Token": tok },
+                body: JSON.stringify({ sessionId: sid, text: txt })
+              });
+              if (r.ok) {
+                if (inp) inp.value = "";
+                loadSupportInbox();
+              } else {
+                btn.disabled = false;
+              }
+            });
+          });
+
+          const fbs = Array.isArray(d.feedback) ? d.feedback : [];
+          fbBox.innerHTML = fbs.length
+            ? `<table><thead><tr><th>时间</th><th>分类</th><th>玩家 / 联系</th><th>内容</th></tr></thead><tbody>${fbs.slice(0, 20).map(f =>
+                `<tr><td>${esc(f.date || "")}</td><td><code>${esc(f.category || "")}</code></td><td>${esc(f.contact || "-")}</td><td>${esc(f.message || "")}</td></tr>`
+              ).join("")}</tbody></table>`
+            : '<div class="empty">暂无玩家意见反馈</div>';
         } catch {}
       }
 

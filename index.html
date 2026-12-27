@@ -10,11 +10,18 @@
   <meta property="og:title" content="2048 Arena — 经典数字益智与算法实验室" />
   <meta property="og:description" content="2048 Arena：多尺寸 2048、残局与社区工坊、18 大创意玩法、1v1 联机与 Web Worker AI 实验室，免费无广告，支持 6 语言与 Android App。" />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://2048.terrier-adder.ts.net/" />
+  <meta property="og:image" content="https://2048.terrier-adder.ts.net/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="2048 Arena — Classic 2048 & AI Lab" />
+  <meta name="twitter:description" content="Free, ad-free 2048 platform with Ranked Arena, 18 Arcade modes, 1v1 PvP & Web Worker AI Lab." />
+  <meta name="twitter:image" content="https://2048.terrier-adder.ts.net/icon-512.png" />
+  <link rel="canonical" href="https://2048.terrier-adder.ts.net/" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>2048 Arena</title>
-  <link rel="stylesheet" href="/css/app.css?v=160" />
+  <link rel="stylesheet" href="/css/app.css?v=161" />
 </head>
 <body>
   <div id="a11yLiveRegion" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;"></div>
@@ -23,7 +30,7 @@
     <section class="view-section" id="loginView" aria-label="游戏账号登录页">
       <div class="login-gate-wrap">
         <div class="login-gate-topbar">
-          <span class="lb-mode-tag" style="font-size:11.5px;">2048 Arena · v16.0</span>
+          <span class="lb-mode-tag" style="font-size:11.5px;">2048 Arena · v16.1</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <button class="btn-sec" id="gateNoticeBtn" type="button" style="padding:4px 9px;font-size:11.5px;" data-i18n="noticeTitle">更新公告</button>
             <select class="btn-sec" id="gateLangBtn" aria-label="Language" style="padding:4px 7px;font-size:11.5px;cursor:pointer;">
@@ -131,7 +138,7 @@
         <div class="home-hero-top">
           <div class="home-badge logo-grid" aria-label="2048 Arena"><span>2</span><span>0</span><span>4</span><span>8</span></div>
           <div class="home-title-group">
-            <h1 class="home-title">2048 Arena <span class="lb-mode-tag" style="font-size:11px;vertical-align:middle;">v16.0</span></h1>
+            <h1 class="home-title">2048 Arena <span class="lb-mode-tag" style="font-size:11px;vertical-align:middle;">v16.1</span></h1>
             <p class="home-sub">合并相同数字，合成不设上限</p>
           </div>
         </div>
@@ -365,7 +372,7 @@
               </div>
               <div>
                 <div class="mode-card-title" data-i18n="qm_battle">1v1 实时对战</div>
-                <div class="mode-card-desc">同种子公平 Elo / AI 陪练</div>
+                <div class="mode-card-desc" data-i18n="m_pvp_desc">同种子公平 Elo / AI 陪练</div>
               </div>
             </div>
           </button>
@@ -390,14 +397,14 @@
             <span data-i18n="labTitle">2048 Arena AI 实验室</span>
             <span class="lb-mode-tag" data-i18n="labWorkerTag">Web Worker 独立运算</span>
           </div>
-          <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:0;">
+          <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:0;" data-i18n="labIntroDesc">
             支持固定随机种子复现的 Expectimax、UCB1-MCTS、Greedy 与 Random 批量评测，提供均值/中位数/达成率对比图与 JSON/CSV 导出，以及带 95% 置信区间的残局蒙特卡洛概率求解器。
           </p>
           <div class="mod-action-grid">
-            <button class="btn" id="modOpenLabArenaBtn" type="button" style="padding:10px 12px;font-size:13px;">⚔️ 算法竞技场评测</button>
-            <button class="btn-sec" id="modOpenLabSolverBtn" type="button" style="padding:10px 12px;font-size:13px;">🎯 残局概率求解器</button>
-            <button class="btn-sec" id="modOpenAiLabBtn" type="button" style="padding:9px 12px;font-size:12.5px;">📊 实时局势与走法教练</button>
-            <button class="btn-sec" id="modReplayLabBtn" type="button" style="padding:9px 12px;font-size:12.5px;">🎬 历史对局复盘库</button>
+            <button class="btn" id="modOpenLabArenaBtn" type="button" data-i18n="labBtnArena" style="padding:10px 12px;font-size:13px;">⚔️ 算法竞技场评测</button>
+            <button class="btn-sec" id="modOpenLabSolverBtn" type="button" data-i18n="labBtnSolver" style="padding:10px 12px;font-size:13px;">🎯 残局概率求解器</button>
+            <button class="btn-sec" id="modOpenAiLabBtn" type="button" data-i18n="labBtnEval" style="padding:9px 12px;font-size:12.5px;">📊 实时局势与走法教练</button>
+            <button class="btn-sec" id="modReplayLabBtn" type="button" data-i18n="labBtnReplay" style="padding:9px 12px;font-size:12.5px;">🎬 历史对局复盘库</button>
           </div>
         </div>
       </div>
@@ -484,7 +491,7 @@
               <button class="footer-link" id="homeHapticBtn" type="button">震动：开</button>
               <button class="footer-link" id="homeShortcutsBtn" type="button">快捷键</button>
               <button class="footer-link" id="homeReplayBtn" type="button">回放库</button>
-              <button class="footer-link" id="homeNoticeBtn" type="button">更新日志 v16.0</button>
+              <button class="footer-link" id="homeNoticeBtn" type="button">更新日志 v16.1</button>
             </div>
           </div>
         </details>
@@ -512,7 +519,7 @@
         <button class="back-home-btn" id="rankedBackHomeBtn" data-i18n="rkBackHome" type="button">← 返回大厅</button>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span id="rankedAccountBadge" style="font-size:12px;font-weight:700;color:var(--text-main);"></span>
-          <button class="btn-sec" id="rankedSignInBtn" type="button" style="padding:4px 10px;font-size:12px;">账号 / 同步</button>
+          <button class="btn-sec" id="rankedSignInBtn" data-i18n="rkAccountBtn" type="button" style="padding:4px 10px;font-size:12px;">账号 / 同步</button>
         </div>
       </div>
 
@@ -1345,6 +1352,12 @@
           <div class="share-tip" id="changePinTip" style="text-align:left;margin:0;min-height:12px;"></div>
         </div>
 
+        <div class="profile-edit-box" id="profileBlockedBox" style="display:none;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--text-dark);" data-i18n="authBlockedHead">屏蔽名单管理（可随时解除屏蔽）</div>
+          <div id="blockedUsersList" style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);"></div>
+          <div class="share-tip" id="blockedUsersTip" style="text-align:left;margin:0;min-height:12px;"></div>
+        </div>
+
         <div class="profile-edit-box" id="profileBackupBox">
           <div style="font-size:12.5px;font-weight:700;color:var(--text-dark);" data-i18n="authBackupHead">本地全量数据备份（含成就、皮肤与打卡记录）</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1379,7 +1392,7 @@
   <div class="modal-backdrop" id="profileCardModal">
     <div class="modal-dialog" style="width:min(360px,92vw);">
       <div class="modal-head">
-        <span>玩家名片</span>
+        <span data-i18n="profileCardTitle">玩家名片</span>
         <button class="modal-close" data-close="profileCardModal">×</button>
       </div>
       <div id="profileCardBody" style="display:flex;flex-direction:column;gap:12px;"></div>
@@ -1543,6 +1556,10 @@
           <input class="lb-input" id="humanInput" data-i18n-placeholder="humanInputPh" type="text" maxlength="600" placeholder="直接给作者发消息或反馈，作者回复会实时显示在这里..." />
           <button class="btn" id="humanSendBtn" type="button" style="flex-shrink:0;">发送</button>
         </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-muted);cursor:pointer;">
+          <input type="checkbox" id="humanAttachDiag" />
+          <span data-i18n="humanDiagLabel">附带当前版本与屏幕诊断信息（便于作者定位 Bug）</span>
+        </label>
         <div class="share-tip" id="humanTip" data-i18n="humanTipDefault" style="text-align:left;min-height:14px;">消息直达作者 Telegram，作者回复将自动同步到本窗口</div>
 
         <div class="fb-mail-bar" style="flex-wrap:wrap;gap:6px;">
@@ -1591,7 +1608,11 @@
     <div class="modal-dialog">
       <div class="modal-head">
         <span><span data-i18n="dmModalTitle">好友私聊</span> · <strong id="dmPeerName">好友</strong></span>
-        <button class="modal-close" data-close="friendChatModal">×</button>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button class="ugc-action-btn" id="dmReportBtn" type="button" data-i18n="ugcReport">举报</button>
+          <button class="ugc-action-btn" id="dmBlockBtn" type="button" data-i18n="ugcBlock">拉黑</button>
+          <button class="modal-close" data-close="friendChatModal">×</button>
+        </div>
       </div>
 
       <div class="chat-messages" id="dmMessages"></div>
@@ -2134,13 +2155,13 @@
     </div>
   </div>
 
-  <script src="/js/core.js?v=160"></script>
-  <script src="/js/ai.js?v=160"></script>
-  <script src="/js/sound.js?v=160"></script>
-  <script src="/js/i18n.js?v=160"></script>
-  <script src="/js/art.js?v=160"></script>
-  <script src="/js/avatar.js?v=160"></script>
-  <script src="/js/quests.js?v=160"></script>
+  <script src="/js/core.js?v=161"></script>
+  <script src="/js/ai.js?v=161"></script>
+  <script src="/js/sound.js?v=161"></script>
+  <script src="/js/i18n.js?v=161"></script>
+  <script src="/js/art.js?v=161"></script>
+  <script src="/js/avatar.js?v=161"></script>
+  <script src="/js/quests.js?v=161"></script>
   <script>
     (() => {
       "use strict";
@@ -2192,8 +2213,8 @@
       const STORAGE_SEEN_NOTICE = "game2048_seen_notice_v1";
       const STORAGE_FRIENDS_LOCAL = "game2048_friends_local_v1";
       const NATIVE_API_ORIGIN = "https://2048.terrier-adder.ts.net";
-      const NATIVE_APP_VERSION_CODE = 160;
-      const NATIVE_APP_VERSION_NAME = "16.0.0";
+      const NATIVE_APP_VERSION_CODE = 161;
+      const NATIVE_APP_VERSION_NAME = "16.1.0";
       const IS_PLAY_STORE_BUILD = Boolean(window.__PLAY_STORE_BUILD__);
       const STORAGE_DISMISSED_APP_VER = "game2048_dismissed_app_ver_v1";
       const IS_CAPACITOR_APP = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -2246,13 +2267,13 @@
       }
 
       const APP_ANNOUNCEMENT = {
-        version: "v16.0",
-        date: "2026-12-26",
+        version: "v16.1",
+        date: "2026-12-27",
         items: [
-          "<strong>专属「冲榜中心」独立入口页</strong>：新增纯手打硬核竞技专区，一键直达经典 4×4、每日同种子、60 秒闪电、极速死局与 1v1 排位赛，内嵌实时前 5 强与个人段位盾徽。",
-          "<strong>肉鸽模式深度修复与节奏重平衡</strong>：改用未乘算「净合分」与 15 步最小选卡间隔（1,500→3,800→7,600→13,500+）彻底终结无限刷遗物滚雪球；倍率上限封顶 2.50×，修复刷新丢选卡、撤销白嫖重随与蛇形重排清除金块效果等 Bug。",
-          "<strong>移除隐蔽彩蛋 + 显性 AI 助手开关 & AI 引擎升级</strong>：工具栏新增「AI 助手」直达开关（同时保留点击 2048 标题一键开关）；AI 升级置换表缓存 Expectimax 大师引擎（Depth 3-5）、实时四方向评分条与目标方块自动停机。",
-          "<strong>隐私优先登录系统升级</strong>：分离「登录 / 注册新账号 / 恢复码找回」避免误输昵称误建空号，新增口令强度指示、8 位一次性哈希恢复码与一键退出全部设备；并修复人机对战暂停时 AI 仍行动、镜像提示方向等全局 Bug。"
+          "<strong>社区安全与正式上线全链路加固</strong>：好友私聊与玩家名片补齐一键「举报」「拉黑」，账号管理新增「屏蔽名单」支持随时解除屏蔽；举报自动附带摘录内容，广场与工坊点赞加入服务端与本地双重防刷。",
+          "<strong>客服与意见反馈体验升级</strong>：管理后台新增「玩家反馈与在线客服收件箱」支持网页直接实时回复玩家；AI 客服内建双语智能 FAQ 兜底（不再受外部接口波动影响）；Bug 反馈支持勾选附带版本与屏幕诊断信息。",
+          "<strong>专属「冲榜中心」与 AI/肉鸽大升级</strong>：纯手打冲榜大厅一键直达五大榜单、肉鸽净合分 + 15 步冷却重平衡、工具栏显性 AI 助手开关 + 置换表 Expectimax 大师（Depth 3-5）、登录/注册分离与 8 位恢复码找回。",
+          "<strong>6 国语言与发行合规完善</strong>：补齐 AI 实验室/竞技/名片/反馈全部 6 语词条，更新隐私政策与服务条款至 v16.1，新增 OpenGraph 分享预览与 robots.txt / sitemap.xml。"
         ]
       };
 
@@ -7254,8 +7275,28 @@
               ${isMe ? "" : `<button class="btn-sec" id="profileCardDuelBtn" type="button" style="flex:1;">${isEn ? "⚔️ Same-Seed Duel" : "⚔️ 同种子约战"}</button>`}
               <button class="btn-sec" id="profileCardCopyLinkBtn" type="button" style="flex:1;">${isEn ? "Copy Profile Link" : "复制名片链接"}</button>
             </div>
+            ${isMe ? "" : `<div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button class="ugc-action-btn" id="profileCardReportBtn" type="button">${i18nT("ugcReport")}</button>
+              <button class="ugc-action-btn" id="profileCardBlockBtn" type="button">${i18nT("ugcBlock")}</button>
+            </div>`}
             <div class="share-tip" id="profileCardTip" style="margin:0;min-height:12px;">${isMe ? (isEn ? "This is your public profile card — share the link with friends!" : "这是你自己的公开名片，可复制链接分享给好友") : ""}</div>
           `;
+          const repCardBtn = document.getElementById("profileCardReportBtn");
+          if (repCardBtn) {
+            repCardBtn.addEventListener("click", async () => {
+              repCardBtn.disabled = true;
+              const ok = await submitUgcReport("profile", p.name, p.name, document.getElementById("profileCardTip"), `Profile ${p.name} (Best ${p.bestScore || 0})`);
+              repCardBtn.textContent = ok ? "✓" : i18nT("ugcReport");
+              if (!ok) repCardBtn.disabled = false;
+            });
+          }
+          const blkCardBtn = document.getElementById("profileCardBlockBtn");
+          if (blkCardBtn) {
+            blkCardBtn.addEventListener("click", async () => {
+              const ok = await blockUserByName(p.name, document.getElementById("profileCardTip"));
+              if (ok) blkCardBtn.disabled = true;
+            });
+          }
           const afBtn = document.getElementById("profileCardAddFriendBtn");
           if (afBtn) {
             afBtn.addEventListener("click", async () => {
@@ -8442,6 +8483,9 @@
           authAvatarRenderedOnce = true;
           renderAvatarPickerUI();
         }
+        if (isManage && typeof loadBlockedUsersManager === "function") {
+          loadBlockedUsersManager();
+        }
       }
 
       if (elAuthTabLogin) elAuthTabLogin.addEventListener("click", () => switchAuthTab("login"));
@@ -8503,6 +8547,8 @@
         if (renameBox) renameBox.style.display = creds ? "flex" : "none";
         const changePinBox = document.getElementById("profileChangePinBox");
         if (changePinBox) changePinBox.style.display = creds ? "flex" : "none";
+        const blockedBox = document.getElementById("profileBlockedBox");
+        if (blockedBox) blockedBox.style.display = creds ? "flex" : "none";
         const cpTip = document.getElementById("changePinTip");
         if (cpTip) cpTip.textContent = "";
         const delBox = document.getElementById("profileDeleteBox");
@@ -9304,6 +9350,10 @@
         const creds = loadSyncCreds();
         const name = (elHumanNameInput.value || "").trim() || (creds && creds.name) || (localStorage.getItem(STORAGE_LB_NAME) || "") || (isEn ? "Anonymous" : "匿名玩家");
         const category = elHumanCategory.value || "在线咨询";
+        const attachDiag = Boolean(document.getElementById("humanAttachDiag") && document.getElementById("humanAttachDiag").checked);
+        const sendPayloadText = attachDiag
+          ? `${text}\n[Diag: v${NATIVE_APP_VERSION_NAME} · ${window.innerWidth}x${window.innerHeight} · ${currentLang} · ${state.gameMode}]`.slice(0, 600)
+          : text;
         const isFromInput = elHumanInput.value.trim() === text;
         elHumanSendBtn.disabled = true;
         elHumanTip.textContent = isEn ? "Sending to the author..." : "正在发送给作者...";
@@ -9311,7 +9361,7 @@
           const res = await apiFetch("/api/support/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sessionId: sid, name, category, text })
+            body: JSON.stringify({ sessionId: sid, name, category, text: sendPayloadText })
           }, { retries: 1, timeoutMs: 10000 });
           const data = await res.json();
           if (res.ok && data && data.ok) {
@@ -9805,6 +9855,8 @@
         activeDmPeer = peerName;
         elDmPeerName.textContent = peerName;
         elDmTip.textContent = "";
+        if (elDmReportBtn) { elDmReportBtn.disabled = false; elDmReportBtn.textContent = i18nT("ugcReport"); }
+        if (elDmBlockBtn) { elDmBlockBtn.disabled = false; elDmBlockBtn.textContent = i18nT("ugcBlock"); }
         if (elDmStickerTray) elDmStickerTray.classList.remove("open");
         buildStickerTray();
         elDmMessages.innerHTML = `<div class="lb-empty">${isEn ? "Loading messages..." : "正在加载聊天记录..."}</div>`;
@@ -9831,6 +9883,29 @@
       document.querySelectorAll("[data-dm-q]").forEach(btn => {
         btn.addEventListener("click", () => sendDmMessage((btn.textContent || btn.getAttribute("data-dm-q") || "").trim()));
       });
+      const elDmReportBtn = document.getElementById("dmReportBtn");
+      const elDmBlockBtn = document.getElementById("dmBlockBtn");
+      if (elDmReportBtn) {
+        elDmReportBtn.addEventListener("click", async () => {
+          if (!activeDmPeer) return;
+          elDmReportBtn.disabled = true;
+          const peerBubbles = [...elDmMessages.querySelectorAll(".chat-bubble.bot")];
+          const lastText = peerBubbles.length ? peerBubbles[peerBubbles.length - 1].textContent.trim().slice(0, 140) : `DM thread with ${activeDmPeer}`;
+          const ok = await submitUgcReport("dm", activeDmPeer, activeDmPeer, elDmTip, lastText);
+          elDmReportBtn.textContent = ok ? "✓" : i18nT("ugcReport");
+          if (!ok) elDmReportBtn.disabled = false;
+        });
+      }
+      if (elDmBlockBtn) {
+        elDmBlockBtn.addEventListener("click", async () => {
+          if (!activeDmPeer) return;
+          const ok = await blockUserByName(activeDmPeer, elDmTip);
+          if (ok) {
+            stopDmPolling();
+            elDmBlockBtn.disabled = true;
+          }
+        });
+      }
 
       async function openFriendsModal() {
         elFriendsTip.textContent = "";
@@ -9917,11 +9992,18 @@
       });
 
       // ---- Community Plaza (Moderated Global Message Wall) ----
+      const STORAGE_PLAZA_LIKED = "game2048_plaza_liked_v1";
+      function getLikedPlazaSet() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(STORAGE_PLAZA_LIKED) || "[]");
+          return new Set(Array.isArray(arr) ? arr : []);
+        } catch { return new Set(); }
+      }
       const elPlazaModal = document.getElementById("plazaModal");
       const elPlazaFeedList = document.getElementById("plazaFeedList");
       const elPlazaTextInput = document.getElementById("plazaTextInput");
       const elPlazaTip = document.getElementById("plazaTip");
-      async function submitUgcReport(targetType, targetId, targetAuthor, tipEl) {
+      async function submitUgcReport(targetType, targetId, targetAuthor, tipEl, snippet = "") {
         const isEn = isEnUi();
         const reason = isEn ? "Inappropriate content / spam" : "不当言论或垃圾内容";
         try {
@@ -9933,7 +10015,8 @@
               targetType,
               targetId,
               targetAuthor,
-              reason
+              reason,
+              snippet: String(snippet || "").slice(0, 180)
             })
           }, { retries: 0 });
           const d = await res.json();
@@ -9949,7 +10032,7 @@
         }
       }
 
-      async function blockUserByName(targetName, tipEl) {
+      async function blockUserByName(targetName, tipEl, action = "block") {
         const isEn = isEnUi();
         const creds = loadSyncCreds();
         if (!creds) {
@@ -9960,18 +10043,61 @@
           const res = await apiFetch("/api/user/block", {
             method: "POST",
             headers: getAuthHeaders(),
-            body: JSON.stringify({ action: "block", name: creds.name, pin: creds.pin, target: targetName })
+            body: JSON.stringify({ action, name: creds.name, pin: creds.pin, target: targetName })
           }, { retries: 0 });
           const d = await res.json();
           if (tipEl) {
-            tipEl.textContent = (res.ok && d && d.ok)
-              ? (isEn ? `Blocked "${targetName}". Their posts & DMs are now hidden.` : `已屏蔽「${targetName}」，对方留言与私聊已隐藏。`)
-              : ((d && d.error) || (isEn ? "Block failed." : "屏蔽失败。"));
+            if (res.ok && d && d.ok) {
+              tipEl.textContent = action === "unblock"
+                ? (isEn ? `Unblocked "${targetName}".` : `已解除屏蔽「${targetName}」。`)
+                : (isEn ? `Blocked "${targetName}". Their posts & DMs are now hidden.` : `已屏蔽「${targetName}」，对方留言与私聊已隐藏。`);
+            } else {
+              tipEl.textContent = (d && d.error) || (isEn ? "Operation failed." : "操作失败。");
+            }
           }
           return Boolean(res.ok && d && d.ok);
         } catch {
-          if (tipEl) tipEl.textContent = isEn ? "Network error. Block failed." : "网络异常，屏蔽失败。";
+          if (tipEl) tipEl.textContent = isEn ? "Network error." : "网络异常，请稍后重试。";
           return false;
+        }
+      }
+
+      async function loadBlockedUsersManager() {
+        const listEl = document.getElementById("blockedUsersList");
+        const tipEl = document.getElementById("blockedUsersTip");
+        const creds = loadSyncCreds();
+        if (!listEl) return;
+        if (!creds) { listEl.innerHTML = ""; return; }
+        listEl.innerHTML = `<span>${isEnUi() ? "Loading..." : "正在加载..."}</span>`;
+        try {
+          const res = await apiFetch("/api/user/block", {
+            method: "POST",
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ action: "list", name: creds.name, pin: creds.pin })
+          }, { retries: 0 });
+          const d = await res.json();
+          const users = (res.ok && d && d.ok && Array.isArray(d.blockedUsers)) ? d.blockedUsers : [];
+          if (!users.length) {
+            listEl.innerHTML = `<span>${escapeHtml(i18nT("authBlockedEmpty"))}</span>`;
+            return;
+          }
+          listEl.innerHTML = users.map(u =>
+            `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--card-bg);border:1px solid var(--border-subtle);color:var(--text-strong);font-weight:700;">
+              ${escapeHtml(u)}
+              <button type="button" class="ugc-action-btn" data-unblock-user="${escapeHtml(u)}" style="padding:2px 7px;color:var(--text-strong);border-color:var(--border-subtle);">${escapeHtml(i18nT("authUnblockBtn"))}</button>
+            </span>`
+          ).join("");
+          listEl.querySelectorAll("[data-unblock-user]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              btn.disabled = true;
+              const target = btn.getAttribute("data-unblock-user");
+              const ok = await blockUserByName(target, tipEl, "unblock");
+              if (ok) loadBlockedUsersManager();
+              else btn.disabled = false;
+            });
+          });
+        } catch {
+          listEl.innerHTML = `<span>${isEnUi() ? "Failed to load blocked list." : "加载屏蔽名单失败"}</span>`;
         }
       }
 
@@ -9984,12 +10110,18 @@
           const viewerQs = creds && creds.name ? `?viewer=${encodeURIComponent(creds.name)}` : "";
           const res = await apiFetch(`/api/plaza${viewerQs}`, { cache: "no-store" }, { retries: 1 });
           const data = await res.json();
+          if (data && data.disabled) {
+            if (elPlazaPostBtn) elPlazaPostBtn.disabled = true;
+            elPlazaFeedList.innerHTML = `<div class="lb-empty">${isEn ? "Community Plaza is temporarily paused on this server." : "当前服务器暂未开放公开留言广场。"}</div>`;
+            return;
+          }
           const msgs = (data && data.messages) || [];
           if (!msgs.length) {
             elPlazaFeedList.innerHTML = `<div class="lb-empty">${isEn ? "No posts yet. Be the first to say hello!" : "广场暂时还没有留言，快来抢占沙发吧！"}</div>`;
             return;
           }
           const myLower = (creds && creds.name || "").toLowerCase();
+          const likedPlaza = getLikedPlazaSet();
           elPlazaFeedList.innerHTML = msgs.map(m => {
             const av = window.Game2048Avatar ? window.Game2048Avatar.renderAvatarHtml(m.avatar || "tile2048", 28) : "";
             const statTag = Number(m.bestScore || 0) > 0
@@ -9997,9 +10129,10 @@
               : "";
             const isOther = !myLower || String(m.name || "").toLowerCase() !== myLower;
             const modBtns = isOther
-              ? `<button type="button" class="ugc-action-btn" data-plaza-report="${escapeHtml(m.id)}" data-plaza-author="${escapeHtml(m.name)}">${i18nT("ugcReport")}</button>
+              ? `<button type="button" class="ugc-action-btn" data-plaza-report="${escapeHtml(m.id)}" data-plaza-author="${escapeHtml(m.name)}" data-plaza-text="${escapeHtml(String(m.text || "").slice(0, 120))}">${i18nT("ugcReport")}</button>
                  <button type="button" class="ugc-action-btn" data-plaza-block="${escapeHtml(m.name)}">${i18nT("ugcBlock")}</button>`
               : "";
+            const isLiked = likedPlaza.has(String(m.id));
             return `<div class="save-slot-item" style="align-items:flex-start;flex-direction:column;gap:5px;">
               <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;">
                 <button type="button" class="player-name-btn" data-plaza-profile="${escapeHtml(m.name)}" style="display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;">
@@ -10011,7 +10144,7 @@
                 <div style="font-size:13px;color:var(--text-dark);line-height:1.45;word-break:break-word;">${escapeHtml(m.text)}</div>
                 <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
                   ${modBtns}
-                  <button type="button" class="btn-sec" data-plaza-like="${escapeHtml(m.id)}" style="padding:2px 8px;font-size:11.5px;">👍 ${Number(m.likes || 0)}</button>
+                  <button type="button" class="${isLiked ? "btn" : "btn-sec"}" data-plaza-like="${escapeHtml(m.id)}" ${isLiked ? "disabled" : ""} style="padding:2px 8px;font-size:11.5px;">👍 ${Number(m.likes || 0)}</button>
                 </div>
               </div>
             </div>`;
@@ -10022,7 +10155,7 @@
           elPlazaFeedList.querySelectorAll("[data-plaza-report]").forEach(btn => {
             btn.addEventListener("click", async () => {
               btn.disabled = true;
-              const ok = await submitUgcReport("plaza", btn.getAttribute("data-plaza-report"), btn.getAttribute("data-plaza-author"), elPlazaTip);
+              const ok = await submitUgcReport("plaza", btn.getAttribute("data-plaza-report"), btn.getAttribute("data-plaza-author"), elPlazaTip, btn.getAttribute("data-plaza-text") || "");
               btn.textContent = ok ? "✓" : i18nT("ugcReport");
               if (!ok) btn.disabled = false;
             });
@@ -10036,6 +10169,8 @@
           elPlazaFeedList.querySelectorAll("[data-plaza-like]").forEach(btn => {
             btn.addEventListener("click", async () => {
               const id = btn.getAttribute("data-plaza-like");
+              const likedSet = getLikedPlazaSet();
+              if (likedSet.has(id)) return;
               btn.disabled = true;
               try {
                 const res = await apiFetch("/api/plaza/like", {
@@ -10045,6 +10180,9 @@
                 });
                 const d = await res.json();
                 if (res.ok && d && d.ok) {
+                  likedSet.add(id);
+                  localStorage.setItem(STORAGE_PLAZA_LIKED, JSON.stringify([...likedSet].slice(-200)));
+                  btn.className = "btn";
                   btn.textContent = `👍 ${d.likes}`;
                 } else {
                   btn.disabled = false;
@@ -11111,7 +11249,7 @@
               elReplayAnalyzeBtn.disabled = true;
               elReplayAnalysisBox.style.display = "flex";
               elReplayAnalysisBox.innerHTML = `<div style="color:var(--text-muted);">${isEn ? "Analyzing replay in Web Worker..." : "正在 Web Worker 后台逐帧复盘诊断..."}</div>`;
-              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=160");
+              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=161");
               replayAnalyzeWorker.onmessage = (ev) => {
                 const m = ev.data || {};
                 if (m.type === "done" && m.kind === "replay_analyze") {
@@ -14872,7 +15010,7 @@
         // Prefer dedicated Web Worker for zero main-thread jank
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=160");
+            labWorker = new Worker("/js/ai_worker.js?v=161");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeArenaJobId) return;
@@ -15038,7 +15176,7 @@
 
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=160");
+            labWorker = new Worker("/js/ai_worker.js?v=161");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSolverJobId) return;
@@ -15437,7 +15575,7 @@
                     <div class="save-slot-meta">${isEn ? `By ${escapeHtml(lv.author)} · Plays ${lv.plays} · Clears ${lv.clears}${clearRate} · 👍 ${Number(lv.likes || 0)}` : `作者：${escapeHtml(lv.author)} · 游玩 ${lv.plays} · 通关 ${lv.clears}${clearRate} · 👍 ${Number(lv.likes || 0)}`}</div>
                   </div>
                   <div style="display:flex;gap:5px;flex-shrink:0;align-items:center;">
-                    <button class="ugc-action-btn" data-ws-report="${lv.id}" data-ws-author="${escapeHtml(lv.author)}" type="button">${i18nT("ugcReport")}</button>
+                    <button class="ugc-action-btn" data-ws-report="${lv.id}" data-ws-author="${escapeHtml(lv.author)}" data-ws-title="${escapeHtml(lv.title)}" type="button">${i18nT("ugcReport")}</button>
                     <button class="${liked ? "btn" : "btn-sec"}" data-ws-like="${lv.id}" type="button" style="padding:6px 8px;font-size:11.5px;">👍 ${Number(lv.likes || 0)}</button>
                     <button class="btn" data-ws-idx="${idx}" type="button" style="padding:6px 11px;font-size:12px;">${isEn ? "Play" : "挑战"}</button>
                   </div>
@@ -15466,7 +15604,7 @@
             wrap.querySelectorAll("[data-ws-report]").forEach(btn => {
               btn.addEventListener("click", async () => {
                 btn.disabled = true;
-                const ok = await submitUgcReport("workshop", btn.getAttribute("data-ws-report"), btn.getAttribute("data-ws-author"), null);
+                const ok = await submitUgcReport("workshop", btn.getAttribute("data-ws-report"), btn.getAttribute("data-ws-author"), document.getElementById("puzzleFooterTip"), btn.getAttribute("data-ws-title") || "");
                 btn.textContent = ok ? "✓" : i18nT("ugcReport");
                 if (!ok) btn.disabled = false;
               });
