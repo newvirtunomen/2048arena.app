@@ -950,7 +950,10 @@ def run_tests():
                     # Verify account deletion purges cloudSaves cleanly
                     c_del_cs, _, _ = req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_cs})
                     assert c_del_cs == 200 and srv_mod.DB.get_cloud_saves("cloudsaver")["slots"][0] is None
-                    print("[PASS] 51. v17.0 Cross-Device Cloud Saves (auth, 6-slot fidelity, sanitization, export & delete purge) verified")
+                    c_h, _, b_h = req("/api/health")
+                    d_h = json.loads(b_h)
+                    assert c_h == 200 and d_h.get("version") == "v1.0.17" and d_h.get("build") == 171 and d_h.get("fullVersion") == "v1.0.17 (Build 171)", f"Unexpected health version payload: {d_h}"
+                    print("[PASS] 51. v1.0.17 (Build 171) Cloud Saves & 4-part version metadata verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

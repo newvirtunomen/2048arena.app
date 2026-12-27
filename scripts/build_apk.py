@@ -32,12 +32,12 @@ LATEST_APK_DEST = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 RELEASE_META_DEST = os.path.join(DOWNLOADS_DIR, "app_release.json")
 
 DEFAULT_RELEASE_NOTES = {
-    "zh": "v17.0 玩家创造与存档 Pro 大版本：新增工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
-    "zh-TW": "v17.0 玩家創造與存檔 Pro 大版本：新增工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊（開局預覽與人機同種 PK）、6 槽位 Pro 存檔中心（備註/鎖定/雲端同步/JSON 匯出入）及 9 項底層修復。",
-    "en": "v17.0 Creator & Save Pro Update: Stackable Workshop Rule Mutators + 1-click Remix, Beam-Expectimax & Custom AI DNA with Web Worker Genetic Evolution, Seed Studio (opening preview + AI same-seed race), 6-Slot Save Center Pro (notes, lock, Cloud Sync & JSON I/O), plus 9 deep-audit fixes.",
-    "ja": "v17.0 クリエイター＆セーブ Pro 大型更新：工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房（開局プレビュー＆AI同種対決）、6枠クラウド対応セーブセンター＆9件の安定性修正。",
-    "ko": "v17.0 크리에이터 & 세이브 Pro 업데이트: 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방(미리보기 & AI 동일 시드 대결), 6슬롯 클라우드 세이브 센터 및 9건 안정성 수정.",
-    "es": "v17.0 Actualización Creador y Guardado Pro: Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución en Web Worker, Estudio de Semillas con carrera vs IA, Centro de Guardado Pro de 6 ranuras con nube/bloqueo/JSON y 9 mejoras de estabilidad.",
+    "zh": "v1.0.17 (Build 171) 精细版本体系 & 玩家创造/存档 Pro 正式版：启用 4 段精细版本号（主版本.阶段.迭代·构建号），包含工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
+    "zh-TW": "v1.0.17 (Build 171) 精細版本體系 & 玩家創造/存檔 Pro 正式版：啟用 4 段精細版本號，包含工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊、6 槽位 Pro 存檔中心與 9 項底層修復。",
+    "en": "v1.0.17 (Build 171) Granular Versioning & Creator/Save Pro Release: New 4-part version scheme (Major.Stage.Iteration + Build), stackable Workshop Rule Mutators + Remix, Beam-Expectimax & Custom AI DNA with Web Worker Evolution, Seed Studio (opening preview + AI race), 6-Slot Save Center Pro (Cloud Sync/Lock/Notes/JSON), and 9 deep-audit fixes.",
+    "ja": "v1.0.17 (Build 171) 新バージョン体系＆クリエイター/セーブ Pro 版：4段バージョン管理採用、工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房、6枠クラウド対応セーブセンター＆9件の安定性修正。",
+    "ko": "v1.0.17 (Build 171) 정밀 버전 체계 & 크리에이터/세이브 Pro 릴리스: 4단계 버전 체계 적용, 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방, 6슬롯 클라우드 세이브 센터 및 9건 수정.",
+    "es": "v1.0.17 (Build 171) Versionado Detallado y Creador/Guardado Pro: Nuevo esquema de 4 partes (Major.Stage.Iteration + Build), Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución Web Worker, Estudio de Semillas, Centro de Guardado Pro de 6 ranuras con nube y 9 correcciones.",
 }
 
 
@@ -48,8 +48,13 @@ def read_gradle_version():
     m_name = re.search(r'versionName\s+"([^"]+)"', text)
     code = int(m_code.group(1)) if m_code else 1
     name = m_name.group(1) if m_name else "1.0.0"
-    parts = name.split(".")
-    short_ver = f"v{parts[0]}.{parts[1]}" if len(parts) >= 2 else f"v{name}"
+    parts = [p for p in name.split(".") if p != ""]
+    if len(parts) >= 3:
+        short_ver = f"v{parts[0]}.{parts[1]}.{parts[2]}"
+    elif len(parts) == 2:
+        short_ver = f"v{parts[0]}.{parts[1]}.0"
+    else:
+        short_ver = f"v{name}"
     return code, name, short_ver
 
 
@@ -260,13 +265,13 @@ def main():
             ANDROID_DIR, "app", "build", "outputs", "bundle", f"{flavor}{mode_cap}",
             f"app-{flavor}-{mode}.aab",
         )
-        root_out = os.path.join(ROOT, f"2048-Arena-{short_ver}-{flavor}-{mode}.aab")
+        root_out = os.path.join(ROOT, f"2048-Arena-{short_ver}-b{ver_code}-{flavor}-{mode}.aab")
     else:
         out_source = os.path.join(
             ANDROID_DIR, "app", "build", "outputs", "apk", flavor, mode,
             f"app-{flavor}-{mode}.apk",
         )
-        root_out = os.path.join(ROOT, f"2048-Arena-{short_ver}-{flavor}-{mode}.apk")
+        root_out = os.path.join(ROOT, f"2048-Arena-{short_ver}-b{ver_code}-{flavor}-{mode}.apk")
 
     if not os.path.isfile(out_source):
         print(f"[build_apk] ERROR: Expected {artifact_kind} not found at {out_source}", file=sys.stderr)
@@ -342,6 +347,8 @@ def main():
             "version": short_ver,
             "versionName": ver_name,
             "versionCode": ver_code,
+            "build": ver_code,
+            "fullVersion": f"{short_ver} (Build {ver_code})",
             "apkFile": "2048-Arena-latest.apk",
             "downloadUrl": "/downloads/2048-Arena-latest.apk",
             "apkSize": size_bytes,

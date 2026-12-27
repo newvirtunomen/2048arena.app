@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>2048 Arena</title>
-  <link rel="stylesheet" href="/css/app.css?v=170" />
+  <link rel="stylesheet" href="/css/app.css?v=171" />
 </head>
 <body>
   <div id="a11yLiveRegion" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;"></div>
@@ -30,7 +30,7 @@
     <section class="view-section" id="loginView" aria-label="游戏账号登录页">
       <div class="login-gate-wrap">
         <div class="login-gate-topbar">
-          <span class="lb-mode-tag" style="font-size:11.5px;">2048 Arena · v17.0</span>
+          <span class="lb-mode-tag" style="font-size:11.5px;">2048 Arena · v1.0.17 (Build 171)</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <button class="btn-sec" id="gateNoticeBtn" type="button" style="padding:4px 9px;font-size:11.5px;" data-i18n="noticeTitle">更新公告</button>
             <select class="btn-sec" id="gateLangBtn" aria-label="Language" style="padding:4px 7px;font-size:11.5px;cursor:pointer;">
@@ -138,7 +138,7 @@
         <div class="home-hero-top">
           <div class="home-badge logo-grid" aria-label="2048 Arena"><span>2</span><span>0</span><span>4</span><span>8</span></div>
           <div class="home-title-group">
-            <h1 class="home-title">2048 Arena <span class="lb-mode-tag" style="font-size:11px;vertical-align:middle;">v17.0</span></h1>
+            <h1 class="home-title">2048 Arena <span class="lb-mode-tag" style="font-size:11px;vertical-align:middle;">v1.0.17 · b171</span></h1>
             <p class="home-sub">合并相同数字，合成不设上限</p>
           </div>
         </div>
@@ -516,7 +516,7 @@
               <button class="footer-link" id="homeHapticBtn" type="button">震动：开</button>
               <button class="footer-link" id="homeShortcutsBtn" type="button">快捷键</button>
               <button class="footer-link" id="homeReplayBtn" type="button">回放库</button>
-              <button class="footer-link" id="homeNoticeBtn" type="button">更新日志 v17.0</button>
+              <button class="footer-link" id="homeNoticeBtn" type="button">更新日志 v1.0.17 (Build 171)</button>
             </div>
           </div>
         </details>
@@ -2333,13 +2333,13 @@
     </div>
   </div>
 
-  <script src="/js/core.js?v=170"></script>
-  <script src="/js/ai.js?v=170"></script>
-  <script src="/js/sound.js?v=170"></script>
-  <script src="/js/i18n.js?v=170"></script>
-  <script src="/js/art.js?v=170"></script>
-  <script src="/js/avatar.js?v=170"></script>
-  <script src="/js/quests.js?v=170"></script>
+  <script src="/js/core.js?v=171"></script>
+  <script src="/js/ai.js?v=171"></script>
+  <script src="/js/sound.js?v=171"></script>
+  <script src="/js/i18n.js?v=171"></script>
+  <script src="/js/art.js?v=171"></script>
+  <script src="/js/avatar.js?v=171"></script>
+  <script src="/js/quests.js?v=171"></script>
   <script>
     (() => {
       "use strict";
@@ -2391,8 +2391,8 @@
       const STORAGE_SEEN_NOTICE = "game2048_seen_notice_v1";
       const STORAGE_FRIENDS_LOCAL = "game2048_friends_local_v1";
       const NATIVE_API_ORIGIN = "https://2048.terrier-adder.ts.net";
-      const NATIVE_APP_VERSION_CODE = 170;
-      const NATIVE_APP_VERSION_NAME = "17.0.0";
+      const NATIVE_APP_VERSION_CODE = 171;
+      const NATIVE_APP_VERSION_NAME = "1.0.17";
       const IS_PLAY_STORE_BUILD = Boolean(window.__PLAY_STORE_BUILD__);
       const STORAGE_DISMISSED_APP_VER = "game2048_dismissed_app_ver_v1";
       const IS_CAPACITOR_APP = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -2445,13 +2445,13 @@
       }
 
       const APP_ANNOUNCEMENT = {
-        version: "v17.0",
+        version: "v1.0.17 (Build 171)",
         date: "2026-12-27",
         items: [
+          "<strong>精细 4 段版本号体系启用（v主版本.阶段.迭代 · Build 构建号）</strong>：原开发期快速递增版本统一重排为 <code>v1.0.17 (Build 171)</code>——主版本 1（正式发行线）· 阶段 0 · 迭代 17（承接全部 17 轮里程碑）· 独立单调递增构建号 171（保证 Android 旧版 APK 无缝覆盖升级，后续热修递增 Build、功能迭代递增 v1.0.18、阶段大更递增 v1.1.0）。",
           "<strong>玩家原创工坊升级（规则词条 + 一键 Remix）</strong>：自定义模式新增 6 项可叠加规则词条（斐波那契 / 双消免出块 / 周期重力 / 定时百搭 / 镜像反转 / 步数限制）与随机规则生成，支持持久化发布至社区工坊、筛选规则变体及一键「改编 / Remix」二次创作！",
           "<strong>AI 实验室大进化（Beam 搜索 + 自定义 AI DNA + 遗传进化）</strong>：新增 Beam-Expectimax 束搜索（Depth 4）与玩家 5 维启发权重自定义流派，支持 DNA 代码分享及 Web Worker 2 代遗传自动进化并直接上场实盘或竞技场 PK！",
-          "<strong>🌱 种子工坊（Seed Studio）全面开放</strong>：支持任意词组种子、6 大精选种子、开局 2 块与前 8 步出块预览、Web Worker 人机同种跑分对比、跨模式种子（经典 / 60s 限时 / 极速死局 / 5×5 / 斐波那契）与历史战绩追踪。",
-          "<strong>存档中心 Pro 全面升级 + 9 项底层修复</strong>：扩容至 6 个手动槽位，新增实时自动存档直览与转存、自定义备注、🔒 加锁防误删、种子与词条完整保留、单槽/全量 JSON 导入导出与跨设备 SQLite 云存档同步；同时修复 1v1 PvP 同种随机流、浅色主题高对比度、备份脱敏等 9 项底层隐患。"
+          "<strong>🌱 种子工坊 & 存档中心 Pro 全面升级</strong>：新增种子工坊（任意词组种子、6 大精选种子、开局与前 8 步预览、人机同种跑分对比）与 6 槽位存档中心 Pro（自动存档直览/转存、自定义备注、🔒 加锁防误删、单槽/全量 JSON 导入导出与跨设备 SQLite 云存档同步）。"
         ]
       };
 
@@ -11982,7 +11982,7 @@
               elReplayAnalyzeBtn.disabled = true;
               elReplayAnalysisBox.style.display = "flex";
               elReplayAnalysisBox.innerHTML = `<div style="color:var(--text-muted);">${isEn ? "Analyzing replay in Web Worker..." : "正在 Web Worker 后台逐帧复盘诊断..."}</div>`;
-              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=170");
+              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=171");
               replayAnalyzeWorker.onmessage = (ev) => {
                 const m = ev.data || {};
                 if (m.type === "done" && m.kind === "replay_analyze") {
@@ -15904,7 +15904,7 @@
         // Prefer dedicated Web Worker for zero main-thread jank
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=170");
+            labWorker = new Worker("/js/ai_worker.js?v=171");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeArenaJobId) return;
@@ -16070,7 +16070,7 @@
 
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=170");
+            labWorker = new Worker("/js/ai_worker.js?v=171");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSolverJobId) return;
@@ -16275,7 +16275,7 @@
           const evoSeed = "evo-" + Date.now().toString(36).slice(-5);
           if (stEl) stEl.textContent = isEn ? `Starting 2-generation evolution on seed ${evoSeed}...` : `正在基于固定种子 ${evoSeed} 启动 2 代遗传自动进化...`;
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=170");
+            labWorker = new Worker("/js/ai_worker.js?v=171");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeEvolveJobId) return;
@@ -17299,7 +17299,7 @@
             card.innerHTML = `<strong>🤖 ${isEn ? `AI running exact seed "${escapeHtml(seedStr)}"...` : `AI 正在后台跑同一种子「${escapeHtml(seedStr)}」...`}</strong>`;
           }
           try {
-            seedAiWorker = new Worker("/js/ai_worker.js?v=170");
+            seedAiWorker = new Worker("/js/ai_worker.js?v=171");
             seedAiWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSeedAiJobId) return;

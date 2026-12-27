@@ -53,9 +53,10 @@ MAX_LIVE_ROOMS = 120
 PVP_ROOMS = {}
 PVP_ROOM_TTL = 120.0
 MAX_PVP_ROOMS = 80
-APP_VERSION = "v17.0"
-APP_VERSION_NAME = "17.0.0"
-APP_VERSION_CODE = 170
+APP_VERSION = "v1.0.17"
+APP_VERSION_NAME = "1.0.17"
+APP_VERSION_CODE = 171
+APP_BUILD_LABEL = "v1.0.17 (Build 171)"
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000
 DOWNLOADS_DIR = os.path.join(BASE_DIR, "downloads")
@@ -70,12 +71,12 @@ PVP_DISCONNECT_TIMEOUT = 25.0
 STARTED_AT = time.time()
 
 DEFAULT_APP_RELEASE_NOTES = {
-    "zh": "v17.0 玩家创造与存档 Pro 大版本：新增工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
-    "zh-TW": "v17.0 玩家創造與存檔 Pro 大版本：新增工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊（開局預覽與人機同種 PK）、6 槽位 Pro 存檔中心（備註/鎖定/雲端同步/JSON 匯出入）及 9 項底層修復。",
-    "en": "v17.0 Creator & Save Pro Update: Stackable Workshop Rule Mutators + 1-click Remix, Beam-Expectimax & Custom AI DNA with Web Worker Genetic Evolution, Seed Studio (opening preview + AI same-seed race), 6-Slot Save Center Pro (notes, lock, Cloud Sync & JSON I/O), plus 9 deep-audit fixes.",
-    "ja": "v17.0 クリエイター＆セーブ Pro 大型更新：工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房（開局プレビュー＆AI同種対決）、6枠クラウド対応セーブセンター＆9件の安定性修正。",
-    "ko": "v17.0 크리에이터 & 세이브 Pro 업데이트: 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방(미리보기 & AI 동일 시드 대결), 6슬롯 클라우드 세이브 센터 및 9건 안정성 수정.",
-    "es": "v17.0 Actualización Creador y Guardado Pro: Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución en Web Worker, Estudio de Semillas con carrera vs IA, Centro de Guardado Pro de 6 ranuras con nube/bloqueo/JSON y 9 mejoras de estabilidad.",
+    "zh": "v1.0.17 (Build 171) 精细版本体系 & 玩家创造/存档 Pro 正式版：启用 4 段精细版本号（主版本.阶段.迭代·构建号），包含工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
+    "zh-TW": "v1.0.17 (Build 171) 精細版本體系 & 玩家創造/存檔 Pro 正式版：啟用 4 段精細版本號，包含工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊、6 槽位 Pro 存檔中心與 9 項底層修復。",
+    "en": "v1.0.17 (Build 171) Granular Versioning & Creator/Save Pro Release: New 4-part version scheme (Major.Stage.Iteration + Build), stackable Workshop Rule Mutators + Remix, Beam-Expectimax & Custom AI DNA with Web Worker Evolution, Seed Studio (opening preview + AI race), 6-Slot Save Center Pro (Cloud Sync/Lock/Notes/JSON), and 9 deep-audit fixes.",
+    "ja": "v1.0.17 (Build 171) 新バージョン体系＆クリエイター/セーブ Pro 版：4段バージョン管理採用、工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房、6枠クラウド対応セーブセンター＆9件の安定性修正。",
+    "ko": "v1.0.17 (Build 171) 정밀 버전 체계 & 크리에이터/세이브 Pro 릴리스: 4단계 버전 체계 적용, 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방, 6슬롯 클라우드 세이브 센터 및 9건 수정.",
+    "es": "v1.0.17 (Build 171) Versionado Detallado y Creador/Guardado Pro: Nuevo esquema de 4 partes (Major.Stage.Iteration + Build), Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución Web Worker, Estudio de Semillas, Centro de Guardado Pro de 6 ranuras con nube y 9 correcciones.",
 }
 
 
@@ -116,12 +117,16 @@ def get_app_release_info():
         ver_code = int(meta.get("versionCode") or APP_VERSION_CODE)
     except (TypeError, ValueError):
         ver_code = APP_VERSION_CODE
+    ver_short = str(meta.get("version") or APP_VERSION)
+    ver_name = str(meta.get("versionName") or APP_VERSION_NAME)
     return {
         "ok": True,
         "appId": str(meta.get("appId") or "net.terrieradder.game2048"),
-        "version": str(meta.get("version") or APP_VERSION),
-        "versionName": str(meta.get("versionName") or APP_VERSION_NAME),
+        "version": ver_short,
+        "versionName": ver_name,
         "versionCode": ver_code,
+        "build": ver_code,
+        "fullVersion": str(meta.get("fullVersion") or f"{ver_short} (Build {ver_code})"),
         "apkAvailable": apk_exists,
         "apkFile": "2048-Arena-latest.apk",
         "downloadUrl": "/downloads/2048-Arena-latest.apk",
@@ -1302,6 +1307,9 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {
                 "ok": True,
                 "version": APP_VERSION,
+                "versionName": APP_VERSION_NAME,
+                "build": APP_VERSION_CODE,
+                "fullVersion": APP_BUILD_LABEL,
                 "uptimeSec": int(time.time() - STARTED_AT),
             })
             return

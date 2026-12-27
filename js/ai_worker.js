@@ -4,7 +4,7 @@
  */
 "use strict";
 
-importScripts("/js/core.js?v=170", "/js/ai.js?v=170");
+importScripts("/js/core.js?v=171", "/js/ai.js?v=171");
 
 const Core = self.Game2048Core;
 const AI = self.Game2048AI;
