@@ -3,20 +3,105 @@ package com.newvirtunom.arena2048;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
 import com.getcapacitor.BridgeActivity;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private long lastBackExitMs = 0L;
+    private final ExecutorService authExecutor = Executors.newSingleThreadExecutor();
+
+    private void deliverNativeGoogleResult(String callbackId, String idToken, String errMsg) {
+        runOnUiThread(() -> {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView == null) return;
+            String js = "window.__onNativeGoogleAuthResult && window.__onNativeGoogleAuthResult("
+                + JSONObject.quote(callbackId == null ? "" : callbackId) + ","
+                + (idToken != null ? JSONObject.quote(idToken) : "null") + ","
+                + (errMsg != null ? JSONObject.quote(errMsg) : "null") + ");";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
+    private class NativeAuthBridge {
+        @JavascriptInterface
+        public boolean isNativeGoogleAuthAvailable() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void signInWithGoogle(String serverClientId, String callbackId) {
+            if (serverClientId == null || serverClientId.trim().isEmpty()) {
+                deliverNativeGoogleResult(callbackId, null, "Missing Google Web Client ID");
+                return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
+                        .setFilterByAuthorizedAccounts(false)
+                        .setServerClientId(serverClientId.trim())
+                        .setAutoSelectEnabled(false)
+                        .build();
+                    GetCredentialRequest request = new GetCredentialRequest.Builder()
+                        .addCredentialOption(googleIdOption)
+                        .build();
+                    CredentialManager cm = CredentialManager.create(MainActivity.this);
+                    cm.getCredentialAsync(
+                        MainActivity.this,
+                        request,
+                        null,
+                        authExecutor,
+                        new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                            @Override
+                            public void onResult(GetCredentialResponse result) {
+                                Credential cred = result.getCredential();
+                                if (cred instanceof CustomCredential
+                                    && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(cred.getType())) {
+                                    try {
+                                        GoogleIdTokenCredential gCred = GoogleIdTokenCredential.createFrom(cred.getData());
+                                        deliverNativeGoogleResult(callbackId, gCred.getIdToken(), null);
+                                    } catch (Exception e) {
+                                        deliverNativeGoogleResult(callbackId, null, e.getMessage());
+                                    }
+                                } else {
+                                    deliverNativeGoogleResult(callbackId, null, "Unexpected credential type");
+                                }
+                            }
+
+                            @Override
+                            public void onError(@NonNull GetCredentialException e) {
+                                deliverNativeGoogleResult(callbackId, null, e.getMessage());
+                            }
+                        }
+                    );
+                } catch (Exception e) {
+                    deliverNativeGoogleResult(callbackId, null, e.getMessage());
+                }
+            });
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,7 +131,8 @@ public class MainActivity extends BridgeActivity {
 
         // Harden embedded WebView for Google Play security & offline localStorage reliability
         if (getBridge() != null && getBridge().getWebView() != null) {
-            WebSettings settings = getBridge().getWebView().getSettings();
+            WebView wv = getBridge().getWebView();
+            WebSettings settings = wv.getSettings();
             settings.setDomStorageEnabled(true);
             settings.setDatabaseEnabled(true);
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -55,6 +141,7 @@ public class MainActivity extends BridgeActivity {
             settings.setBuiltInZoomControls(false);
             settings.setDisplayZoomControls(false);
             settings.setSupportZoom(false);
+            wv.addJavascriptInterface(new NativeAuthBridge(), "ArenaNativeAuth");
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -97,5 +184,11 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {
         }
         super.onPause();
+    }
+
+    @Override
+    public void onDestroy() {
+        authExecutor.shutdownNow();
+        super.onDestroy();
     }
 }

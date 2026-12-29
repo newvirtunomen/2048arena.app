@@ -1162,6 +1162,121 @@ def run_tests():
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_ba})
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_bb})
                     print("[PASS] 55. Friends/Account/Block Audit (Unblock Profiles, DM Block State, Blocked-Add 409, Rename Block Migration & Enriched Friends) verified")
+
+                    # 56. Multi-Provider Auth: Email+Password, 6-Digit Email OTP (Resend/Outbox), Google Sign-In, Anti-Takeover, Anti-Lockout, Rename & Delete
+                    srv_mod.API_RATE.clear()
+                    import base64 as _b64, hashlib as _hl, hmac as _hm, re as _re
+                    outbox_path = os.path.join(tmpdir, "test_outbox.jsonl")
+                    prev_env_vals = {
+                        k: os.environ.get(k)
+                        for k in ("GAME2048_DEV_OUTBOX_FILE", "GOOGLE_CLIENT_ID", "GAME2048_GOOGLE_TEST_SECRET", "RESEND_API_KEY")
+                    }
+                    try:
+                        os.environ["RESEND_API_KEY"] = ""
+                        os.environ["GAME2048_DEV_OUTBOX_FILE"] = outbox_path
+                        os.environ["GOOGLE_CLIENT_ID"] = "test-web-client-123.apps.googleusercontent.com"
+                        os.environ["GAME2048_GOOGLE_TEST_SECRET"] = "unit-test-google-hmac-secret"
+
+                        # 56a. GET /api/auth/providers reports live capabilities accurately
+                        c_pr, _, b_pr = req("/api/auth/providers")
+                        d_pr = json.loads(b_pr)
+                        assert c_pr == 200 and d_pr["emailPassword"] is True and d_pr["emailOtp"] is True and d_pr["google"] is True and d_pr["googleClientId"] == "test-web-client-123.apps.googleusercontent.com", f"Providers mismatch: {d_pr}"
+
+                        # 56b. Email + Password Register, Duplicate 409, Login & Export linkedIdentities
+                        c_er, _, b_er = req("/api/auth/email/register", method="POST", body={"email": "Alice.Test@Example.com", "password": "StrongPassword!2048", "name": "EmailAlice"})
+                        d_er = json.loads(b_er)
+                        assert c_er == 200 and d_er["ok"] and d_er["name"] == "EmailAlice" and d_er["hasPassword"] is True and len(d_er["identities"]) == 1, f"Email register failed: {d_er}"
+                        tok_ea = d_er["sessionToken"]
+                        c_er_dup, _, _ = req("/api/auth/email/register", method="POST", body={"email": "alice.test@example.com", "password": "AnotherPassword!2048"})
+                        assert c_er_dup == 409, f"Duplicate email must return 409, got {c_er_dup}"
+                        c_el_bad, _, _ = req("/api/auth/email/login", method="POST", body={"email": "alice.test@example.com", "password": "WrongPassword!"})
+                        assert c_el_bad == 403
+                        c_el_ok, _, b_el_ok = req("/api/auth/email/login", method="POST", body={"email": "alice.test@example.com", "password": "StrongPassword!2048"})
+                        assert c_el_ok == 200 and json.loads(b_el_ok)["name"] == "EmailAlice"
+                        c_exp_ea, _, b_exp_ea = req("/api/profile/export", method="POST", body={}, headers={"X-Session-Token": tok_ea})
+                        assert c_exp_ea == 200 and any(i["email"] == "alice.test@example.com" for i in json.loads(b_exp_ea).get("linkedIdentities", []))
+
+                        # 56c. Anti-Takeover: Google token matching an UNVERIFIED email password account must return 409!
+                        def _make_test_gtok(claims_dict):
+                            b64p = _b64.urlsafe_b64encode(json.dumps(claims_dict).encode("utf-8")).decode("ascii").rstrip("=")
+                            sig = _hm.new(b"unit-test-google-hmac-secret", b64p.encode("utf-8"), _hl.sha256).hexdigest()
+                            return f"TEST_GOOGLE.{b64p}.{sig}"
+
+                        gtok_alice_unver = _make_test_gtok({
+                            "aud": "test-web-client-123.apps.googleusercontent.com",
+                            "iss": "https://accounts.google.com",
+                            "sub": "google-sub-alice-999",
+                            "email": "alice.test@example.com",
+                            "email_verified": True,
+                            "name": "Alice Google",
+                            "exp": int(time.time()) + 3600,
+                        })
+                        c_g_hijack, _, b_g_hijack = req("/api/auth/google", method="POST", body={"idToken": gtok_alice_unver})
+                        assert c_g_hijack == 409 and json.loads(b_g_hijack).get("code") == "EMAIL_UNVERIFIED_CONFLICT", f"Unverified email hijack guard failed: {c_g_hijack} {b_g_hijack}"
+
+                        # 56d. 6-Digit Email OTP: Send -> Cooldown 429 -> Wrong Code 403 -> Valid Code Auto-Registers Passwordless -> Replay Rejected 400
+                        c_os1, _, b_os1 = req("/api/auth/email/send_code", method="POST", body={"email": "otpuser@example.com", "purpose": "login"})
+                        assert c_os1 == 200 and json.loads(b_os1)["ok"]
+                        c_os_cd, _, _ = req("/api/auth/email/send_code", method="POST", body={"email": "otpuser@example.com", "purpose": "login"})
+                        assert c_os_cd == 429, f"OTP resend cooldown must return 429, got {c_os_cd}"
+                        with open(outbox_path, "r", encoding="utf-8") as obf:
+                            out_rec = json.loads(obf.readlines()[-1])
+                        m_code = _re.search(r"(\d{6})", out_rec["subject"])
+                        assert m_code, f"Missing 6-digit OTP in email subject: {out_rec}"
+                        otp_code = m_code.group(1)
+                        wrong_code = "000000" if otp_code != "000000" else "999999"
+                        c_ov_bad, _, _ = req("/api/auth/email/verify_code", method="POST", body={"email": "otpuser@example.com", "code": wrong_code, "purpose": "login"})
+                        assert c_ov_bad == 403
+                        c_ov_ok, _, b_ov_ok = req("/api/auth/email/verify_code", method="POST", body={"email": "otpuser@example.com", "code": otp_code, "purpose": "login"})
+                        d_ov = json.loads(b_ov_ok)
+                        assert c_ov_ok == 200 and d_ov["created"] is True and d_ov["hasPassword"] is False and d_ov["identities"][0]["verified"] is True, f"OTP login failed: {d_ov}"
+                        tok_otp = d_ov["sessionToken"]
+                        # Replay rejected
+                        c_ov_rep, _, _ = req("/api/auth/email/verify_code", method="POST", body={"email": "otpuser@example.com", "code": otp_code, "purpose": "login"})
+                        assert c_ov_rep == 400
+                        # Passwordless account can set initial passphrase via session token without oldPin
+                        c_setp, _, b_setp = req("/api/profile/change_pin", method="POST", body={"name": d_ov["name"], "newPin": "SetPass2048!"}, headers={"X-Session-Token": tok_otp})
+                        assert c_setp == 200 and json.loads(b_setp)["hasPassword"] is True
+                        tok_otp = json.loads(b_setp)["sessionToken"]
+
+                        # 56e. Google Sign-In New User + Invalid Sig 401 + Anti-Lockout Unlink Guard + Rename Migration + Delete Cleanup
+                        c_g_bad, _, _ = req("/api/auth/google", method="POST", body={"idToken": "TEST_GOOGLE.eyJzdWIiOiJ4In0.deadbeef"})
+                        assert c_g_bad == 401
+                        gtok_bob = _make_test_gtok({
+                            "aud": "test-web-client-123.apps.googleusercontent.com",
+                            "iss": "https://accounts.google.com",
+                            "sub": "google-sub-bob-777",
+                            "email": "bob.arena@gmail.com",
+                            "email_verified": True,
+                            "name": "GoogleBob",
+                            "exp": int(time.time()) + 3600,
+                        })
+                        c_gb, _, b_gb = req("/api/auth/google", method="POST", body={"idToken": gtok_bob})
+                        d_gb = json.loads(b_gb)
+                        assert c_gb == 200 and d_gb["created"] is True and d_gb["hasPassword"] is False and len(d_gb["identities"]) == 2, f"Google login failed: {d_gb}"
+                        tok_gb = d_gb["sessionToken"]
+                        # Anti-lockout: disable emailOtp temporarily and try unlinking google on passwordless account -> must fail 400!
+                        os.environ["GAME2048_DEV_OUTBOX_FILE"] = ""
+                        c_ul_guard, _, _ = req("/api/auth/identity/unlink", method="POST", body={"provider": "google"}, headers={"X-Session-Token": tok_gb})
+                        assert c_ul_guard == 400, f"Anti-lockout guard must prevent unlinking last usable auth method, got {c_ul_guard}"
+                        # Rename GoogleBob -> GoogleBobV2 and verify Google re-login still hits GoogleBobV2!
+                        c_grn, _, _ = req("/api/profile/rename", method="POST", body={"oldName": d_gb["name"], "newName": "GoogleBobV2"}, headers={"X-Session-Token": tok_gb})
+                        assert c_grn == 200
+                        c_gb2, _, b_gb2 = req("/api/auth/google", method="POST", body={"idToken": gtok_bob})
+                        assert c_gb2 == 200 and json.loads(b_gb2)["name"] == "GoogleBobV2" and json.loads(b_gb2)["created"] is False
+                        tok_gb = json.loads(b_gb2)["sessionToken"]
+                        # Delete wipes auth_identities cleanly
+                        c_gdel, _, _ = req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_gb})
+                        assert c_gdel == 200 and srv_mod.DB.find_identity("google", "google-sub-bob-777") is None
+                        req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_ea})
+                        req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_otp})
+                    finally:
+                        for k, v in prev_env_vals.items():
+                            if v is None:
+                                os.environ.pop(k, None)
+                            else:
+                                os.environ[k] = v
+                    print("[PASS] 56. Multi-Provider Auth (Email+Password, 6-Digit OTP Cooldown/Replay, Google Sign-In, Anti-Takeover, Anti-Lockout, Rename & Delete) verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

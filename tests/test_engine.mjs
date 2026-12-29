@@ -706,6 +706,14 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(html.includes('function triggerGravityManualFlip()') && html.includes('function triggerMirrorAnchor()') && html.includes('state.feverTier') && html.includes('state.goalStreak') && html.includes('state.bhMass') && html.includes('state.goldStreak') && html.includes('wasBlindFog'), "All 7 upgraded arcade mode active mechanics must exist");
   assert.ok(baseKeys.length >= 679, `Expected 679+ 6-language i18n keys, got ${baseKeys.length}`);
   console.log("[PASS] 35. Friends/Account Block-Unblock Audit & 7 Upgraded Arcade Modes (679x6 i18n, 0 missing) verified");
+
+  // 36. Multi-Provider Auth (Email Password, 6-Digit Email OTP, Google Sign-In Web+Android Credential Manager & Identity Linking)
+  assert.ok(html.includes('id="authChanEmailBtn"') && html.includes('id="authEmailPanel"') && html.includes('id="authGoogleBtn"') && html.includes('id="profileLinkedAuthBox"') && html.includes('window.__onNativeGoogleAuthResult') && html.includes('/api/auth/providers') && html.includes('/api/auth/google'), "Multi-provider auth UI & handlers must exist in index.html");
+  assert.ok(mainActJava.includes("ArenaNativeAuth") && mainActJava.includes("CredentialManager") && mainActJava.includes("GetGoogleIdOption"), "MainActivity must bridge Android Credential Manager Google Sign-In");
+  assert.ok(appGradle.includes("androidx.credentials:credentials") && appGradle.includes("googleid"), "build.gradle must declare AndroidX Credential Manager + Google ID");
+  assert.ok(privHtml.includes("auth_identities"), "privacy.html must disclose linked email/Google identity deletion");
+  assert.ok(baseKeys.length >= 697, `Expected 697+ 6-language i18n keys after multi-provider auth, got ${baseKeys.length}`);
+  console.log("[PASS] 36. Multi-Provider Auth (Email Password/OTP, Google Web+Android Credential Manager, Account Linking & 697x6 i18n) verified");
 }
 
 console.log("ALL_ENGINE_TESTS_PASSED");

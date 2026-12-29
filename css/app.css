@@ -6210,3 +6210,102 @@ body.fx-lite .tile-svg-blackhole {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Multi-Provider Auth UI (Email Password / 6-Digit OTP / Google Sign-In / Identity Linking) */
+.auth-google-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-strong);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.auth-google-btn:hover {
+  border-color: var(--accent, #c8a46e);
+  background: var(--bg-subtle);
+}
+.auth-google-btn:active { transform: scale(0.985); }
+.auth-google-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.auth-channel-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.auth-channel-btn {
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.auth-channel-btn.active {
+  background: var(--bg-panel);
+  color: var(--text-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.auth-email-modes {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.auth-email-modes .auth-mode-btn {
+  flex: 1 1 0;
+  min-width: 68px;
+}
+.auth-otp-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.auth-otp-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+.auth-identity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.auth-id-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-left: 5px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+.auth-id-badge.unverified {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}

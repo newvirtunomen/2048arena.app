@@ -27,6 +27,7 @@
 | Data Category | Collected? | Shared with 3rd Parties? | Purpose | Optional? | Encrypted in Transit? |
 |---|---|---|---|---|---|
 | Nickname & Passphrase Hash (PBKDF2-SHA256) | Yes (optional account) | No | Account management, cross-device sync, leaderboards | Yes (guest plays 100% offline) | Yes (HTTPS/TLS) |
+| Email Address & Google Sign-In ID (`sub`) | Yes (only if user selects Email or Google Sign-In/Linking) | No (not shared for ads; transactional OTP emails delivered via Resend) | Account authentication, password recovery & cross-device sync | Yes (optional) | Yes (HTTPS/TLS) |
 | Cloud Game Saves (6 manual slots) | Yes (user-initiated upload) | No | Cross-device save backup & restore | Yes | Yes (HTTPS/TLS) |
 | Gameplay Scores, Workshop Levels & Rule Mutators | Yes (when submitted) | No | Public leaderboards & Community Workshop | Yes | Yes (HTTPS/TLS) |
 | Custom Avatar Image (≤64 KB compressed) | Yes (optional) | No | Profile & leaderboard display | Yes | Yes (HTTPS/TLS) |

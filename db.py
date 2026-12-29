@@ -158,6 +158,34 @@ class GameDatabase:
                         value TEXT NOT NULL DEFAULT '',
                         updated_at INTEGER NOT NULL DEFAULT 0
                     );
+
+                    CREATE TABLE IF NOT EXISTS auth_identities (
+                        provider TEXT NOT NULL,
+                        subject TEXT NOT NULL,
+                        user_key TEXT NOT NULL,
+                        email TEXT NOT NULL DEFAULT '',
+                        display_name TEXT NOT NULL DEFAULT '',
+                        verified INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY (provider, subject)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_id_user ON auth_identities(user_key);
+                    CREATE INDEX IF NOT EXISTS idx_id_email ON auth_identities(email);
+
+                    CREATE TABLE IF NOT EXISTS auth_email_otps (
+                        email TEXT NOT NULL,
+                        purpose TEXT NOT NULL,
+                        code_hash TEXT NOT NULL,
+                        salt TEXT NOT NULL,
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        max_attempts INTEGER NOT NULL DEFAULT 5,
+                        expires_at INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        ip TEXT NOT NULL DEFAULT '',
+                        PRIMARY KEY (email, purpose)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_otp_exp ON auth_email_otps(expires_at);
                     """
                 )
                 # Safe non-destructive migrations for existing databases
@@ -180,7 +208,8 @@ class GameDatabase:
                 c2 = conn.execute("DELETE FROM client_errors WHERE created_at < ?", (cutoff,)).rowcount
                 c3 = conn.execute("DELETE FROM security_logs WHERE created_at < ?", (cutoff,)).rowcount
                 c4 = conn.execute("DELETE FROM auth_sessions WHERE expires_at < ?", (int(time.time()),)).rowcount
-                deleted = max(0, int(c1 or 0)) + max(0, int(c2 or 0)) + max(0, int(c3 or 0)) + max(0, int(c4 or 0))
+                c5 = conn.execute("DELETE FROM auth_email_otps WHERE expires_at < ?", (int(time.time()),)).rowcount
+                deleted = max(0, int(c1 or 0)) + max(0, int(c2 or 0)) + max(0, int(c3 or 0)) + max(0, int(c4 or 0)) + max(0, int(c5 or 0))
             if deleted > 0:
                 try:
                     vconn = sqlite3.connect(self.db_path, timeout=10.0, isolation_level=None, check_same_thread=False)
@@ -415,6 +444,195 @@ class GameDatabase:
                             "INSERT OR IGNORE INTO user_blocks(blocker_key, blocked_key, created_at) VALUES(?,?,?)",
                             (bk, nk, int(r["created_at"] or 0)),
                         )
+
+    def link_identity(self, provider, subject, user_key, email="", display_name="", verified=0):
+        prov = str(provider or "").strip().lower()[:24]
+        subj = str(subject or "").strip().lower()[:160] if prov in ("email", "phone") else str(subject or "").strip()[:160]
+        uk = str(user_key or "").strip().lower()[:32]
+        em = str(email or "").strip().lower()[:160]
+        dn = str(display_name or "").strip()[:64]
+        ver = 1 if verified else 0
+        if not prov or not subj or not uk:
+            return False, "身份参数不完整"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                existing = conn.execute(
+                    "SELECT user_key, verified, created_at FROM auth_identities WHERE provider = ? AND subject = ?",
+                    (prov, subj),
+                ).fetchone()
+                if existing and str(existing["user_key"]) != uk:
+                    return False, "该登录方式已绑定到其他账号"
+                # One email / google / apple slot per account: replace prior binding of same provider for this user
+                if not existing:
+                    conn.execute(
+                        "DELETE FROM auth_identities WHERE provider = ? AND user_key = ?",
+                        (prov, uk),
+                    )
+                    conn.execute(
+                        "INSERT INTO auth_identities (provider, subject, user_key, email, display_name, verified, created_at, updated_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (prov, subj, uk, em, dn, ver, now, now),
+                    )
+                else:
+                    merged_ver = 1 if (ver or int(existing["verified"] or 0)) else 0
+                    conn.execute(
+                        "UPDATE auth_identities SET email = ?, display_name = ?, verified = ?, updated_at = ? "
+                        "WHERE provider = ? AND subject = ?",
+                        (em or "", dn or "", merged_ver, now, prov, subj),
+                    )
+        return True, ""
+
+    def find_identity(self, provider, subject):
+        prov = str(provider or "").strip().lower()[:24]
+        subj = str(subject or "").strip().lower()[:160] if prov in ("email", "phone") else str(subject or "").strip()[:160]
+        if not prov or not subj:
+            return None
+        with DB_LOCK:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT provider, subject, user_key, email, display_name, verified, created_at, updated_at "
+                    "FROM auth_identities WHERE provider = ? AND subject = ?",
+                    (prov, subj),
+                ).fetchone()
+        if not row:
+            return None
+        return {
+            "provider": str(row["provider"]),
+            "subject": str(row["subject"]),
+            "user_key": str(row["user_key"]),
+            "email": str(row["email"] or ""),
+            "displayName": str(row["display_name"] or ""),
+            "verified": bool(row["verified"]),
+            "createdAt": int(row["created_at"] or 0),
+            "updatedAt": int(row["updated_at"] or 0),
+        }
+
+    def list_user_identities(self, user_key):
+        uk = str(user_key or "").strip().lower()[:32]
+        if not uk:
+            return []
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT provider, subject, email, display_name, verified, created_at, updated_at "
+                    "FROM auth_identities WHERE user_key = ? ORDER BY created_at ASC",
+                    (uk,),
+                ).fetchall()
+        out = []
+        for r in rows:
+            prov = str(r["provider"])
+            em = str(r["email"] or (r["subject"] if prov == "email" else ""))
+            out.append({
+                "provider": prov,
+                "email": em,
+                "displayName": str(r["display_name"] or ""),
+                "verified": bool(r["verified"]),
+                "createdAt": int(r["created_at"] or 0),
+                "updatedAt": int(r["updated_at"] or 0),
+            })
+        return out
+
+    def unlink_identity(self, provider, user_key):
+        prov = str(provider or "").strip().lower()[:24]
+        uk = str(user_key or "").strip().lower()[:32]
+        if not prov or not uk:
+            return False
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "DELETE FROM auth_identities WHERE provider = ? AND user_key = ?",
+                    (prov, uk),
+                )
+                return cur.rowcount > 0
+
+    def rename_identity_user(self, old_key, new_key):
+        ok = str(old_key or "").strip().lower()[:32]
+        nk = str(new_key or "").strip().lower()[:32]
+        if not ok or not nk or ok == nk:
+            return
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute("UPDATE auth_identities SET user_key = ? WHERE user_key = ?", (nk, ok))
+
+    def delete_user_identities(self, user_key):
+        uk = str(user_key or "").strip().lower()[:32]
+        if not uk:
+            return
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM auth_identities WHERE user_key = ?", (uk,))
+
+    def store_email_otp(self, email, purpose, code_hash, salt, ttl_seconds=600, cooldown_seconds=45, ip=""):
+        em = str(email or "").strip().lower()[:160]
+        pur = str(purpose or "login").strip().lower()[:16]
+        now = int(time.time())
+        ttl = max(60, min(1800, int(ttl_seconds or 600)))
+        cd = max(0, int(cooldown_seconds or 0))
+        with DB_LOCK:
+            with self._connect() as conn:
+                existing = conn.execute(
+                    "SELECT created_at, expires_at FROM auth_email_otps WHERE email = ? AND purpose = ?",
+                    (em, pur),
+                ).fetchone()
+                if existing and cd > 0:
+                    elapsed = now - int(existing["created_at"] or 0)
+                    if elapsed < cd:
+                        return False, cd - elapsed
+                conn.execute(
+                    "INSERT OR REPLACE INTO auth_email_otps "
+                    "(email, purpose, code_hash, salt, attempts, max_attempts, expires_at, created_at, ip) "
+                    "VALUES (?, ?, ?, ?, 0, 5, ?, ?, ?)",
+                    (em, pur, str(code_hash), str(salt), now + ttl, now, str(ip or "")[:64]),
+                )
+        return True, 0
+
+    def get_email_otp(self, email, purpose):
+        em = str(email or "").strip().lower()[:160]
+        pur = str(purpose or "login").strip().lower()[:16]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT email, purpose, code_hash, salt, attempts, max_attempts, expires_at, created_at "
+                    "FROM auth_email_otps WHERE email = ? AND purpose = ?",
+                    (em, pur),
+                ).fetchone()
+                if not row:
+                    return None
+                if int(row["expires_at"] or 0) < now:
+                    conn.execute("DELETE FROM auth_email_otps WHERE email = ? AND purpose = ?", (em, pur))
+                    return None
+                return dict(row)
+
+    def increment_email_otp_attempts(self, email, purpose):
+        em = str(email or "").strip().lower()[:160]
+        pur = str(purpose or "login").strip().lower()[:16]
+        with DB_LOCK:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT attempts, max_attempts FROM auth_email_otps WHERE email = ? AND purpose = ?",
+                    (em, pur),
+                ).fetchone()
+                if not row:
+                    return 0, True
+                nxt = int(row["attempts"] or 0) + 1
+                mx = max(1, int(row["max_attempts"] or 5))
+                if nxt >= mx:
+                    conn.execute("DELETE FROM auth_email_otps WHERE email = ? AND purpose = ?", (em, pur))
+                    return nxt, True
+                conn.execute(
+                    "UPDATE auth_email_otps SET attempts = ? WHERE email = ? AND purpose = ?",
+                    (nxt, em, pur),
+                )
+                return nxt, False
+
+    def consume_email_otp(self, email, purpose):
+        em = str(email or "").strip().lower()[:160]
+        pur = str(purpose or "login").strip().lower()[:16]
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM auth_email_otps WHERE email = ? AND purpose = ?", (em, pur))
 
     def record_client_error(self, message, source="", line_no=0, col_no=0, ua=""):
         now = int(time.time())

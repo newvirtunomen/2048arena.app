@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Lightweight static + JSON leaderboard & PIN-sync server for 2048 (Python stdlib only)."""
 
+import base64
 import datetime
+from email.message import EmailMessage
 import gzip
 import hashlib
 import hmac
@@ -9,6 +11,7 @@ import json
 import os
 import re
 import secrets
+import smtplib
 import socket
 import sys
 import threading
@@ -17,7 +20,7 @@ import urllib.error
 import urllib.request
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from db import CloudSaveConflictError, GameDatabase
 import moderation
@@ -1095,7 +1098,263 @@ def verify_profile_recovery_code(prof, code):
 
 def is_valid_passphrase(pin):
     s = str(pin or "").strip()
-    return 4 <= len(s) <= 16 and not any(ch.isspace() or ord(ch) < 32 for ch in s)
+    return 4 <= len(s) <= 32 and not any(ch.isspace() or ord(ch) < 32 for ch in s)
+
+
+EMAIL_RE = re.compile(r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$")
+
+
+def normalize_and_validate_email(raw_email):
+    em = str(raw_email or "").strip().lower()
+    if not em or len(em) < 5 or len(em) > 120 or any(ch.isspace() or ord(ch) < 32 for ch in em):
+        return False, "", "请输入有效的电子邮箱地址"
+    if not EMAIL_RE.match(em):
+        return False, "", "电子邮箱格式不正确"
+    return True, em, ""
+
+
+def get_email_auth_config():
+    file_cfg = load_env_config()
+    resend_key = (os.environ.get("RESEND_API_KEY") or file_cfg.get("RESEND_API_KEY") or "").strip()
+    email_from = (os.environ.get("EMAIL_FROM") or file_cfg.get("EMAIL_FROM") or "2048 Arena <noreply@2048arena.app>").strip()
+    smtp_host = (os.environ.get("SMTP_HOST") or file_cfg.get("SMTP_HOST") or "").strip()
+    smtp_port_raw = (os.environ.get("SMTP_PORT") or file_cfg.get("SMTP_PORT") or "587").strip()
+    try:
+        smtp_port = int(smtp_port_raw)
+    except ValueError:
+        smtp_port = 587
+    smtp_user = (os.environ.get("SMTP_USER") or file_cfg.get("SMTP_USER") or "").strip()
+    smtp_pass = (os.environ.get("SMTP_PASS") or file_cfg.get("SMTP_PASS") or "").strip()
+    dev_outbox = (os.environ.get("GAME2048_DEV_OUTBOX_FILE") or "").strip()
+    return {
+        "resendKey": resend_key,
+        "emailFrom": email_from,
+        "smtpHost": smtp_host,
+        "smtpPort": smtp_port,
+        "smtpUser": smtp_user,
+        "smtpPass": smtp_pass,
+        "devOutbox": dev_outbox,
+        "otpEnabled": bool(resend_key or smtp_host or dev_outbox),
+    }
+
+
+def get_google_auth_config():
+    file_cfg = load_env_config()
+    client_id = (os.environ.get("GOOGLE_CLIENT_ID") or file_cfg.get("GOOGLE_CLIENT_ID") or "").strip()
+    extra_raw = (os.environ.get("GOOGLE_ALLOWED_CLIENT_IDS") or file_cfg.get("GOOGLE_ALLOWED_CLIENT_IDS") or "").strip()
+    allowed = []
+    if client_id:
+        allowed.append(client_id)
+    for item in extra_raw.split(","):
+        cid = item.strip()
+        if cid and cid not in allowed:
+            allowed.append(cid)
+    test_secret = (os.environ.get("GAME2048_GOOGLE_TEST_SECRET") or "").strip()
+    return {
+        "enabled": bool(client_id),
+        "clientId": client_id,
+        "allowedClientIds": allowed,
+        "testSecret": test_secret,
+    }
+
+
+def build_otp_email_content(code, purpose="login"):
+    purpose_zh = {"login": "邮箱快捷登录", "reset": "重置账号密码", "link": "绑定邮箱验证"}.get(purpose, "邮箱验证")
+    purpose_en = {"login": "Sign-In Verification", "reset": "Password Reset", "link": "Email Linking"}.get(purpose, "Verification")
+    subject = f"[2048 Arena] {code} — {purpose_zh} / {purpose_en}"
+    text_body = (
+        f"2048 Arena {purpose_zh} ({purpose_en})\n\n"
+        f"您的 6 位验证码 / Your 6-digit code: {code}\n\n"
+        "该验证码 10 分钟内有效，请勿向他人泄露。如非本人操作，请忽略此邮件。\n"
+        "This code expires in 10 minutes. Never share it with anyone.\n"
+        "— 2048 Arena (https://2048arena.app)"
+    )
+    html_body = (
+        '<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif;max-width:460px;margin:0 auto;padding:24px;background:#faf8ef;color:#3c3a32;border-radius:14px;border:1px solid #e2dacd;">'
+        '<div style="font-size:18px;font-weight:800;letter-spacing:0.3px;">2048 Arena</div>'
+        f'<div style="font-size:13px;color:#6f675e;margin-top:4px;">{purpose_zh} · {purpose_en}</div>'
+        '<div style="margin:20px 0;padding:16px;text-align:center;background:#1d1a17;color:#f5c542;border-radius:12px;font-size:30px;font-weight:800;letter-spacing:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">'
+        f'{code}</div>'
+        '<p style="font-size:13px;line-height:1.6;margin:0;">验证码 <strong>10 分钟</strong>内有效，请勿向任何人泄露。如非本人操作请忽略本邮件。</p>'
+        '<p style="font-size:12px;color:#6f675e;line-height:1.5;margin:8px 0 0;">This verification code expires in 10 minutes. If you did not request this, you can safely ignore it.</p>'
+        '</div>'
+    )
+    return subject, html_body, text_body
+
+
+def send_transactional_email(to_email, subject, html_body, text_body):
+    cfg = get_email_auth_config()
+    if cfg["resendKey"]:
+        body = json.dumps({
+            "from": cfg["emailFrom"],
+            "to": [to_email],
+            "subject": subject,
+            "html": html_body,
+            "text": text_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {cfg['resendKey']}",
+                "Content-Type": "application/json",
+                "User-Agent": "2048Arena-Auth/1.1.0",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                if 200 <= int(getattr(resp, "status", 200)) < 300:
+                    return True, ""
+                return False, "邮件服务返回异常状态"
+        except urllib.error.HTTPError as e:
+            err_detail = ""
+            try:
+                err_detail = e.read().decode("utf-8", "ignore")[:160]
+            except Exception:
+                pass
+            write_log(f"[EMAIL_RESEND_ERR] HTTP {e.code} {err_detail}")
+            return False, "邮件发送失败，请稍后重试"
+        except Exception as e:
+            write_log(f"[EMAIL_RESEND_ERR] {type(e).__name__}: {e}")
+            return False, "邮件服务连接失败，请稍后重试"
+
+    if cfg["smtpHost"]:
+        try:
+            msg = EmailMessage()
+            msg["Subject"] = subject
+            msg["From"] = cfg["emailFrom"]
+            msg["To"] = to_email
+            msg.set_content(text_body)
+            msg.add_alternative(html_body, subtype="html")
+            with smtplib.SMTP(cfg["smtpHost"], cfg["smtpPort"], timeout=12) as srv:
+                srv.ehlo()
+                try:
+                    srv.starttls()
+                    srv.ehlo()
+                except smtplib.SMTPException:
+                    pass
+                if cfg["smtpUser"]:
+                    srv.login(cfg["smtpUser"], cfg["smtpPass"])
+                srv.send_message(msg)
+            return True, ""
+        except Exception as e:
+            write_log(f"[EMAIL_SMTP_ERR] {type(e).__name__}: {e}")
+            return False, "SMTP 邮件发送失败，请稍后重试"
+
+    if cfg["devOutbox"]:
+        try:
+            rec = {"to": to_email, "subject": subject, "text": text_body, "ts": int(time.time())}
+            with open(cfg["devOutbox"], "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            return True, ""
+        except OSError as e:
+            return False, f"Outbox write error: {e}"
+
+    return False, "邮箱验证码服务暂未配置，请先使用邮箱密码或昵称口令登录"
+
+
+def verify_google_id_token(id_token):
+    cfg = get_google_auth_config()
+    if not cfg["enabled"]:
+        return False, "服务端尚未配置 Google 登录（GOOGLE_CLIENT_ID）"
+    tok = str(id_token or "").strip()
+    if not tok or len(tok) > 8192:
+        return False, "Google 登录凭证无效"
+
+    # Isolated offline test-suite verifier (active ONLY when explicit test secret env var is set)
+    if cfg["testSecret"] and tok.startswith("TEST_GOOGLE."):
+        parts = tok.split(".")
+        if len(parts) != 3:
+            return False, "Google 测试凭证格式无效"
+        b64_payload, sig_hex = parts[1], parts[2]
+        expected_sig = hmac.new(cfg["testSecret"].encode("utf-8"), b64_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected_sig, sig_hex):
+            return False, "Google 凭证签名无效"
+        try:
+            pad = "=" * (-len(b64_payload) % 4)
+            claims = json.loads(base64.urlsafe_b64decode(b64_payload + pad).decode("utf-8"))
+        except Exception:
+            return False, "Google 凭证解析失败"
+    else:
+        url = f"https://oauth2.googleapis.com/tokeninfo?id_token={quote(tok, safe='')}"
+        req = urllib.request.Request(url, headers={"User-Agent": "2048Arena-Auth/1.1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                claims = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError:
+            return False, "Google 登录凭证已过期或无效，请重新授权"
+        except Exception as e:
+            write_log(f"[GOOGLE_VERIFY_ERR] {type(e).__name__}: {e}")
+            return False, "无法连接 Google 认证服务器，请稍后重试"
+
+    if not isinstance(claims, dict):
+        return False, "Google 认证响应无效"
+    aud = str(claims.get("aud") or "").strip()
+    iss = str(claims.get("iss") or "").strip()
+    sub = str(claims.get("sub") or "").strip()
+    ev = claims.get("email_verified")
+    email_verified = ev in (True, "true", "True", 1, "1")
+    ok_em, email, _ = normalize_and_validate_email(claims.get("email") or "")
+    try:
+        exp = int(claims.get("exp") or 0)
+    except (TypeError, ValueError):
+        exp = 0
+    if aud not in cfg["allowedClientIds"]:
+        return False, "Google 应用 Client ID 不匹配"
+    if iss not in ("accounts.google.com", "https://accounts.google.com"):
+        return False, "Google 凭证签发方无效"
+    if exp < int(time.time()) - 30:
+        return False, "Google 登录凭证已过期，请重试"
+    if not sub or not ok_em or not email_verified:
+        return False, "该 Google 账号缺少已验证邮箱"
+    return True, {
+        "sub": sub[:160],
+        "email": email,
+        "name": str(claims.get("name") or claims.get("given_name") or "").strip()[:40],
+        "picture": str(claims.get("picture") or "").strip()[:300],
+    }
+
+
+def generate_unique_nickname_locked(profiles, preferred_raw="", fallback_prefix="Player"):
+    raw = str(preferred_raw or "").strip()
+    if "@" in raw:
+        raw = raw.split("@", 1)[0]
+    cleaned = re.sub(r"[^a-zA-Z0-9_\-\u4e00-\u9fff]", "", raw)[:12]
+    if len(cleaned) < 2:
+        cleaned = fallback_prefix
+    ok_n, cand, _ = moderation.validate_nickname(cleaned)
+    base = cand if ok_n else fallback_prefix
+    if base.lower() not in profiles:
+        return base
+    for _ in range(30):
+        suf = str(secrets.randbelow(9000) + 1000)
+        trial = f"{base[:11]}_{suf}"[:16]
+        ok_t, clean_t, _ = moderation.validate_nickname(trial)
+        if ok_t and clean_t.lower() not in profiles:
+            return clean_t
+    return f"P_{secrets.token_hex(4)}"
+
+
+def build_auth_profile_payload(key, prof, session_token=None, created=False, recovery_code=None):
+    resp = {
+        "ok": True,
+        "created": bool(created),
+        "name": prof.get("name", key),
+        "avatar": prof.get("avatar", "tile2048"),
+        "title": prof.get("title", ""),
+        "elo": int(prof.get("elo", 1200)),
+        "hasPassword": not bool(prof.get("authPasswordless")),
+        "hasRecoveryCode": bool(prof.get("recoveryHash")),
+        "identities": DB.list_user_identities(key),
+        "data": prof.get("data", {}),
+        "blockedUsers": DB.list_blocked_users(key),
+    }
+    if session_token:
+        resp["sessionToken"] = session_token
+    if recovery_code:
+        resp["recoveryCode"] = recovery_code
+    return resp
 
 
 def hash_session_token(raw_token):
@@ -1337,9 +1596,11 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; worker-src 'self'; "
-            "connect-src 'self' https://2048arena.app https://www.2048arena.app https://2048.terrier-adder.ts.net; "
+            "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; "
+            "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; "
+            "img-src 'self' data: blob: https://lh3.googleusercontent.com; worker-src 'self'; "
+            "frame-src 'self' https://accounts.google.com/gsi/; "
+            "connect-src 'self' https://2048arena.app https://www.2048arena.app https://2048.terrier-adder.ts.net https://accounts.google.com/gsi/; "
             "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
         )
         if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or (self.headers.get("CF-Visitor") or ""):
@@ -1841,6 +2102,14 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_community_config_get()
             return
 
+        if parsed.path == "/api/auth/providers":
+            self.handle_auth_providers_get()
+            return
+
+        if parsed.path == "/api/auth/identities":
+            self.handle_auth_identities_get()
+            return
+
         if parsed.path == "/api/admin/analytics":
             self.handle_admin_analytics_get(parsed)
             return
@@ -1932,6 +2201,41 @@ class GameHandler(SimpleHTTPRequestHandler):
                 self.send_json(429, {"ok": False, "error": "操作过于频繁，请稍后再试"})
                 return
             self.handle_auth_logout_post()
+        elif path == "/api/auth/email/register":
+            if not self.check_rate_limit("auth_email_reg", 10):
+                self.send_json(429, {"ok": False, "error": "注册过于频繁，请稍后再试"})
+                return
+            self.handle_auth_email_register_post()
+        elif path == "/api/auth/email/login":
+            if not self.check_rate_limit("auth_email_login", 15):
+                self.send_json(429, {"ok": False, "error": "登录尝试过于频繁，请稍后再试"})
+                return
+            self.handle_auth_email_login_post()
+        elif path == "/api/auth/email/send_code":
+            if not self.check_rate_limit("auth_email_otp_send", 6):
+                self.send_json(429, {"ok": False, "error": "验证码发送过于频繁，请稍后再试"})
+                return
+            self.handle_auth_email_send_code_post()
+        elif path == "/api/auth/email/verify_code":
+            if not self.check_rate_limit("auth_email_otp_verify", 15):
+                self.send_json(429, {"ok": False, "error": "验证尝试过于频繁，请稍后再试"})
+                return
+            self.handle_auth_email_verify_code_post()
+        elif path == "/api/auth/google":
+            if not self.check_rate_limit("auth_google", 15):
+                self.send_json(429, {"ok": False, "error": "授权请求过于频繁，请稍后再试"})
+                return
+            self.handle_auth_google_post()
+        elif path == "/api/auth/identity/link_email":
+            if not self.check_rate_limit("auth_link", 10):
+                self.send_json(429, {"ok": False, "error": "绑定操作过于频繁，请稍后再试"})
+                return
+            self.handle_auth_link_email_post()
+        elif path == "/api/auth/identity/unlink":
+            if not self.check_rate_limit("auth_unlink", 10):
+                self.send_json(429, {"ok": False, "error": "解绑操作过于频繁，请稍后再试"})
+                return
+            self.handle_auth_unlink_identity_post()
         elif path == "/api/saves/cloud":
             if not self.check_rate_limit("cloud_saves", 20):
                 self.send_json(429, {"ok": False, "error": "云存档同步过于频繁，请稍后再试"})
@@ -2270,17 +2574,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                     existing["avatar"] = avatar_to_set
                 profiles[tok_user] = existing
                 save_json(PROFILE_FILE, profiles)
-                self.send_json(200, {
-                    "ok": True,
-                    "created": False,
-                    "name": existing.get("name", tok_user),
-                    "avatar": existing.get("avatar", "tile2048"),
-                    "title": existing.get("title", ""),
-                    "elo": int(existing.get("elo", 1200)),
-                    "hasRecoveryCode": bool(existing.get("recoveryHash")),
-                    "data": merged,
-                    "blockedUsers": DB.list_blocked_users(tok_user),
-                })
+                self.send_json(200, build_auth_profile_payload(tok_user, existing, created=False))
                 return
 
             ok_name, name, err_name = moderation.validate_nickname(raw_name)
@@ -2317,22 +2611,15 @@ class GameHandler(SimpleHTTPRequestHandler):
                 save_json(PROFILE_FILE, profiles)
                 sess_tok = issue_session_token_for_user(key)
                 DB.record_security_event("account_registered", actor=name, ip=self.get_client_ip(), detail=f"len={len(pin)}")
-                self.send_json(200, {
-                    "ok": True,
-                    "created": True,
-                    "name": name,
-                    "avatar": profiles[key]["avatar"],
-                    "elo": 1200,
-                    "hasRecoveryCode": True,
-                    "recoveryCode": rec_code,
-                    "sessionToken": sess_tok,
-                    "data": merged,
-                    "blockedUsers": [],
-                })
+                self.send_json(200, build_auth_profile_payload(key, profiles[key], session_token=sess_tok, created=True, recovery_code=rec_code))
                 return
 
             if auth_mode == "register":
                 self.send_json(409, {"ok": False, "code": "EXISTS", "error": "该昵称已被注册，请更换昵称或切换到「登录已有账号」"})
+                return
+
+            if existing.get("authPasswordless"):
+                self.send_json(403, {"ok": False, "error": "该账号通过 Google 或邮箱验证码创建，请使用原方式登录（登录后可在账号管理中设置口令）"})
                 return
 
             ok_pin, needs_upgrade = verify_profile_pin(existing, pin)
@@ -2357,18 +2644,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             profiles[key] = existing
             save_json(PROFILE_FILE, profiles)
             sess_tok = issue_session_token_for_user(key)
-            self.send_json(200, {
-                "ok": True,
-                "created": False,
-                "name": existing.get("name", name),
-                "avatar": existing.get("avatar", "tile2048"),
-                "title": existing.get("title", ""),
-                "elo": int(existing.get("elo", 1200)),
-                "hasRecoveryCode": bool(existing.get("recoveryHash")),
-                "sessionToken": sess_tok,
-                "data": merged,
-                "blockedUsers": DB.list_blocked_users(key),
-            })
+            self.send_json(200, build_auth_profile_payload(key, existing, session_token=sess_tok, created=False))
 
     def handle_avatars_get(self):
         with LOCK:
@@ -2589,6 +2865,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                 DB.rename_session_user(old_key, new_key)
                 DB.rename_cloud_saves(old_key, new_key)
                 DB.rename_user_blocks(old_key, new_key)
+                DB.rename_identity_user(old_key, new_key)
 
             # Migrate friend chat threads & sender names
             all_threads = load_json(FRIEND_MSG_FILE, {})
@@ -2654,6 +2931,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             DB.revoke_session(user_key=key)
             DB.delete_user_blocks(key)
             DB.delete_cloud_saves(key)
+            DB.delete_user_identities(key)
             DB.record_security_event("account_deleted", actor=deleted_name, ip=self.get_client_ip(), detail="User-initiated permanent deletion")
 
             all_threads = load_json(FRIEND_MSG_FILE, {})
@@ -2704,10 +2982,12 @@ class GameHandler(SimpleHTTPRequestHandler):
                     my_lbs[label] = [e for e in arr if isinstance(e, dict) and str(e.get("name", "")).lower() == key]
             blocks = DB.list_blocked_users(key)
             cloud_saves = DB.get_cloud_saves(key)
+            identities = DB.list_user_identities(key)
         self.send_json(200, {
             "ok": True,
             "exportedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "account": export_prof,
+            "linkedIdentities": identities,
             "blockedUsers": blocks,
             "cloudSaves": cloud_saves,
             "leaderboards": my_lbs,
@@ -2791,44 +3071,60 @@ class GameHandler(SimpleHTTPRequestHandler):
         name = str(payload.get("name", "")).strip()[:16]
         old_pin = str(payload.get("oldPin", "")).strip()
         new_pin = str(payload.get("newPin", "")).strip()
-        if not name or not old_pin:
-            self.send_json(400, {"ok": False, "error": "请提供当前昵称与原口令"})
-            return
+        raw_tok = self._get_request_session_token(payload)
         if not is_valid_passphrase(new_pin):
-            self.send_json(400, {"ok": False, "error": "新口令需为 4~16 位不含空格的字符"})
-            return
-        if old_pin == new_pin:
-            self.send_json(400, {"ok": False, "error": "新口令不能与原口令相同"})
+            self.send_json(400, {"ok": False, "error": "新口令需为 4~32 位不含空格的字符"})
             return
 
-        key = name.lower()
         with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            key = ""
+            if raw_tok:
+                tok_user = DB.lookup_session(hash_session_token(raw_tok))
+                if tok_user and tok_user in profiles:
+                    key = tok_user
+            if not key and name:
+                key = name.lower()
+            if not key or key not in profiles or not isinstance(profiles.get(key), dict):
+                self.send_json(404, {"ok": False, "error": "账号不存在"})
+                return
             locked, retry_after = check_account_lockout_locked(key)
             if locked:
                 self.send_json(429, {"ok": False, "error": f"密码尝试过多，请在 {max(1, retry_after // 60)} 分钟后重试"})
                 return
-            profiles = load_json(PROFILE_FILE, {})
-            if not isinstance(profiles, dict) or key not in profiles or not isinstance(profiles.get(key), dict):
-                self.send_json(404, {"ok": False, "error": "账号不存在"})
-                return
             prof = profiles[key]
-            ok_v, _ = verify_profile_pin(prof, old_pin)
-            if not ok_v:
-                record_auth_failure_locked(key, self.get_client_ip())
-                self.send_json(403, {"ok": False, "error": "原口令校验失败"})
-                return
+            is_passwordless = bool(prof.get("authPasswordless"))
+            if is_passwordless:
+                if not raw_tok or DB.lookup_session(hash_session_token(raw_tok)) != key:
+                    self.send_json(401, {"ok": False, "error": "请先通过原登录方式认证后再设置密码"})
+                    return
+            else:
+                if not old_pin:
+                    self.send_json(400, {"ok": False, "error": "请提供当前原口令"})
+                    return
+                if old_pin == new_pin:
+                    self.send_json(400, {"ok": False, "error": "新口令不能与原口令相同"})
+                    return
+                ok_v, _ = verify_profile_pin(prof, old_pin)
+                if not ok_v:
+                    record_auth_failure_locked(key, self.get_client_ip())
+                    self.send_json(403, {"ok": False, "error": "原口令校验失败"})
+                    return
             clear_auth_failures_locked(key)
             new_salt = secrets.token_hex(12)
             prof["salt"] = new_salt
             prof["pinHash"] = hash_pin(new_pin, new_salt)
+            prof.pop("authPasswordless", None)
             profiles[key] = prof
             save_json(PROFILE_FILE, profiles)
             DB.revoke_session(user_key=key)
             fresh_tok = secrets.token_urlsafe(32)
             DB.create_session(hash_session_token(fresh_tok), key)
-            DB.record_security_event("passphrase_changed", actor=prof.get("name", name), ip=self.get_client_ip(), detail=f"len={len(new_pin)}")
+            DB.record_security_event("passphrase_changed", actor=prof.get("name", key), ip=self.get_client_ip(), detail=f"len={len(new_pin)}")
 
-        self.send_json(200, {"ok": True, "name": prof.get("name", name), "sessionToken": fresh_tok})
+        self.send_json(200, {"ok": True, "name": prof.get("name", key), "hasPassword": True, "sessionToken": fresh_tok})
 
     def handle_pvp_rankings_get(self):
         """Return top 30 human registered accounts ranked by 1v1 PvP Elo (strictly excluding bots)."""
@@ -2980,6 +3276,600 @@ class GameHandler(SimpleHTTPRequestHandler):
             else:
                 DB.revoke_session(token_hash=tok_hash)
         self.send_json(200, {"ok": True})
+
+    def handle_auth_providers_get(self):
+        em_cfg = get_email_auth_config()
+        g_cfg = get_google_auth_config()
+        self.send_json(200, {
+            "ok": True,
+            "passphrase": True,
+            "emailPassword": True,
+            "emailOtp": bool(em_cfg["otpEnabled"]),
+            "google": bool(g_cfg["enabled"]),
+            "googleClientId": g_cfg["clientId"] if g_cfg["enabled"] else "",
+            "apple": False,
+            "phone": False,
+        })
+
+    def handle_auth_identities_get(self):
+        raw_tok = self._get_request_session_token()
+        if not raw_tok:
+            self.send_json(401, {"ok": False, "error": "请先登录账号"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            tok_user = DB.lookup_session(hash_session_token(raw_tok))
+            if not tok_user or tok_user not in profiles:
+                self.send_json(401, {"ok": False, "error": "登录会话已过期，请重新登录"})
+                return
+            prof = profiles[tok_user]
+            idents = DB.list_user_identities(tok_user)
+        self.send_json(200, {
+            "ok": True,
+            "name": prof.get("name", tok_user),
+            "hasPassword": not bool(prof.get("authPasswordless")),
+            "identities": idents,
+        })
+
+    def handle_auth_email_register_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=98304)
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "请求格式无效"})
+            return
+
+        ok_em, email, err_em = normalize_and_validate_email(payload.get("email"))
+        if not ok_em:
+            self.send_json(400, {"ok": False, "error": err_em})
+            return
+        pin = str(payload.get("password") or payload.get("pin") or "").strip()
+        if not is_valid_passphrase(pin) or len(pin) < 6:
+            self.send_json(400, {"ok": False, "error": "邮箱注册密码需为 6~32 位不含空格的字符"})
+            return
+
+        raw_name = str(payload.get("name") or "").strip()
+        req_avatar = payload.get("avatar")
+        avatar_to_set = "tile2048"
+        if req_avatar is not None and str(req_avatar).strip():
+            ok_av, clean_av, err_av = moderation.validate_avatar(str(req_avatar))
+            if not ok_av:
+                self.send_json(400, {"ok": False, "error": err_av})
+                return
+            avatar_to_set = clean_av
+
+        try:
+            incoming = {
+                "bestScore": max(0, int(payload.get("bestScore", 0))),
+                "bestTile": max(2, int(payload.get("bestTile", 2))),
+                "analytics": normalize_analytics(payload.get("analytics")),
+            }
+        except (TypeError, ValueError):
+            incoming = {"bestScore": 0, "bestTile": 2, "analytics": normalize_analytics(None)}
+
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            if DB.find_identity("email", email):
+                self.send_json(409, {"ok": False, "code": "EMAIL_EXISTS", "error": "该邮箱已注册，请直接登录或使用验证码找回密码"})
+                return
+            if raw_name:
+                ok_n, clean_name, err_n = moderation.validate_nickname(raw_name)
+                if not ok_n:
+                    self.send_json(400, {"ok": False, "error": err_n})
+                    return
+                if clean_name.lower() in profiles:
+                    self.send_json(409, {"ok": False, "code": "NAME_EXISTS", "error": "该昵称已被使用，请换一个昵称或留空自动生成"})
+                    return
+                name = clean_name
+            else:
+                name = generate_unique_nickname_locked(profiles, email)
+
+            key = name.lower()
+            salt = secrets.token_hex(12)
+            merged = merge_profile_data({}, incoming)
+            new_prof = {
+                "name": name,
+                "avatar": avatar_to_set,
+                "salt": salt,
+                "pinHash": hash_pin(pin, salt),
+                "elo": 1200,
+                "data": merged,
+            }
+            rec_code = set_profile_recovery_code(new_prof)
+            ok_link, err_link = DB.link_identity("email", email, key, email=email, display_name=name, verified=0)
+            if not ok_link:
+                self.send_json(409, {"ok": False, "error": err_link})
+                return
+            profiles[key] = new_prof
+            save_json(PROFILE_FILE, profiles)
+            sess_tok = issue_session_token_for_user(key)
+            DB.record_security_event("email_registered", actor=name, ip=self.get_client_ip(), detail=email)
+
+        self.send_json(200, build_auth_profile_payload(key, new_prof, session_token=sess_tok, created=True, recovery_code=rec_code))
+
+    def handle_auth_email_login_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=98304)
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "请求格式无效"})
+            return
+
+        ok_em, email, err_em = normalize_and_validate_email(payload.get("email"))
+        if not ok_em:
+            self.send_json(400, {"ok": False, "error": err_em})
+            return
+        pin = str(payload.get("password") or payload.get("pin") or "").strip()
+        if not is_valid_passphrase(pin):
+            self.send_json(400, {"ok": False, "error": "请输入有效的登录密码"})
+            return
+
+        try:
+            incoming = {
+                "bestScore": max(0, int(payload.get("bestScore", 0))),
+                "bestTile": max(2, int(payload.get("bestTile", 2))),
+                "analytics": normalize_analytics(payload.get("analytics")),
+            }
+        except (TypeError, ValueError):
+            incoming = None
+
+        with LOCK:
+            ident = DB.find_identity("email", email)
+            if not ident:
+                self.send_json(404, {"ok": False, "code": "NOT_FOUND", "error": "该邮箱尚未注册，请切换到「邮箱注册」或使用「邮箱验证码」登录"})
+                return
+            key = ident["user_key"]
+            locked, wait_sec = check_account_lockout_locked(key)
+            if locked:
+                self.send_json(429, {"ok": False, "error": f"密码错误过多，账号已锁定（请 {max(1, wait_sec // 60)} 分钟后再试）"})
+                return
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict) or key not in profiles:
+                self.send_json(404, {"ok": False, "error": "关联账号不存在"})
+                return
+            prof = profiles[key]
+            if prof.get("authPasswordless"):
+                self.send_json(403, {"ok": False, "error": "该账号尚未设置密码，请使用「Google 登录」或「邮箱验证码」登录"})
+                return
+            ok_v, needs_upgrade = verify_profile_pin(prof, pin)
+            if not ok_v:
+                fails, lock_s = record_auth_failure_locked(key, self.get_client_ip())
+                msg = f"密码错误过多，账号已锁定 {max(1, lock_s // 60)} 分钟" if lock_s > 0 else "邮箱或密码不正确"
+                self.send_json(429 if lock_s > 0 else 403, {"ok": False, "error": msg})
+                return
+            clear_auth_failures_locked(key)
+            if needs_upgrade:
+                ns = secrets.token_hex(12)
+                prof["salt"] = ns
+                prof["pinHash"] = hash_pin(pin, ns)
+            if incoming:
+                prof["data"] = merge_profile_data(prof.get("data", {}), incoming)
+            profiles[key] = prof
+            save_json(PROFILE_FILE, profiles)
+            sess_tok = issue_session_token_for_user(key)
+            DB.record_security_event("email_login", actor=prof.get("name", key), ip=self.get_client_ip())
+
+        self.send_json(200, build_auth_profile_payload(key, prof, session_token=sess_tok, created=False))
+
+    def handle_auth_email_send_code_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "请求格式无效"})
+            return
+
+        em_cfg = get_email_auth_config()
+        if not em_cfg["otpEnabled"]:
+            self.send_json(503, {"ok": False, "error": "邮箱验证码发信服务暂未启用，请先使用「邮箱 + 密码」登录"})
+            return
+
+        ok_em, email, err_em = normalize_and_validate_email(payload.get("email"))
+        if not ok_em:
+            self.send_json(400, {"ok": False, "error": err_em})
+            return
+        purpose = str(payload.get("purpose") or "login").strip().lower()
+        if purpose not in ("login", "reset", "link"):
+            purpose = "login"
+
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            if purpose == "reset":
+                ident = DB.find_identity("email", email)
+                if not ident or ident["user_key"] not in profiles:
+                    self.send_json(404, {"ok": False, "error": "该邮箱未绑定任何 2048 Arena 账号"})
+                    return
+            elif purpose == "link":
+                raw_tok = self._get_request_session_token(payload)
+                tok_user = DB.lookup_session(hash_session_token(raw_tok)) if raw_tok else None
+                if not tok_user or tok_user not in profiles:
+                    self.send_json(401, {"ok": False, "error": "请先登录账号后再绑定邮箱"})
+                    return
+                ident = DB.find_identity("email", email)
+                if ident and ident["user_key"] != tok_user:
+                    self.send_json(409, {"ok": False, "error": "该邮箱已绑定到其他账号"})
+                    return
+
+            code = f"{secrets.randbelow(1000000):06d}"
+            salt = secrets.token_hex(12)
+            code_hash = hash_pin(code, salt, iterations=60000)
+            ok_store, retry_after = DB.store_email_otp(
+                email, purpose, code_hash, salt, ttl_seconds=600, cooldown_seconds=45, ip=self.get_client_ip()
+            )
+            if not ok_store:
+                self.send_json(429, {"ok": False, "retryAfter": retry_after, "error": f"验证码已发送，请 {retry_after} 秒后再重新获取"})
+                return
+
+        subject, html_body, text_body = build_otp_email_content(code, purpose)
+        ok_send, err_send = send_transactional_email(email, subject, html_body, text_body)
+        if not ok_send:
+            DB.consume_email_otp(email, purpose)
+            self.send_json(502, {"ok": False, "error": err_send})
+            return
+
+        DB.record_security_event("email_otp_sent", actor=email, ip=self.get_client_ip(), detail=f"purpose={purpose}")
+        self.send_json(200, {"ok": True, "email": email, "purpose": purpose, "expiresIn": 600, "cooldown": 45})
+
+    def handle_auth_email_verify_code_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=98304)
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "请求格式无效"})
+            return
+
+        ok_em, email, err_em = normalize_and_validate_email(payload.get("email"))
+        if not ok_em:
+            self.send_json(400, {"ok": False, "error": err_em})
+            return
+        code = re.sub(r"\s+", "", str(payload.get("code") or ""))
+        if not re.fullmatch(r"\d{6}", code):
+            self.send_json(400, {"ok": False, "error": "请输入 6 位数字验证码"})
+            return
+        purpose = str(payload.get("purpose") or "login").strip().lower()
+        if purpose not in ("login", "reset", "link"):
+            purpose = "login"
+
+        otp_row = DB.get_email_otp(email, purpose)
+        if not otp_row:
+            self.send_json(400, {"ok": False, "error": "验证码不存在或已过期，请重新获取"})
+            return
+        parts = str(otp_row.get("code_hash") or "").split("$")
+        iters = int(parts[1]) if len(parts) == 3 and parts[0] == "pbkdf2" and parts[1].isdigit() else 60000
+        cand = hash_pin(code, otp_row["salt"], iterations=iters)
+        if not hmac.compare_digest(cand, otp_row["code_hash"]):
+            _, exhausted = DB.increment_email_otp_attempts(email, purpose)
+            msg = "验证码错误次数过多已作废，请重新获取" if exhausted else "验证码不正确，请核对后重试"
+            self.send_json(403, {"ok": False, "error": msg})
+            return
+
+        if purpose == "reset":
+            new_pin = str(payload.get("newPin") or payload.get("password") or "").strip()
+            if not is_valid_passphrase(new_pin) or len(new_pin) < 6:
+                self.send_json(400, {"ok": False, "error": "新密码需为 6~32 位不含空格的字符"})
+                return
+            with LOCK:
+                profiles = load_json(PROFILE_FILE, {})
+                if not isinstance(profiles, dict):
+                    profiles = {}
+                ident = DB.find_identity("email", email)
+                if not ident or ident["user_key"] not in profiles:
+                    self.send_json(404, {"ok": False, "error": "该邮箱未绑定账号"})
+                    return
+                key = ident["user_key"]
+                prof = profiles[key]
+                ns = secrets.token_hex(12)
+                prof["salt"] = ns
+                prof["pinHash"] = hash_pin(new_pin, ns)
+                prof.pop("authPasswordless", None)
+                profiles[key] = prof
+                save_json(PROFILE_FILE, profiles)
+                DB.consume_email_otp(email, purpose)
+                DB.link_identity("email", email, key, email=email, display_name=prof.get("name", key), verified=1)
+                clear_auth_failures_locked(key)
+                DB.revoke_session(user_key=key)
+                sess_tok = issue_session_token_for_user(key)
+                DB.record_security_event("email_password_reset", actor=prof.get("name", key), ip=self.get_client_ip())
+            self.send_json(200, build_auth_profile_payload(key, prof, session_token=sess_tok, created=False))
+            return
+
+        if purpose == "link":
+            raw_tok = self._get_request_session_token(payload)
+            with LOCK:
+                profiles = load_json(PROFILE_FILE, {})
+                if not isinstance(profiles, dict):
+                    profiles = {}
+                tok_user = DB.lookup_session(hash_session_token(raw_tok)) if raw_tok else None
+                if not tok_user or tok_user not in profiles:
+                    self.send_json(401, {"ok": False, "error": "登录会话已过期，请重新登录"})
+                    return
+                ok_link, err_link = DB.link_identity(
+                    "email", email, tok_user, email=email, display_name=profiles[tok_user].get("name", tok_user), verified=1
+                )
+                if not ok_link:
+                    self.send_json(409, {"ok": False, "error": err_link})
+                    return
+                DB.consume_email_otp(email, purpose)
+                DB.record_security_event("email_linked", actor=profiles[tok_user].get("name", tok_user), ip=self.get_client_ip(), detail=email)
+            self.send_json(200, {"ok": True, "email": email, "verified": True, "identities": DB.list_user_identities(tok_user)})
+            return
+
+        # purpose == "login" (passwordless login OR auto-create account)
+        try:
+            incoming = {
+                "bestScore": max(0, int(payload.get("bestScore", 0))),
+                "bestTile": max(2, int(payload.get("bestTile", 2))),
+                "analytics": normalize_analytics(payload.get("analytics")),
+            }
+        except (TypeError, ValueError):
+            incoming = {"bestScore": 0, "bestTile": 2, "analytics": normalize_analytics(None)}
+
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            ident = DB.find_identity("email", email)
+            created = False
+            rec_code = None
+            if ident and ident["user_key"] in profiles:
+                key = ident["user_key"]
+                prof = profiles[key]
+                prof["data"] = merge_profile_data(prof.get("data", {}), incoming)
+                profiles[key] = prof
+                save_json(PROFILE_FILE, profiles)
+                DB.link_identity("email", email, key, email=email, display_name=prof.get("name", key), verified=1)
+            else:
+                raw_name = str(payload.get("name") or "").strip()
+                if raw_name:
+                    ok_n, clean_n, _ = moderation.validate_nickname(raw_name)
+                    name = clean_n if (ok_n and clean_n.lower() not in profiles) else generate_unique_nickname_locked(profiles, email)
+                else:
+                    name = generate_unique_nickname_locked(profiles, email)
+                key = name.lower()
+                salt = secrets.token_hex(12)
+                prof = {
+                    "name": name,
+                    "avatar": "tile2048",
+                    "salt": salt,
+                    "pinHash": hash_pin(secrets.token_urlsafe(24), salt),
+                    "authPasswordless": True,
+                    "elo": 1200,
+                    "data": merge_profile_data({}, incoming),
+                }
+                rec_code = set_profile_recovery_code(prof)
+                ok_link, err_link = DB.link_identity("email", email, key, email=email, display_name=name, verified=1)
+                if not ok_link:
+                    self.send_json(409, {"ok": False, "error": err_link})
+                    return
+                profiles[key] = prof
+                save_json(PROFILE_FILE, profiles)
+                created = True
+            DB.consume_email_otp(email, purpose)
+            clear_auth_failures_locked(key)
+            sess_tok = issue_session_token_for_user(key)
+            DB.record_security_event("email_otp_login", actor=prof.get("name", key), ip=self.get_client_ip(), detail=f"created={created}")
+
+        self.send_json(200, build_auth_profile_payload(key, prof, session_token=sess_tok, created=created, recovery_code=rec_code))
+
+    def handle_auth_google_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=98304)
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "请求格式无效"})
+            return
+
+        id_token = str(payload.get("idToken") or payload.get("credential") or "").strip()
+        mode = str(payload.get("mode") or "login").strip().lower()
+        if mode not in ("login", "link"):
+            mode = "login"
+
+        ok_tok, claims = verify_google_id_token(id_token)
+        if not ok_tok:
+            self.send_json(401, {"ok": False, "error": str(claims)})
+            return
+
+        sub = claims["sub"]
+        email = claims["email"]
+        g_name = claims.get("name") or ""
+
+        if mode == "link":
+            raw_tok = self._get_request_session_token(payload)
+            with LOCK:
+                profiles = load_json(PROFILE_FILE, {})
+                if not isinstance(profiles, dict):
+                    profiles = {}
+                tok_user = DB.lookup_session(hash_session_token(raw_tok)) if raw_tok else None
+                if not tok_user or tok_user not in profiles:
+                    self.send_json(401, {"ok": False, "error": "登录会话已过期，请重新登录"})
+                    return
+                ok_g, err_g = DB.link_identity("google", sub, tok_user, email=email, display_name=g_name, verified=1)
+                if not ok_g:
+                    self.send_json(409, {"ok": False, "error": err_g})
+                    return
+                # Also attach verified email if not owned by another user
+                existing_em = DB.find_identity("email", email)
+                if not existing_em or existing_em["user_key"] == tok_user:
+                    DB.link_identity("email", email, tok_user, email=email, display_name=profiles[tok_user].get("name", tok_user), verified=1)
+                DB.record_security_event("google_linked", actor=profiles[tok_user].get("name", tok_user), ip=self.get_client_ip(), detail=email)
+            self.send_json(200, {"ok": True, "email": email, "identities": DB.list_user_identities(tok_user)})
+            return
+
+        try:
+            incoming = {
+                "bestScore": max(0, int(payload.get("bestScore", 0))),
+                "bestTile": max(2, int(payload.get("bestTile", 2))),
+                "analytics": normalize_analytics(payload.get("analytics")),
+            }
+        except (TypeError, ValueError):
+            incoming = {"bestScore": 0, "bestTile": 2, "analytics": normalize_analytics(None)}
+
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            g_ident = DB.find_identity("google", sub)
+            created = False
+            rec_code = None
+            key = ""
+            if g_ident and g_ident["user_key"] in profiles:
+                key = g_ident["user_key"]
+                DB.link_identity("google", sub, key, email=email, display_name=g_name, verified=1)
+            else:
+                em_ident = DB.find_identity("email", email)
+                if em_ident and em_ident["user_key"] in profiles:
+                    if em_ident.get("verified"):
+                        # Safe verified-email auto-link
+                        key = em_ident["user_key"]
+                        DB.link_identity("google", sub, key, email=email, display_name=g_name, verified=1)
+                    else:
+                        # Prevent account takeover on unverified email password accounts
+                        self.send_json(409, {
+                            "ok": False,
+                            "code": "EMAIL_UNVERIFIED_CONFLICT",
+                            "error": "该邮箱已存在未验证密码账号，请先用邮箱密码登录并在「账号管理」中绑定 Google",
+                        })
+                        return
+
+            if key:
+                prof = profiles[key]
+                prof["data"] = merge_profile_data(prof.get("data", {}), incoming)
+                profiles[key] = prof
+                save_json(PROFILE_FILE, profiles)
+            else:
+                name = generate_unique_nickname_locked(profiles, g_name or email, fallback_prefix="Arena")
+                key = name.lower()
+                salt = secrets.token_hex(12)
+                prof = {
+                    "name": name,
+                    "avatar": "tile2048",
+                    "salt": salt,
+                    "pinHash": hash_pin(secrets.token_urlsafe(24), salt),
+                    "authPasswordless": True,
+                    "elo": 1200,
+                    "data": merge_profile_data({}, incoming),
+                }
+                rec_code = set_profile_recovery_code(prof)
+                ok_g, err_g = DB.link_identity("google", sub, key, email=email, display_name=g_name, verified=1)
+                if not ok_g:
+                    self.send_json(409, {"ok": False, "error": err_g})
+                    return
+                DB.link_identity("email", email, key, email=email, display_name=name, verified=1)
+                profiles[key] = prof
+                save_json(PROFILE_FILE, profiles)
+                created = True
+
+            clear_auth_failures_locked(key)
+            sess_tok = issue_session_token_for_user(key)
+            DB.record_security_event("google_login", actor=prof.get("name", key), ip=self.get_client_ip(), detail=f"created={created}")
+
+        self.send_json(200, build_auth_profile_payload(key, prof, session_token=sess_tok, created=created, recovery_code=rec_code))
+
+    def handle_auth_link_email_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "请求格式无效"})
+            return
+
+        ok_em, email, err_em = normalize_and_validate_email(payload.get("email"))
+        if not ok_em:
+            self.send_json(400, {"ok": False, "error": err_em})
+            return
+
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+            em_cfg = get_email_auth_config()
+            verified = 0
+            if em_cfg["otpEnabled"]:
+                code = re.sub(r"\s+", "", str(payload.get("code") or ""))
+                if not re.fullmatch(r"\d{6}", code):
+                    self.send_json(400, {"ok": False, "error": "请先获取并输入 6 位邮箱验证码完成绑定"})
+                    return
+                otp_row = DB.get_email_otp(email, "link")
+                if not otp_row:
+                    self.send_json(400, {"ok": False, "error": "验证码不存在或已过期，请重新发送"})
+                    return
+                parts = str(otp_row.get("code_hash") or "").split("$")
+                iters = int(parts[1]) if len(parts) == 3 and parts[0] == "pbkdf2" and parts[1].isdigit() else 60000
+                cand = hash_pin(code, otp_row["salt"], iterations=iters)
+                if not hmac.compare_digest(cand, otp_row["code_hash"]):
+                    DB.increment_email_otp_attempts(email, "link")
+                    self.send_json(403, {"ok": False, "error": "验证码不正确"})
+                    return
+                verified = 1
+            ok_link, err_link = DB.link_identity("email", email, key, email=email, display_name=prof.get("name", key), verified=verified)
+            if not ok_link:
+                self.send_json(409, {"ok": False, "error": err_link})
+                return
+            if verified:
+                DB.consume_email_otp(email, "link")
+            DB.record_security_event("email_linked", actor=prof.get("name", key), ip=self.get_client_ip(), detail=f"verified={verified}")
+
+        self.send_json(200, {"ok": True, "email": email, "verified": bool(verified), "identities": DB.list_user_identities(key)})
+
+    def handle_auth_unlink_identity_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "请求格式无效"})
+            return
+
+        provider = str(payload.get("provider") or "").strip().lower()
+        if provider not in ("email", "google", "apple", "phone"):
+            self.send_json(400, {"ok": False, "error": "不支持的登录方式类型"})
+            return
+
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+            has_password = not bool(prof.get("authPasswordless"))
+            idents = DB.list_user_identities(key)
+            remaining = [i for i in idents if i["provider"] != provider]
+            em_cfg = get_email_auth_config()
+            g_cfg = get_google_auth_config()
+            usable_remaining = [
+                i for i in remaining
+                if (i["provider"] == "google" and g_cfg["enabled"])
+                or (i["provider"] == "email" and em_cfg["otpEnabled"])
+            ]
+            # Anti-lockout guard: never leave user with zero usable ways to sign back in
+            if not has_password and len(usable_remaining) == 0:
+                self.send_json(400, {"ok": False, "error": "这是你当前唯一可用的登录方式，请先在下方设置登录口令后再解绑"})
+                return
+            removed = DB.unlink_identity(provider, key)
+            if not removed:
+                self.send_json(404, {"ok": False, "error": "该登录方式尚未绑定"})
+                return
+            DB.record_security_event("identity_unlinked", actor=prof.get("name", key), ip=self.get_client_ip(), detail=provider)
+
+        self.send_json(200, {"ok": True, "provider": provider, "identities": DB.list_user_identities(key)})
 
     def handle_ugc_report_post(self):
         try:

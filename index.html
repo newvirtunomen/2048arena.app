@@ -104,6 +104,13 @@
             <div class="share-tip" id="gateTip" style="text-align:left;min-height:14px;margin:0;"></div>
 
             <div class="auth-divider" data-i18n="authOr">或</div>
+            <div id="gateGoogleWrap" style="display:none;flex-direction:column;gap:8px;">
+              <button class="auth-google-btn" id="gateGoogleBtn" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.92l-3.88-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.27A7.22 7.22 0 0 1 4.9 12c0-.79.14-1.56.37-2.27V6.63H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.37l4-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.45-3.45C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.63l4 3.1c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+                <span data-i18n="authGoogleBtn">使用 Google 账号继续</span>
+              </button>
+            </div>
+            <button class="btn-sec" id="gateEmailJumpBtn" data-i18n="gateEmailJumpBtn" type="button" style="width:100%;padding:9px 14px;font-size:13px;font-weight:700;">📧 使用邮箱登录 / 注册 →</button>
             <button class="btn-sec" id="gateGuestBtn" data-i18n="gateGuestBtn" type="button" style="width:100%;padding:10px 14px;font-size:13.5px;font-weight:700;">游客试玩 · 进入大厅 →</button>
             <div class="auth-fast-note" data-i18n="authFastNote">无需邮箱或手机号 · 本地秒开 · 随时跨设备云端同步</div>
           </div>
@@ -1296,40 +1303,95 @@
           <button class="btn-sec" id="authGoManageBtn" type="button" style="padding:5px 9px;font-size:11.5px;flex-shrink:0;" data-i18n="authTabManage">头像与管理</button>
         </div>
 
-        <div class="auth-mode-switch" id="modalAuthModeSwitch" role="tablist">
-          <button class="auth-mode-btn active" type="button" data-auth-mode="login" data-i18n="authModeLogin">登录账号</button>
-          <button class="auth-mode-btn" type="button" data-auth-mode="register" data-i18n="authModeRegister">注册新账号</button>
-          <button class="auth-mode-btn" type="button" data-auth-mode="recover" data-i18n="authModeRecover">恢复码找回</button>
+        <div id="authGoogleWrap" style="display:none;flex-direction:column;gap:8px;">
+          <button class="auth-google-btn" id="authGoogleBtn" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.92l-3.88-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.27A7.22 7.22 0 0 1 4.9 12c0-.79.14-1.56.37-2.27V6.63H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.37l4-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.45-3.45C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.63l4 3.1c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+            <span data-i18n="authGoogleBtn">使用 Google 账号继续</span>
+          </button>
+          <div id="authGoogleGisSlot" style="display:none;justify-content:center;"></div>
+          <div class="auth-divider" data-i18n="authOr">或</div>
         </div>
 
-        <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:0;" id="authIntroLine" data-i18n="authIntro">
-          使用<strong>「昵称 + 4~16 位口令」</strong>登录或注册云端账号，自动生成 8 位恢复码防忘密；也可游客免登录秒玩。
-        </p>
-
-        <div class="auth-field-group">
-          <label class="auth-field-label" for="authNameInput" data-i18n="authNameLbl">玩家昵称</label>
-          <input class="lb-input" id="authNameInput" type="text" maxlength="16" autocomplete="username" placeholder="输入昵称（最多16字）" data-i18n-placeholder="authNamePh" />
+        <div class="auth-channel-switch" id="authChannelSwitch" role="tablist">
+          <button class="auth-channel-btn active" id="authChanNickBtn" type="button" data-auth-channel="nickname" data-i18n="authChanNick">🎮 昵称口令</button>
+          <button class="auth-channel-btn" id="authChanEmailBtn" type="button" data-auth-channel="email" data-i18n="authChanEmail">📧 邮箱登录</button>
         </div>
 
-        <div class="auth-field-group" id="authRecoveryField" style="display:none;">
-          <label class="auth-field-label" for="authRecoveryInput" data-i18n="authRecCodeLbl">8 位账号恢复码（XXXX-XXXX）</label>
-          <input class="lb-input" id="authRecoveryInput" type="text" maxlength="12" placeholder="输入注册时保存的 8 位恢复码" style="text-transform:uppercase;font-family:ui-monospace,monospace;" />
-        </div>
-
-        <div class="auth-field-group">
-          <label class="auth-field-label" for="authPinInput" id="authPinLabel" data-i18n="authPinLbl">登录口令（4~16位）</label>
-          <div class="auth-pin-wrap">
-            <input class="lb-input" id="authPinInput" type="password" inputmode="text" maxlength="16" autocomplete="current-password" placeholder="输入 4~16 位口令（兼容旧4位数字）" data-i18n-placeholder="authPinPh" />
-            <button class="auth-pin-eye" id="authPinToggleBtn" type="button" aria-label="Toggle PIN visibility" title="显示 / 隐藏口令">👁</button>
+        <div id="authNickPanel" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="auth-mode-switch" id="modalAuthModeSwitch" role="tablist">
+            <button class="auth-mode-btn active" type="button" data-auth-mode="login" data-i18n="authModeLogin">登录账号</button>
+            <button class="auth-mode-btn" type="button" data-auth-mode="register" data-i18n="authModeRegister">注册新账号</button>
+            <button class="auth-mode-btn" type="button" data-auth-mode="recover" data-i18n="authModeRecover">恢复码找回</button>
           </div>
-          <div class="pin-strength-wrap" id="authPinStrengthWrap" style="display:none;">
-            <div class="pin-strength-track"><div class="pin-strength-bar" id="authPinStrengthBar"></div></div>
-            <span id="authPinStrengthTxt">--</span>
+
+          <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:0;" id="authIntroLine" data-i18n="authIntro">
+            使用<strong>「昵称 + 4~16 位口令」</strong>登录或注册云端账号，自动生成 8 位恢复码防忘密；也可游客免登录秒玩。
+          </p>
+
+          <div class="auth-field-group">
+            <label class="auth-field-label" for="authNameInput" data-i18n="authNameLbl">玩家昵称</label>
+            <input class="lb-input" id="authNameInput" type="text" maxlength="16" autocomplete="username" placeholder="输入昵称（最多16字）" data-i18n-placeholder="authNamePh" />
           </div>
+
+          <div class="auth-field-group" id="authRecoveryField" style="display:none;">
+            <label class="auth-field-label" for="authRecoveryInput" data-i18n="authRecCodeLbl">8 位账号恢复码（XXXX-XXXX）</label>
+            <input class="lb-input" id="authRecoveryInput" type="text" maxlength="12" placeholder="输入注册时保存的 8 位恢复码" style="text-transform:uppercase;font-family:ui-monospace,monospace;" />
+          </div>
+
+          <div class="auth-field-group">
+            <label class="auth-field-label" for="authPinInput" id="authPinLabel" data-i18n="authPinLbl">登录口令（4~16位）</label>
+            <div class="auth-pin-wrap">
+              <input class="lb-input" id="authPinInput" type="password" inputmode="text" maxlength="32" autocomplete="current-password" placeholder="输入 4~16 位口令（兼容旧4位数字）" data-i18n-placeholder="authPinPh" />
+              <button class="auth-pin-eye" id="authPinToggleBtn" type="button" aria-label="Toggle PIN visibility" title="显示 / 隐藏口令">👁</button>
+            </div>
+            <div class="pin-strength-wrap" id="authPinStrengthWrap" style="display:none;">
+              <div class="pin-strength-track"><div class="pin-strength-bar" id="authPinStrengthBar"></div></div>
+              <span id="authPinStrengthTxt">--</span>
+            </div>
+          </div>
+
+          <button class="btn" id="authLoginBtn" type="button" style="width:100%;padding:10px 14px;font-size:14px;">登录云端账号</button>
+          <div class="recovery-code-banner" id="authRecoveryResult" style="display:none;"></div>
         </div>
 
-        <button class="btn" id="authLoginBtn" type="button" style="width:100%;padding:10px 14px;font-size:14px;">登录云端账号</button>
-        <div class="recovery-code-banner" id="authRecoveryResult" style="display:none;"></div>
+        <div id="authEmailPanel" style="display:none;flex-direction:column;gap:10px;">
+          <div class="auth-email-modes" id="emailAuthModeSwitch" role="tablist">
+            <button class="auth-mode-btn active" type="button" data-email-mode="email_login" data-i18n="authEmailModeLogin">邮箱登录</button>
+            <button class="auth-mode-btn" type="button" data-email-mode="email_register" data-i18n="authEmailModeRegister">邮箱注册</button>
+            <button class="auth-mode-btn" type="button" data-email-mode="email_otp" data-i18n="authEmailModeOtp" style="display:none;">验证码登录</button>
+            <button class="auth-mode-btn" type="button" data-email-mode="email_reset" data-i18n="authEmailModeReset" style="display:none;">重置密码</button>
+          </div>
+
+          <div class="auth-field-group">
+            <label class="auth-field-label" for="authEmailInput" data-i18n="authEmailLbl">电子邮箱</label>
+            <input class="lb-input" id="authEmailInput" type="email" maxlength="120" autocomplete="email" placeholder="输入常用邮箱（如 name@example.com）" data-i18n-placeholder="authEmailPh" />
+          </div>
+
+          <div class="auth-field-group" id="authEmailNickWrap" style="display:none;">
+            <label class="auth-field-label" for="authEmailNickInput" data-i18n="authEmailNickLbl">游戏昵称（可选，留空自动生成）</label>
+            <input class="lb-input" id="authEmailNickInput" type="text" maxlength="16" placeholder="输入昵称（最多16字）" data-i18n-placeholder="authNamePh" />
+          </div>
+
+          <div class="auth-field-group" id="authEmailOtpWrap" style="display:none;">
+            <label class="auth-field-label" for="authEmailCodeInput" data-i18n="authEmailCodeLbl">6 位邮箱验证码</label>
+            <div class="auth-otp-row">
+              <input class="lb-input" id="authEmailCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="输入 6 位数字验证码" data-i18n-placeholder="authEmailCodePh" />
+              <button class="btn-sec" id="authEmailSendCodeBtn" type="button" data-i18n="authEmailSendCode" style="padding:7px 11px;font-size:12px;white-space:nowrap;">发送验证码</button>
+            </div>
+          </div>
+
+          <div class="auth-field-group" id="authEmailPwdWrap">
+            <label class="auth-field-label" for="authEmailPwdInput" id="authEmailPwdLabel" data-i18n="authEmailPwdLbl">登录密码（6~32位）</label>
+            <div class="auth-pin-wrap">
+              <input class="lb-input" id="authEmailPwdInput" type="password" maxlength="32" autocomplete="current-password" placeholder="输入密码（6~32位，不含空格）" data-i18n-placeholder="authEmailPwdPh" />
+              <button class="auth-pin-eye" id="authEmailPwdEyeBtn" type="button" aria-label="Toggle Password visibility" title="显示 / 隐藏密码">👁</button>
+            </div>
+          </div>
+
+          <button class="btn" id="authEmailSubmitBtn" type="button" style="width:100%;padding:10px 14px;font-size:14px;">邮箱登录</button>
+          <div class="recovery-code-banner" id="authEmailRecoveryResult" style="display:none;"></div>
+        </div>
+
         <div class="share-tip" id="authTip" style="text-align:left;min-height:14px;margin:0;"></div>
 
         <div class="auth-divider" data-i18n="authOr">或</div>
@@ -1353,6 +1415,22 @@
           </div>
           <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
           <div class="share-tip" id="avatarTip" style="text-align:left;margin:0;min-height:12px;"></div>
+        </div>
+
+        <div class="profile-edit-box" id="profileLinkedAuthBox" style="display:none;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--text-dark);" data-i18n="authLinkedHead">绑定登录方式（邮箱 / Google）</div>
+          <div id="linkedIdentitiesList" style="display:flex;flex-direction:column;gap:6px;"></div>
+          <div id="linkEmailFormWrap" style="display:flex;flex-direction:column;gap:6px;margin-top:2px;">
+            <div style="display:flex;gap:6px;">
+              <input class="lb-input" id="linkEmailInput" type="email" maxlength="120" placeholder="输入邮箱地址以绑定当前账号" data-i18n-placeholder="authEmailPh" style="flex:1;" />
+              <button class="btn" id="linkEmailSubmitBtn" type="button" data-i18n="authLinkEmailBtn" style="flex-shrink:0;padding:6px 11px;font-size:12px;">绑定邮箱</button>
+            </div>
+            <div class="auth-otp-row" id="linkEmailOtpRow" style="display:none;">
+              <input class="lb-input" id="linkEmailCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="输入 6 位邮箱验证码" data-i18n-placeholder="authEmailCodePh" />
+              <button class="btn-sec" id="linkEmailSendBtn" type="button" data-i18n="authEmailSendCode" style="padding:6px 10px;font-size:11.5px;white-space:nowrap;">发送验证码</button>
+            </div>
+          </div>
+          <div class="share-tip" id="linkedAuthTip" style="text-align:left;margin:0;min-height:12px;"></div>
         </div>
 
         <div class="profile-edit-box" id="profileRenameBox" style="display:none;">
@@ -2444,7 +2522,7 @@
       }
       function isValidPassphrase(pin) {
         const p = String(pin || "").trim();
-        return p.length >= 4 && p.length <= 16 && !/\s/.test(p);
+        return p.length >= 4 && p.length <= 32 && !/\s/.test(p);
       }
       function resolveApiUrl(url) {
         if (IS_CAPACITOR_APP && typeof url === "string" && url.startsWith("/api/")) {
@@ -5744,7 +5822,16 @@
           const raw = localStorage.getItem(STORAGE_SYNC_CREDS);
           if (!raw) return null;
           const obj = JSON.parse(raw);
-          return obj && obj.name && obj.pin ? obj : null;
+          if (!obj || !obj.name) return null;
+          if (obj.pin || getSessionToken()) {
+            return {
+              name: String(obj.name),
+              pin: String(obj.pin || ""),
+              hasPassword: obj.hasPassword !== undefined ? Boolean(obj.hasPassword) : Boolean(obj.pin),
+              authProvider: String(obj.authProvider || (obj.pin ? "passphrase" : "session")),
+            };
+          }
+          return null;
         } catch {
           return null;
         }
@@ -5778,8 +5865,9 @@
         lastSyncRecoveryCode = "";
         const cleanName = (name || "").trim().slice(0, 16);
         const cleanPin = (pin || "").trim();
-        if (!cleanName || !isValidPassphrase(cleanPin)) {
-          if (!silent) elSyncTip.textContent = isEnUi() ? "Enter nickname and a 4-16 char passphrase (no spaces)." : "请填写昵称和 4~16 位口令（不含空格）。";
+        const hasTok = Boolean(getSessionToken());
+        if (!cleanName || (!isValidPassphrase(cleanPin) && !(silent && hasTok))) {
+          if (!silent) elSyncTip.textContent = isEnUi() ? "Enter nickname and a 4-32 char passphrase (no spaces)." : "请填写昵称和 4~32 位口令（不含空格）。";
           return false;
         }
         try {
@@ -5803,8 +5891,14 @@
           }
           if (data.sessionToken) setSessionToken(data.sessionToken);
           if (data.recoveryCode) lastSyncRecoveryCode = String(data.recoveryCode);
-          localStorage.setItem(STORAGE_SYNC_CREDS, JSON.stringify({ name: cleanName, pin: cleanPin }));
-          localStorage.setItem(STORAGE_LB_NAME, cleanName);
+          const prevCreds = loadSyncCreds();
+          localStorage.setItem(STORAGE_SYNC_CREDS, JSON.stringify({
+            name: data.name || cleanName,
+            pin: cleanPin,
+            hasPassword: data.hasPassword !== undefined ? Boolean(data.hasPassword) : Boolean(cleanPin),
+            authProvider: (prevCreds && prevCreds.authProvider) || (cleanPin ? "passphrase" : "session"),
+          }));
+          localStorage.setItem(STORAGE_LB_NAME, data.name || cleanName);
           if (data.avatar) setMyAvatarLocal(data.avatar);
           applyMergedProfile(data.data);
           elSyncUnlinkBtn.style.display = "";
@@ -9213,24 +9307,26 @@
           }
           const oldPin = (oldIn ? oldIn.value : "").trim();
           const newPin = (newIn ? newIn.value : "").trim();
-          if (!oldPin) { if (tip) tip.textContent = isEnCp ? "Enter your current passphrase." : "请输入当前口令。"; return; }
-          if (!isValidPassphrase(newPin)) { if (tip) tip.textContent = isEnCp ? "New passphrase must be 4-16 non-space chars." : "新口令需为 4~16 位不含空格的字符。"; return; }
-          if (oldPin === newPin) { if (tip) tip.textContent = isEnCp ? "New passphrase must differ from current." : "新口令不能与当前口令相同。"; return; }
+          const needsOld = creds.hasPassword !== false;
+          if (needsOld && !oldPin) { if (tip) tip.textContent = isEnCp ? "Enter your current passphrase." : "请输入当前口令。"; return; }
+          if (!isValidPassphrase(newPin)) { if (tip) tip.textContent = isEnCp ? "New passphrase must be 4-32 non-space chars." : "新口令需为 4~32 位不含空格的字符。"; return; }
+          if (needsOld && oldPin === newPin) { if (tip) tip.textContent = isEnCp ? "New passphrase must differ from current." : "新口令不能与当前口令相同。"; return; }
           elChangePinSubmitBtn.disabled = true;
           if (tip) tip.textContent = isEnCp ? "Updating passphrase & rotating session..." : "正在更新口令并刷新安全会话...";
           try {
             const res = await apiFetch("/api/profile/change_pin", {
               method: "POST",
               headers: getAuthHeaders(),
-              body: JSON.stringify({ name: creds.name, oldPin, newPin })
+              body: JSON.stringify({ name: creds.name, oldPin: needsOld ? oldPin : "", newPin })
             }, { retries: 0 });
             const d = await res.json();
             if (res.ok && d && d.ok) {
-              localStorage.setItem(STORAGE_SYNC_CREDS, JSON.stringify({ name: creds.name, pin: newPin }));
+              localStorage.setItem(STORAGE_SYNC_CREDS, JSON.stringify({ name: creds.name, pin: newPin, hasPassword: true, authProvider: creds.authProvider || "passphrase" }));
               if (d.sessionToken) setSessionToken(d.sessionToken);
               if (oldIn) oldIn.value = "";
               if (newIn) newIn.value = "";
-              if (tip) tip.textContent = isEnCp ? "Passphrase updated! Previous sessions revoked." : "口令已升级为 PBKDF2 强哈希，旧设备会话已自动吊销！";
+              if (typeof syncAuthModalAccountState === "function") syncAuthModalAccountState();
+              if (tip) tip.textContent = isEnCp ? "Passphrase updated! Previous sessions revoked." : "口令已设置/升级为 PBKDF2 强哈希，旧设备会话已自动吊销！";
             } else {
               if (tip) tip.textContent = (d && d.error) || (isEnCp ? "Failed to update passphrase." : "修改口令失败。");
             }
@@ -9359,6 +9455,9 @@
         if (isManage && typeof loadBlockedUsersManager === "function") {
           loadBlockedUsersManager();
         }
+        if (isManage && typeof loadLinkedIdentitiesUI === "function") {
+          loadLinkedIdentitiesUI();
+        }
       }
 
       if (elAuthTabLogin) elAuthTabLogin.addEventListener("click", () => switchAuthTab("login"));
@@ -9412,10 +9511,14 @@
           if (signedName) signedName.textContent = creds.name;
           if (signedHint) signedHint.textContent = isEn ? "Cloud sync active" : "已开启跨设备云同步";
         }
+        const linkedBox = document.getElementById("profileLinkedAuthBox");
+        if (linkedBox) linkedBox.style.display = creds ? "flex" : "none";
         const renameBox = document.getElementById("profileRenameBox");
         if (renameBox) renameBox.style.display = creds ? "flex" : "none";
         const changePinBox = document.getElementById("profileChangePinBox");
         if (changePinBox) changePinBox.style.display = creds ? "flex" : "none";
+        const oldPinInput = document.getElementById("changePinOldInput");
+        if (oldPinInput) oldPinInput.style.display = (creds && creds.hasPassword === false) ? "none" : "";
         const blockedBox = document.getElementById("profileBlockedBox");
         if (blockedBox) blockedBox.style.display = "flex";
         const delBox = document.getElementById("profileDeleteBox");
@@ -9425,11 +9528,15 @@
         }
       }
 
-      function openAuthModal(initialTab = "login") {
+      function openAuthModal(initialTab = "login", initialChannel = "") {
         const creds = loadSyncCreds();
         elAuthPinInput.type = "password";
         if (elAuthPinToggleBtn) elAuthPinToggleBtn.textContent = "👁";
         elAuthTip.textContent = "";
+        if (typeof fetchAuthProviders === "function") fetchAuthProviders(false);
+        if (initialChannel === "email" || initialChannel === "nickname") {
+          if (typeof setAuthChannel === "function") setAuthChannel(initialChannel);
+        }
         syncAuthModalAccountState();
         const cpTip = document.getElementById("changePinTip");
         if (cpTip) cpTip.textContent = "";
@@ -10161,6 +10268,578 @@
         localStorage.setItem(STORAGE_SEEN_NOTICE, APP_ANNOUNCEMENT.version);
         elNoticeModal.classList.remove("open");
       });
+
+      /* =========================================================
+       * 9.105 MULTI-PROVIDER AUTH (EMAIL PASSWORD, 6-DIGIT OTP, GOOGLE & IDENTITY LINKING)
+       * ========================================================= */
+      let authProviders = {
+        loaded: false,
+        passphrase: true,
+        emailPassword: true,
+        emailOtp: false,
+        google: false,
+        googleClientId: "",
+      };
+      let activeAuthChannel = "nickname";
+      let activeEmailAuthMode = "email_login";
+      let cachedUserIdentities = [];
+      let gisScriptLoadingPromise = null;
+      let pendingGoogleAuthMode = "login";
+      const nativeGoogleAuthCallbacks = new Map();
+
+      window.__onNativeGoogleAuthResult = function(callbackId, idToken, errMsg) {
+        const cb = nativeGoogleAuthCallbacks.get(String(callbackId));
+        if (!cb) return;
+        nativeGoogleAuthCallbacks.delete(String(callbackId));
+        if (idToken) cb.resolve(String(idToken));
+        else cb.reject(new Error(String(errMsg || "Google Sign-In cancelled")));
+      };
+
+      function applyAuthProvidersUI() {
+        const showGoogle = Boolean(authProviders.google && authProviders.googleClientId);
+        const showOtp = Boolean(authProviders.emailOtp);
+        const authGWrap = document.getElementById("authGoogleWrap");
+        const gateGWrap = document.getElementById("gateGoogleWrap");
+        if (authGWrap) authGWrap.style.display = showGoogle ? "flex" : "none";
+        if (gateGWrap) gateGWrap.style.display = showGoogle ? "flex" : "none";
+        document.querySelectorAll('#emailAuthModeSwitch [data-email-mode="email_otp"], #emailAuthModeSwitch [data-email-mode="email_reset"]').forEach(btn => {
+          btn.style.display = showOtp ? "" : "none";
+        });
+        if (!showOtp && (activeEmailAuthMode === "email_otp" || activeEmailAuthMode === "email_reset")) {
+          setEmailAuthMode("email_login");
+        }
+        const linkOtpRow = document.getElementById("linkEmailOtpRow");
+        if (linkOtpRow) linkOtpRow.style.display = showOtp ? "flex" : "none";
+      }
+
+      async function fetchAuthProviders(force = false) {
+        if (authProviders.loaded && !force) {
+          applyAuthProvidersUI();
+          return authProviders;
+        }
+        try {
+          const res = await apiFetch("/api/auth/providers", { method: "GET" }, { retries: 0, timeoutMs: 4500 });
+          const d = await res.json();
+          if (res.ok && d && d.ok) {
+            authProviders = {
+              loaded: true,
+              passphrase: d.passphrase !== false,
+              emailPassword: d.emailPassword !== false,
+              emailOtp: Boolean(d.emailOtp),
+              google: Boolean(d.google),
+              googleClientId: String(d.googleClientId || ""),
+            };
+          }
+        } catch {
+          // Offline fallback: email+password & passphrase remain clean
+        }
+        applyAuthProvidersUI();
+        return authProviders;
+      }
+
+      function setAuthChannel(channel = "nickname") {
+        activeAuthChannel = channel === "email" ? "email" : "nickname";
+        document.querySelectorAll("#authChannelSwitch [data-auth-channel]").forEach(btn => {
+          btn.classList.toggle("active", btn.getAttribute("data-auth-channel") === activeAuthChannel);
+        });
+        const nickPanel = document.getElementById("authNickPanel");
+        const emailPanel = document.getElementById("authEmailPanel");
+        if (nickPanel) nickPanel.style.display = activeAuthChannel === "nickname" ? "flex" : "none";
+        if (emailPanel) emailPanel.style.display = activeAuthChannel === "email" ? "flex" : "none";
+        elAuthTip.textContent = "";
+      }
+
+      function setEmailAuthMode(mode = "email_login") {
+        const valid = ["email_login", "email_register", "email_otp", "email_reset"];
+        activeEmailAuthMode = valid.includes(mode) ? mode : "email_login";
+        const isEn = isEnUi();
+        document.querySelectorAll("#emailAuthModeSwitch [data-email-mode]").forEach(btn => {
+          btn.classList.toggle("active", btn.getAttribute("data-email-mode") === activeEmailAuthMode);
+        });
+        const nickWrap = document.getElementById("authEmailNickWrap");
+        const otpWrap = document.getElementById("authEmailOtpWrap");
+        const pwdWrap = document.getElementById("authEmailPwdWrap");
+        const pwdLbl = document.getElementById("authEmailPwdLabel");
+        const submitBtn = document.getElementById("authEmailSubmitBtn");
+        if (nickWrap) nickWrap.style.display = activeEmailAuthMode === "email_register" ? "flex" : "none";
+        if (otpWrap) otpWrap.style.display = (activeEmailAuthMode === "email_otp" || activeEmailAuthMode === "email_reset") ? "flex" : "none";
+        if (pwdWrap) pwdWrap.style.display = activeEmailAuthMode === "email_otp" ? "none" : "flex";
+        if (pwdLbl) {
+          pwdLbl.textContent = activeEmailAuthMode === "email_reset"
+            ? (isEn ? "New Password (6-32 chars)" : "设置新密码（6~32位）")
+            : (isEn ? "Password (6-32 chars)" : "登录密码（6~32位）");
+        }
+        if (submitBtn) {
+          submitBtn.textContent = activeEmailAuthMode === "email_register"
+            ? (isEn ? "Register with Email" : "邮箱注册账号")
+            : activeEmailAuthMode === "email_otp"
+              ? (isEn ? "Sign In with 6-Digit Code" : "验证码一键登录")
+              : activeEmailAuthMode === "email_reset"
+                ? (isEn ? "Reset Password & Sign In" : "重置密码并登录")
+                : (isEn ? "Sign In with Email" : "邮箱登录");
+        }
+        elAuthTip.textContent = "";
+      }
+
+      document.querySelectorAll("#authChannelSwitch [data-auth-channel]").forEach(btn => {
+        btn.addEventListener("click", () => setAuthChannel(btn.getAttribute("data-auth-channel")));
+      });
+      document.querySelectorAll("#emailAuthModeSwitch [data-email-mode]").forEach(btn => {
+        btn.addEventListener("click", () => setEmailAuthMode(btn.getAttribute("data-email-mode")));
+      });
+      const elAuthEmailPwdEyeBtn = document.getElementById("authEmailPwdEyeBtn");
+      if (elAuthEmailPwdEyeBtn) {
+        elAuthEmailPwdEyeBtn.addEventListener("click", () => {
+          const inp = document.getElementById("authEmailPwdInput");
+          if (!inp) return;
+          const isPwd = inp.type === "password";
+          inp.type = isPwd ? "text" : "password";
+          elAuthEmailPwdEyeBtn.textContent = isPwd ? "🙈" : "👁";
+        });
+      }
+
+      function startOtpCooldownBtn(btn, seconds = 45) {
+        if (!btn) return;
+        let left = Math.max(5, Number(seconds) || 45);
+        const origText = btn.dataset.origLabel || btn.textContent;
+        btn.dataset.origLabel = origText;
+        btn.disabled = true;
+        btn.textContent = `${left}s`;
+        const timer = setInterval(() => {
+          left -= 1;
+          if (left <= 0) {
+            clearInterval(timer);
+            btn.disabled = false;
+            btn.textContent = isEnUi() ? "Send Code" : "发送验证码";
+          } else {
+            btn.textContent = `${left}s`;
+          }
+        }, 1000);
+      }
+
+      function completeAuthSessionFromResponse(d, opts = {}) {
+        const isEn = isEnUi();
+        if (!d || !d.ok) return false;
+        if (d.sessionToken) setSessionToken(d.sessionToken);
+        const name = String(d.name || "").trim();
+        const pinToSave = opts.pin !== undefined ? String(opts.pin) : "";
+        const hasPassword = d.hasPassword !== undefined ? Boolean(d.hasPassword) : Boolean(pinToSave);
+        localStorage.setItem(STORAGE_SYNC_CREDS, JSON.stringify({
+          name,
+          pin: pinToSave,
+          hasPassword,
+          authProvider: opts.provider || "email",
+        }));
+        localStorage.setItem(STORAGE_LB_NAME, name);
+        localStorage.setItem(STORAGE_AUTH_CHOICE, "account");
+        if (d.avatar) setMyAvatarLocal(d.avatar);
+        if (d.data) applyMergedProfile(d.data);
+        if (Array.isArray(d.identities)) cachedUserIdentities = d.identities;
+        syncAuthModalAccountState();
+        if (typeof refreshBlockedUsersCache === "function") refreshBlockedUsersCache(true);
+        refreshHomeOverview();
+
+        const recBanner = opts.recoveryBoxEl || document.getElementById("authEmailRecoveryResult");
+        if (d.recoveryCode && recBanner) {
+          renderRecoveryBanner(recBanner, d.recoveryCode);
+          elAuthTip.textContent = isEn
+            ? "Account ready! Save your 8-char recovery code above before closing."
+            : "账号已创建并登录成功！建议先复制保存上方 8 位恢复码再关闭窗口。";
+        } else {
+          elAuthModal.classList.remove("open");
+          if (document.getElementById("loginView") && document.getElementById("loginView").classList.contains("active")) {
+            showView("home");
+          }
+          showMilestoneBanner(isEn ? `Signed in as ${name}!` : `欢迎回来，${name}！`, false);
+        }
+        return true;
+      }
+
+      const elAuthEmailSendCodeBtn = document.getElementById("authEmailSendCodeBtn");
+      if (elAuthEmailSendCodeBtn) {
+        elAuthEmailSendCodeBtn.addEventListener("click", async () => {
+          const isEn = isEnUi();
+          const email = (document.getElementById("authEmailInput")?.value || "").trim().toLowerCase();
+          if (!email || !email.includes("@")) {
+            elAuthTip.textContent = isEn ? "Please enter a valid email address." : "请输入有效的电子邮箱地址。";
+            return;
+          }
+          const purpose = activeEmailAuthMode === "email_reset" ? "reset" : "login";
+          elAuthEmailSendCodeBtn.disabled = true;
+          elAuthTip.textContent = isEn ? "Sending 6-digit code..." : "正在发送 6 位邮箱验证码...";
+          try {
+            const res = await apiFetch("/api/auth/email/send_code", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email, purpose })
+            }, { retries: 0, timeoutMs: 12000 });
+            const d = await res.json();
+            if (res.ok && d && d.ok) {
+              elAuthTip.textContent = isEn ? "6-digit code sent! Check your inbox (valid 10 min)." : "6 位验证码已发往你的邮箱（10 分钟内有效，请查收收件箱或垃圾箱）。";
+              startOtpCooldownBtn(elAuthEmailSendCodeBtn, d.cooldown || 45);
+            } else {
+              elAuthTip.textContent = (d && d.error) || (isEn ? "Failed to send code." : "发送验证码失败。");
+              if (d && d.retryAfter) startOtpCooldownBtn(elAuthEmailSendCodeBtn, d.retryAfter);
+              else elAuthEmailSendCodeBtn.disabled = false;
+            }
+          } catch {
+            elAuthTip.textContent = isEn ? "Network error sending code." : "网络异常，验证码发送失败。";
+            elAuthEmailSendCodeBtn.disabled = false;
+          }
+        });
+      }
+
+      const elAuthEmailSubmitBtn = document.getElementById("authEmailSubmitBtn");
+      if (elAuthEmailSubmitBtn) {
+        elAuthEmailSubmitBtn.addEventListener("click", async () => {
+          const isEn = isEnUi();
+          const email = (document.getElementById("authEmailInput")?.value || "").trim().toLowerCase();
+          const password = (document.getElementById("authEmailPwdInput")?.value || "").trim();
+          const code = (document.getElementById("authEmailCodeInput")?.value || "").trim();
+          const nick = (document.getElementById("authEmailNickInput")?.value || "").trim();
+          const recBox = document.getElementById("authEmailRecoveryResult");
+          renderRecoveryBanner(recBox, "");
+
+          if (!email || !email.includes("@")) {
+            elAuthTip.textContent = isEn ? "Please enter a valid email address." : "请输入有效的电子邮箱地址。";
+            return;
+          }
+          let url = "/api/auth/email/login";
+          let body = { email, password, bestScore: state.bestScore, bestTile: state.bestTile, analytics };
+          let pinSave = password;
+
+          if (activeEmailAuthMode === "email_register") {
+            if (!isValidPassphrase(password) || password.length < 6) {
+              elAuthTip.textContent = isEn ? "Password must be 6-32 non-space chars." : "邮箱注册密码需为 6~32 位不含空格的字符。";
+              return;
+            }
+            url = "/api/auth/email/register";
+            body = { email, password, name: nick, avatar: getMyAvatar(), bestScore: state.bestScore, bestTile: state.bestTile, analytics };
+          } else if (activeEmailAuthMode === "email_otp") {
+            if (!/^\d{6}$/.test(code)) {
+              elAuthTip.textContent = isEn ? "Enter the 6-digit verification code." : "请输入 6 位数字验证码。";
+              return;
+            }
+            url = "/api/auth/email/verify_code";
+            body = { email, code, purpose: "login", bestScore: state.bestScore, bestTile: state.bestTile, analytics };
+            pinSave = "";
+          } else if (activeEmailAuthMode === "email_reset") {
+            if (!/^\d{6}$/.test(code)) {
+              elAuthTip.textContent = isEn ? "Enter the 6-digit verification code." : "请输入 6 位数字验证码。";
+              return;
+            }
+            if (!isValidPassphrase(password) || password.length < 6) {
+              elAuthTip.textContent = isEn ? "New password must be 6-32 non-space chars." : "新密码需为 6~32 位不含空格的字符。";
+              return;
+            }
+            url = "/api/auth/email/verify_code";
+            body = { email, code, purpose: "reset", newPin: password };
+          } else {
+            if (!isValidPassphrase(password)) {
+              elAuthTip.textContent = isEn ? "Please enter your password." : "请输入登录密码。";
+              return;
+            }
+          }
+
+          elAuthEmailSubmitBtn.disabled = true;
+          elAuthTip.textContent = isEn ? "Authenticating..." : "正在验证...";
+          try {
+            const res = await apiFetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body)
+            }, { retries: 0, timeoutMs: 8000 });
+            const d = await res.json();
+            if (res.ok && d && d.ok) {
+              completeAuthSessionFromResponse(d, { pin: pinSave, provider: "email", recoveryBoxEl: recBox });
+            } else {
+              elAuthTip.textContent = (d && d.error) || (isEn ? "Email authentication failed." : "邮箱认证失败，请检查输入。");
+            }
+          } catch {
+            elAuthTip.textContent = isEn ? "Network error. Please retry." : "网络连接失败，请稍后重试。";
+          } finally {
+            elAuthEmailSubmitBtn.disabled = false;
+          }
+        });
+      }
+
+      async function submitGoogleIdTokenToServer(idToken, mode = "login") {
+        const isEn = isEnUi();
+        const tipEl = mode === "link" ? document.getElementById("linkedAuthTip") : elAuthTip;
+        if (tipEl) tipEl.textContent = isEn ? "Verifying Google account..." : "正在校验 Google 账号...";
+        try {
+          const res = await apiFetch("/api/auth/google", {
+            method: "POST",
+            headers: getAuthHeaders(),
+            body: JSON.stringify({
+              idToken,
+              mode,
+              bestScore: state.bestScore,
+              bestTile: state.bestTile,
+              analytics
+            })
+          }, { retries: 0, timeoutMs: 10000 });
+          const d = await res.json();
+          if (res.ok && d && d.ok) {
+            if (mode === "link") {
+              if (Array.isArray(d.identities)) cachedUserIdentities = d.identities;
+              if (tipEl) tipEl.textContent = isEn ? `Google account linked (${d.email})!` : `已成功绑定 Google 账号（${d.email}）！`;
+              loadLinkedIdentitiesUI();
+            } else {
+              completeAuthSessionFromResponse(d, { pin: "", provider: "google" });
+            }
+          } else if (tipEl) {
+            tipEl.textContent = (d && d.error) || (isEn ? "Google Sign-In failed." : "Google 登录失败。");
+          }
+        } catch {
+          if (tipEl) tipEl.textContent = isEn ? "Network error during Google Sign-In." : "网络异常，Google 授权未能完成。";
+        }
+      }
+
+      function ensureGoogleGisLoaded() {
+        if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve(true);
+        if (gisScriptLoadingPromise) return gisScriptLoadingPromise;
+        gisScriptLoadingPromise = new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "https://accounts.google.com/gsi/client";
+          s.async = true;
+          s.defer = true;
+          s.onload = () => resolve(true);
+          s.onerror = () => { gisScriptLoadingPromise = null; reject(new Error("GIS load failed")); };
+          document.head.appendChild(s);
+        });
+        return gisScriptLoadingPromise;
+      }
+
+      async function triggerGoogleSignIn(mode = "login") {
+        const isEn = isEnUi();
+        const tipEl = mode === "link" ? document.getElementById("linkedAuthTip") : elAuthTip;
+        await fetchAuthProviders(false);
+        if (!authProviders.google || !authProviders.googleClientId) {
+          if (tipEl) tipEl.textContent = isEn ? "Google Sign-In is not configured on this server yet." : "服务端尚未配置 Google Client ID。";
+          return;
+        }
+        // Native Android Credential Manager path (avoids WebView 403 disallowed_useragent!)
+        if (window.ArenaNativeAuth && typeof window.ArenaNativeAuth.isNativeGoogleAuthAvailable === "function" && window.ArenaNativeAuth.isNativeGoogleAuthAvailable()) {
+          if (tipEl) tipEl.textContent = isEn ? "Opening Android Google account picker..." : "正在呼出系统 Google 账号选择器...";
+          const cbId = "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+          try {
+            const idToken = await new Promise((resolve, reject) => {
+              nativeGoogleAuthCallbacks.set(cbId, { resolve, reject });
+              window.ArenaNativeAuth.signInWithGoogle(authProviders.googleClientId, cbId);
+            });
+            await submitGoogleIdTokenToServer(idToken, mode);
+          } catch (err) {
+            if (tipEl) tipEl.textContent = isEn ? `Google Sign-In cancelled (${err.message || "closed"}).` : "已取消 Google 登录或当前设备未登录 Google 服务。";
+          }
+          return;
+        }
+        // Web Google Identity Services path
+        pendingGoogleAuthMode = mode;
+        try {
+          if (tipEl) tipEl.textContent = isEn ? "Loading Google Sign-In..." : "正在加载 Google 授权组件...";
+          await ensureGoogleGisLoaded();
+          window.google.accounts.id.initialize({
+            client_id: authProviders.googleClientId,
+            callback: (resp) => {
+              if (resp && resp.credential) submitGoogleIdTokenToServer(resp.credential, pendingGoogleAuthMode);
+            }
+          });
+          const gisSlot = document.getElementById("authGoogleGisSlot");
+          if (gisSlot && mode === "login") {
+            gisSlot.innerHTML = "";
+            gisSlot.style.display = "flex";
+            window.google.accounts.id.renderButton(gisSlot, { theme: "outline", size: "large", width: 320, text: "continue_with" });
+          }
+          window.google.accounts.id.prompt((notification) => {
+            if (notification && (notification.isNotDisplayed() || notification.isSkippedMoment())) {
+              if (tipEl) tipEl.textContent = isEn ? "Click the official Google button shown above to continue." : "请点击上方弹出的官方 Google 按钮继续授权。";
+            }
+          });
+        } catch {
+          if (tipEl) tipEl.textContent = isEn ? "Unable to reach Google Sign-In script (check network)." : "无法加载 Google 登录组件（请检查网络环境或改用邮箱登录）。";
+        }
+      }
+
+      const elAuthGoogleBtn = document.getElementById("authGoogleBtn");
+      if (elAuthGoogleBtn) elAuthGoogleBtn.addEventListener("click", () => triggerGoogleSignIn("login"));
+      const elGateGoogleBtn = document.getElementById("gateGoogleBtn");
+      if (elGateGoogleBtn) elGateGoogleBtn.addEventListener("click", () => triggerGoogleSignIn("login"));
+      const elGateEmailJumpBtn = document.getElementById("gateEmailJumpBtn");
+      if (elGateEmailJumpBtn) {
+        elGateEmailJumpBtn.addEventListener("click", () => {
+          sound.unlock();
+          showView("home");
+          openAuthModal("login", "email");
+        });
+      }
+
+      async function loadLinkedIdentitiesUI() {
+        const listEl = document.getElementById("linkedIdentitiesList");
+        const tipEl = document.getElementById("linkedAuthTip");
+        const creds = loadSyncCreds();
+        if (!listEl) return;
+        if (!creds || !getSessionToken()) {
+          listEl.innerHTML = "";
+          return;
+        }
+        await fetchAuthProviders(false);
+        const isEn = isEnUi();
+        try {
+          const res = await apiFetch("/api/auth/identities", { method: "GET", headers: getAuthHeaders() }, { retries: 0, timeoutMs: 5000 });
+          const d = await res.json();
+          if (res.ok && d && d.ok) {
+            cachedUserIdentities = Array.isArray(d.identities) ? d.identities : [];
+            if (d.hasPassword !== undefined && creds.hasPassword !== Boolean(d.hasPassword)) {
+              localStorage.setItem(STORAGE_SYNC_CREDS, JSON.stringify({ ...creds, hasPassword: Boolean(d.hasPassword) }));
+              syncAuthModalAccountState();
+            }
+          }
+        } catch {}
+
+        const emId = cachedUserIdentities.find(i => i.provider === "email");
+        const gId = cachedUserIdentities.find(i => i.provider === "google");
+        const rows = [];
+
+        if (emId) {
+          const badge = emId.verified
+            ? `<span class="auth-id-badge">${isEn ? "Verified" : "已验证"}</span>`
+            : `<span class="auth-id-badge unverified">${isEn ? "Unverified" : "未验证"}</span>`;
+          rows.push(`
+            <div class="auth-identity-row">
+              <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                <strong>📧 ${escapeHtml(emId.email)}</strong>${badge}
+              </div>
+              <button class="btn-sec" type="button" data-unlink-provider="email" style="padding:4px 9px;font-size:11.5px;flex-shrink:0;">${isEn ? "Unlink" : "解绑"}</button>
+            </div>
+          `);
+        } else {
+          rows.push(`
+            <div class="auth-identity-row">
+              <span style="color:var(--text-muted);">📧 ${isEn ? "No email linked yet" : "暂未绑定邮箱（可在下方绑定）"}</span>
+            </div>
+          `);
+        }
+
+        if (gId) {
+          rows.push(`
+            <div class="auth-identity-row">
+              <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                <strong>🔵 Google</strong> · ${escapeHtml(gId.email || gId.displayName || "Connected")}<span class="auth-id-badge">${isEn ? "Linked" : "已绑定"}</span>
+              </div>
+              <button class="btn-sec" type="button" data-unlink-provider="google" style="padding:4px 9px;font-size:11.5px;flex-shrink:0;">${isEn ? "Unlink" : "解绑"}</button>
+            </div>
+          `);
+        } else if (authProviders.google && authProviders.googleClientId) {
+          rows.push(`
+            <div class="auth-identity-row">
+              <span style="color:var(--text-muted);">🔵 ${isEn ? "Google Account not linked" : "未绑定 Google 账号"}</span>
+              <button class="btn-sec" type="button" id="manageLinkGoogleBtn" style="padding:4px 9px;font-size:11.5px;flex-shrink:0;">${isEn ? "Link Google" : "绑定 Google"}</button>
+            </div>
+          `);
+        }
+
+        listEl.innerHTML = rows.join("");
+        const linkGBtn = document.getElementById("manageLinkGoogleBtn");
+        if (linkGBtn) linkGBtn.addEventListener("click", () => triggerGoogleSignIn("link"));
+        listEl.querySelectorAll("[data-unlink-provider]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const prov = btn.getAttribute("data-unlink-provider");
+            btn.disabled = true;
+            if (tipEl) tipEl.textContent = isEn ? "Unlinking..." : "正在解绑...";
+            try {
+              const res = await apiFetch("/api/auth/identity/unlink", {
+                method: "POST",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ provider: prov })
+              }, { retries: 0 });
+              const d = await res.json();
+              if (res.ok && d && d.ok) {
+                if (tipEl) tipEl.textContent = isEn ? "Sign-in method unlinked." : "已解除绑定。";
+                loadLinkedIdentitiesUI();
+              } else if (tipEl) {
+                tipEl.textContent = (d && d.error) || (isEn ? "Failed to unlink." : "解绑失败。");
+                btn.disabled = false;
+              }
+            } catch {
+              if (tipEl) tipEl.textContent = isEn ? "Network error." : "网络异常。";
+              btn.disabled = false;
+            }
+          });
+        });
+      }
+
+      const elLinkEmailSendBtn = document.getElementById("linkEmailSendBtn");
+      if (elLinkEmailSendBtn) {
+        elLinkEmailSendBtn.addEventListener("click", async () => {
+          const isEn = isEnUi();
+          const tipEl = document.getElementById("linkedAuthTip");
+          const email = (document.getElementById("linkEmailInput")?.value || "").trim().toLowerCase();
+          if (!email || !email.includes("@")) {
+            if (tipEl) tipEl.textContent = isEn ? "Enter a valid email first." : "请先输入有效的电子邮箱。";
+            return;
+          }
+          elLinkEmailSendBtn.disabled = true;
+          if (tipEl) tipEl.textContent = isEn ? "Sending code..." : "正在发送验证码...";
+          try {
+            const res = await apiFetch("/api/auth/email/send_code", {
+              method: "POST",
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ email, purpose: "link" })
+            }, { retries: 0, timeoutMs: 12000 });
+            const d = await res.json();
+            if (res.ok && d && d.ok) {
+              if (tipEl) tipEl.textContent = isEn ? "Verification code sent to your inbox." : "验证码已发送至你的邮箱。";
+              startOtpCooldownBtn(elLinkEmailSendBtn, d.cooldown || 45);
+            } else {
+              if (tipEl) tipEl.textContent = (d && d.error) || (isEn ? "Send failed." : "发送失败。");
+              elLinkEmailSendBtn.disabled = false;
+            }
+          } catch {
+            if (tipEl) tipEl.textContent = isEn ? "Network error." : "网络异常。";
+            elLinkEmailSendBtn.disabled = false;
+          }
+        });
+      }
+
+      const elLinkEmailSubmitBtn = document.getElementById("linkEmailSubmitBtn");
+      if (elLinkEmailSubmitBtn) {
+        elLinkEmailSubmitBtn.addEventListener("click", async () => {
+          const isEn = isEnUi();
+          const tipEl = document.getElementById("linkedAuthTip");
+          const emailIn = document.getElementById("linkEmailInput");
+          const codeIn = document.getElementById("linkEmailCodeInput");
+          const email = (emailIn ? emailIn.value : "").trim().toLowerCase();
+          const code = (codeIn ? codeIn.value : "").trim();
+          if (!email || !email.includes("@")) {
+            if (tipEl) tipEl.textContent = isEn ? "Enter a valid email address." : "请输入有效的电子邮箱地址。";
+            return;
+          }
+          elLinkEmailSubmitBtn.disabled = true;
+          try {
+            const res = await apiFetch("/api/auth/identity/link_email", {
+              method: "POST",
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ email, code })
+            }, { retries: 0 });
+            const d = await res.json();
+            if (res.ok && d && d.ok) {
+              if (emailIn) emailIn.value = "";
+              if (codeIn) codeIn.value = "";
+              if (tipEl) tipEl.textContent = isEn ? `Email linked (${email})!` : `邮箱已成功绑定（${email}）！`;
+              loadLinkedIdentitiesUI();
+            } else if (tipEl) {
+              tipEl.textContent = (d && d.error) || (isEn ? "Failed to link email." : "绑定邮箱失败。");
+            }
+          } catch {
+            if (tipEl) tipEl.textContent = isEn ? "Network error." : "网络异常。";
+          } finally {
+            elLinkEmailSubmitBtn.disabled = false;
+          }
+        });
+      }
+
+      setTimeout(() => { fetchAuthProviders(false); }, 600);
 
       /* =========================================================
        * 9.11 UNIFIED AI SUPPORT + TELEGRAM COMMUNITY GROUP & FEEDBACK BOT
