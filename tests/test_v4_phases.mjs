@@ -24,6 +24,8 @@ const Campaign = require(path.join(ROOT, "js/campaign.js"));
 const Foundry = require(path.join(ROOT, "js/puzzle_foundry.js"));
 const ARL = require(path.join(ROOT, "js/arl.js"));
 const Lab4 = require(path.join(ROOT, "js/ai_lab_v4.js"));
+const Arena4 = require(path.join(ROOT, "js/arena_v4.js"));
+const Analytics4 = require(path.join(ROOT, "js/analytics_v4.js"));
 const Storage = require(path.join(ROOT, "js/storage_idb.js"));
 const AI = require(path.join(ROOT, "js/ai.js"));
 const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
@@ -649,6 +651,70 @@ test("Phase 7: Evolution Lab (GA & Bayesian UCB Held-Out Validation), Strategy D
   // Reproducible Research Report
   const rep = Lab4.generateResearchReport({ hypothesis: "GA beats baseline on held-out seeds", sampleSize: 4, metrics: ga.champion.validation, seed: "EVO-GA-1" });
   assert.ok(rep.markdown.includes("# 2048 Arena AI Research Report") && rep.report.trainTestIsolation === true);
+});
+
+// =========================================================================
+// PHASE 8: ARENA 4.0 (TOURNAMENTS, DELAYED SPECTATOR, FAIRNESS) & ANALYTICS 4.0
+// =========================================================================
+test("Phase 8: Tournament Engine 8 Formats, Recoverable State Machine, Audit Digest & Delayed Non-Spoiling Spectator", () => {
+  assert.equal(Arena4.TOURNAMENT_FORMATS.length, 8);
+  const trn = Arena4.createTournament({ title: "Strategic Horizons Swiss Open", format: "swiss", seed: "SWISS-V4", totalRounds: 2 });
+  for (const name of ["Alpha", "Beta", "Gamma", "Delta"]) {
+    assert.equal(Arena4.registerParticipant(trn, { id: name.toLowerCase(), name, rating: 1500 }).ok, true);
+  }
+  const r1 = Arena4.startNextRound(trn);
+  assert.equal(r1.ok, true);
+  assert.equal(r1.round.matches.length, 2);
+  for (const m of r1.round.matches) {
+    assert.equal(Arena4.reportTournamentMatch(trn, m.matchId, 4200, 3100).ok, true);
+    // Duplicate report MUST fail cleanly
+    assert.equal(Arena4.reportTournamentMatch(trn, m.matchId, 4200, 3100).duplicate, true);
+  }
+  // Recoverable from JSON snapshot mid-tournament
+  const restored = JSON.parse(JSON.stringify(trn));
+  const r2 = Arena4.startNextRound(restored);
+  assert.equal(r2.ok, true);
+  for (const m of r2.round.matches) Arena4.reportTournamentMatch(restored, m.matchId, 5000, 4000);
+  const settled = Arena4.settleTournament(restored);
+  assert.equal(settled.ok, true);
+  assert.ok(settled.champion && settled.auditDigest.length === 16);
+
+  // Delayed Non-Spoiling Spectator Studio
+  const feed = Arena4.createSpectatorFeed("match_spec_1", { delaySec: 15 });
+  const tBase = 1700000000000;
+  Arena4.pushSpectatorSnapshot(feed, { ts: tBase, turn: 1, boards: [{ name: "A", score: 100, grid: [[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] }], rng: { secret: 999 }, liveAiAdvice: 2, isKeyDecision: true, note: "Opening" });
+  const tooEarly = Arena4.getDelayedSpectatorView(feed, tBase + 5000);
+  assert.equal(tooEarly.available, false);
+  const ready = Arena4.getDelayedSpectatorView(feed, tBase + 16000);
+  assert.equal(ready.available, true);
+  assert.equal(ready.frame.rng, undefined, "Spectator MUST strip secret RNG");
+  assert.equal(ready.frame.liveAiAdvice, undefined, "Spectator MUST strip live AI advice");
+});
+
+test("Phase 8: Sample-Gated Fairness Research & Analytics 4.0 Personal Research Workbench (CSV/JSON)", () => {
+  // Small sample (<30) MUST withhold global conclusion
+  const smallFair = Arena4.analyzeCompetitiveFairness([{ winner: 0, ratingA: 1500, ratingB: 1500 }, { winner: 1, ratingA: 1500, ratingB: 1500 }], 30);
+  assert.equal(smallFair.conclusionStatus, "insufficient_sample");
+  // Powered sample (>=30) evaluates 95% CI cleanly
+  const bigMatches = Array.from({ length: 40 }, (_, i) => ({ winner: i % 2, ratingA: 1500, ratingB: 1510, device: i % 2 ? "mobile" : "desktop", inputLatencyMs: i % 2 ? 22 : 12, seed: `S${i % 5}`, skillsUsed: ["off_stone_drop"] }));
+  const bigFair = Arena4.analyzeCompetitiveFairness(bigMatches, 30);
+  assert.equal(bigFair.conclusionStatus, "statistically_powered");
+  assert.equal(bigFair.firstMoverBalanced, true);
+
+  // Analytics 4.0 workbench with sandbox/assist isolation + CSV/JSON export
+  const sampleRuns = [
+    { id: "r1", ts: 1000, mode: "normal", ruleVersion: "4.0", category: "ranked", score: 4200, maxTile: 512, moves: 180, assistUsed: false, primaryError: "corner_drift", aiAgreementRate: 0.72 },
+    { id: "r2", ts: 2000, mode: "nexus", ruleVersion: "4.0", category: "casual", score: 6100, maxTile: 256, moves: 60, assistUsed: false, archetype: "chain", aiAgreementRate: 0.81 },
+    { id: "r3", ts: 3000, mode: "sandbox", ruleVersion: "4.0", category: "assist", score: 99999, maxTile: 8192, moves: 50, assistUsed: true },
+  ];
+  const prof = Analytics4.buildStrategyResearchProfile(sampleRuns, { excludeAssistAndSandbox: true, trainingCutoffTs: 1500 });
+  assert.equal(prof.sampleSize, 2, "Sandbox/assist run MUST be excluded when filtered");
+  assert.equal(prof.uncertaintyLevel, "low_sample_high_uncertainty");
+  assert.equal(prof.preVsPostTraining.delta, 1900);
+  const csv = Analytics4.exportAnalyticsCsv(sampleRuns, { excludeAssistAndSandbox: true });
+  assert.ok(csv.includes("r1") && !csv.includes("r3"));
+  const js = JSON.parse(Analytics4.exportAnalyticsJson(sampleRuns, { excludeAssistAndSandbox: true }));
+  assert.equal(js.profile.sampleSize, 2);
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);

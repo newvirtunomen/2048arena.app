@@ -1624,9 +1624,71 @@ def run_tests():
                     req("/api/profile/privacy", method="POST", body={"profileVisibility": "private"}, headers={"X-Session-Token": etok1})
                     c_priv_block, _, _ = req("/api/profile/public_v3?name=EvoAlpha", headers={"X-Session-Token": etok2})
                     assert c_priv_block == 403, "Private profile must return 403 to other viewers"
+                    print("[PASS] 72. Player Growth 3.0 (XP vs Glicko-2 Separation), Public Profile & Privacy 403 Gate verified")
+
+                    # 73. Strategic Horizons v4.0: Nexus LB, Tactics Turn-Based REST + 409 Conflict + tactics_duel Glicko-2
+                    c_nx1, _, b_nx1 = req("/api/v4/nexus/submit", method="POST", body={"presetId": "dual_conduit", "seed": "NX-API-1", "score": 4800, "maxTile": 256, "crossMerges": 3, "victory": True, "replayHash": "abcdef1234567890"}, headers={"X-Session-Token": etok1})
+                    assert c_nx1 == 200 and json.loads(b_nx1)["run"]["victory"] is True
+                    c_nxl, _, b_nxl = req("/api/v4/nexus/leaderboard?preset=dual_conduit")
+                    assert c_nxl == 200 and len(json.loads(b_nxl)["entries"]) >= 1
+                    c_tc4, _, b_tc4 = req("/api/v4/tactics/create", method="POST", body={"seed": "TAC-API-1", "matchType": "async", "state": {"turn": 0}}, headers={"X-Session-Token": etok1})
+                    assert c_tc4 == 200
+                    t4_id = json.loads(b_tc4)["matchId"]
+                    t4_code = json.loads(b_tc4)["inviteCode"]
+                    c_tj4, _, _ = req("/api/v4/tactics/join", method="POST", body={"inviteCode": t4_code}, headers={"X-Session-Token": etok2})
+                    assert c_tj4 == 200
+                    c_tm1, _, b_tm1 = req("/api/v4/tactics/move", method="POST", body={"matchId": t4_id, "expectedTurnSeq": 0, "state": {"turn": 1}, "nextActivePlayer": 1, "status": "active"}, headers={"X-Session-Token": etok1})
+                    assert c_tm1 == 200 and json.loads(b_tm1)["turnSeq"] == 1
+                    # Out-of-date turn sequence must reject cleanly with 409 Conflict
+                    c_tm_dup, _, _ = req("/api/v4/tactics/move", method="POST", body={"matchId": t4_id, "expectedTurnSeq": 0, "state": {"turn": 2}, "nextActivePlayer": 0}, headers={"X-Session-Token": etok2})
+                    assert c_tm_dup == 409
+                    c_tm2, _, b_tm2 = req("/api/v4/tactics/move", method="POST", body={"matchId": t4_id, "expectedTurnSeq": 1, "state": {"turn": 2}, "nextActivePlayer": 0, "status": "won", "winner": 0}, headers={"X-Session-Token": etok2})
+                    assert c_tm2 == 200 and json.loads(b_tm2)["status"] == "won"
+                    c_tg, _, b_tg = req("/api/glicko/profile?name=EvoAlpha&ruleset=tactics_duel")
+                    assert c_tg == 200 and json.loads(b_tg)["profile"]["matchesPlayed"] >= 1
+                    print("[PASS] 73. v4.0 Nexus Leaderboard, Tactics Turn-Based REST (409 Concurrency) & tactics_duel Glicko-2 verified")
+
+                    # 74. Strategic Horizons v4.0: Recoverable Tournaments, Delayed Spectator Anti-Spoil & Club Challenges
+                    c_tr4, _, b_tr4 = req("/api/v4/tournaments/save", method="POST", body={"tournament": {"id": "t4_test_cup", "title": "V4 Swiss", "format": "swiss", "status": "settled", "auditDigest": "1234567890abcdef"}}, headers={"X-Session-Token": etok1})
+                    assert c_tr4 == 200
+                    c_trl4, _, b_trl4 = req("/api/v4/tournaments")
+                    assert c_trl4 == 200 and any(x["id"] == "t4_test_cup" for x in json.loads(b_trl4)["tournaments"])
+                    c_sp4, _, _ = req("/api/v4/spectator/push", method="POST", body={"matchId": t4_id, "delaySec": 15, "frame": {"ts": 1000000, "turn": 1, "boards": [], "rng": {"secret": 1}}})
+                    assert c_sp4 == 200
+                    c_sv_early, _, b_sv_early = req(f"/api/v4/spectator/view?matchId={t4_id}&nowMs=1005000")
+                    assert c_sv_early == 200 and json.loads(b_sv_early)["available"] is False
+                    c_sv_ok, _, b_sv_ok = req(f"/api/v4/spectator/view?matchId={t4_id}&nowMs=1020000")
+                    d_sv = json.loads(b_sv_ok)
+                    assert c_sv_ok == 200 and d_sv["available"] is True and "rng" not in d_sv["frame"]
+                    c_cc4, _, _ = req("/api/v4/clubs/challenge", method="POST", body={"clubId": "club_test", "title": "Weekly Clash", "kind": "club_clash"}, headers={"X-Session-Token": etok1})
+                    assert c_cc4 == 200
+                    c_ccl4, _, b_ccl4 = req("/api/v4/clubs/challenges?clubId=club_test")
+                    assert c_ccl4 == 200 and len(json.loads(b_ccl4)["challenges"]) >= 1
+                    print("[PASS] 74. v4.0 Recoverable Tournaments, Delayed Non-Spoiling Spectator & Club Clashes verified")
+
+                    # 75. Strategic Horizons v4.0: Puzzle Foundry D4 Dedup (409), Sandboxed ARL, Safe Model Registry & Sample-Gated Fairness
+                    pz_body = {"puzzle": {"archetype": "min_moves_optimal", "title": "D4 Puzzle", "canonicalHashD4": "d4hash_unique_01", "verification": {"verificationStatus": "exact_proof"}, "difficulty": {"difficultyBasis": "algorithm_estimated", "tier": "Hard"}}}
+                    c_pf1, _, _ = req("/api/v4/foundry/publish", method="POST", body=pz_body, headers={"X-Session-Token": etok1})
+                    assert c_pf1 == 200
+                    c_pf_dup, _, _ = req("/api/v4/foundry/publish", method="POST", body=pz_body, headers={"X-Session-Token": etok2})
+                    assert c_pf_dup == 409, "Duplicate D4 canonical puzzle hash must return 409"
+                    c_arl_bad, _, _ = req("/api/v4/arl/publish", method="POST", body={"title": "Bad ARL", "arl": {"script": "eval('boom')"}}, headers={"X-Session-Token": etok1})
+                    assert c_arl_bad == 400, "ARL security sandbox must reject eval()"
+                    c_arl_ok, _, b_arl_ok = req("/api/v4/arl/publish", method="POST", body={"title": "Energy Merge Forge", "arl": {"arlVersion": "4.0", "rules": []}}, headers={"X-Session-Token": etok1})
+                    assert c_arl_ok == 200 and json.loads(b_arl_ok)["version"] == 1
+                    c_m_bad, _, _ = req("/api/v4/models/register", method="POST", body={"model": {"name": "Evil", "modelHash": "abc", "code": "new Function()"}}, headers={"X-Session-Token": etok1})
+                    assert c_m_bad == 400
+                    c_m_ok, _, _ = req("/api/v4/models/register", method="POST", body={"model": {"id": "mdl4_unit_1", "name": "Light TC v1", "arch": "light_4x4", "algorithm": "tc", "episodes": 20, "modelHash": "deadbeef12345678"}}, headers={"X-Session-Token": etok1})
+                    assert c_m_ok == 200
+                    c_fair, _, b_fair = req("/api/v4/fairness/report?mode=tactics")
+                    assert c_fair == 200 and json.loads(b_fair)["report"]["conclusionStatus"] == "insufficient_sample"
+                    # Verify directory listing is blocked (Phase 0 security fix)
+                    c_dir, _, _ = req("/js/")
+                    assert c_dir == 403, "Directory listing on /js/ must return 403"
+                    print("[PASS] 75. v4.0 Puzzle Foundry D4 409 Dedup, ARL Sandbox, Safe Model Registry, Fairness Gate & 403 Dir Guard verified")
+
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok1})
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok2})
-                    print("[PASS] 72. Player Growth 3.0 (XP vs Glicko-2 Separation), Public Profile & Privacy 403 Gate verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

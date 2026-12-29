@@ -2438,6 +2438,65 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(200 if res.get("ok") else 403, res)
             return
 
+        # --- Strategic Horizons v4.0 GET Routes ---
+        if parsed.path == "/api/v4/nexus/leaderboard":
+            qs = parse_qs(parsed.query)
+            pr = (qs.get("preset", ["all"])[0] or "all").strip()
+            self.send_json(200, {"ok": True, "entries": DB.list_nexus_leaderboard_v4(preset_id=pr)})
+            return
+
+        if parsed.path == "/api/v4/tactics/match":
+            qs = parse_qs(parsed.query)
+            mid = (qs.get("id", [""])[0] or qs.get("code", [""])[0] or "").strip()
+            m = DB.get_tactics_match_v4(mid)
+            if not m:
+                self.send_json(404, {"ok": False, "error": "Match not found"})
+                return
+            self.send_json(200, {"ok": True, "match": m})
+            return
+
+        if parsed.path == "/api/v4/tournaments":
+            self.send_json(200, {"ok": True, "tournaments": DB.list_tournaments_v4()})
+            return
+
+        if parsed.path == "/api/v4/spectator/view":
+            qs = parse_qs(parsed.query)
+            mid = (qs.get("matchId", [""])[0] or "").strip()
+            now_ov = qs.get("nowMs", [None])[0]
+            try:
+                now_ms = int(now_ov) if now_ov is not None else None
+            except ValueError:
+                now_ms = None
+            res = DB.get_spectator_view_v4(mid, now_ms_override=now_ms)
+            self.send_json(200 if res.get("ok") else 404, res)
+            return
+
+        if parsed.path == "/api/v4/clubs/challenges":
+            qs = parse_qs(parsed.query)
+            cid = (qs.get("clubId", [""])[0] or "").strip()
+            self.send_json(200, {"ok": True, "challenges": DB.list_club_challenges_v4(club_id=cid)})
+            return
+
+        if parsed.path == "/api/v4/foundry/puzzles":
+            qs = parse_qs(parsed.query)
+            arch = (qs.get("archetype", ["all"])[0] or "all").strip()
+            self.send_json(200, {"ok": True, "puzzles": DB.list_foundry_puzzles_v4(archetype=arch)})
+            return
+
+        if parsed.path == "/api/v4/arl/rules":
+            self.send_json(200, {"ok": True, "rules": DB.list_arl_rules_v4()})
+            return
+
+        if parsed.path == "/api/v4/models":
+            self.send_json(200, {"ok": True, "models": DB.list_ai_models_v4()})
+            return
+
+        if parsed.path == "/api/v4/fairness/report":
+            qs = parse_qs(parsed.query)
+            md = (qs.get("mode", ["tactics"])[0] or "tactics").strip()
+            self.send_json(200, {"ok": True, "report": DB.get_fairness_report_v4(mode=md)})
+            return
+
         if parsed.path == "/api/challenges":
             qs = parse_qs(parsed.query)
             cd = (qs.get("code", [""])[0] or "").strip().upper()[:16]
@@ -2881,6 +2940,27 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_ai_tournament_post()
         elif path == "/api/profile/growth_sync":
             self.handle_profile_growth_sync_post()
+        # --- Strategic Horizons v4.0 POST Routes ---
+        elif path == "/api/v4/nexus/submit":
+            self.handle_v4_nexus_submit_post()
+        elif path == "/api/v4/tactics/create":
+            self.handle_v4_tactics_create_post()
+        elif path == "/api/v4/tactics/join":
+            self.handle_v4_tactics_join_post()
+        elif path == "/api/v4/tactics/move":
+            self.handle_v4_tactics_move_post()
+        elif path == "/api/v4/tournaments/save":
+            self.handle_v4_tournament_save_post()
+        elif path == "/api/v4/spectator/push":
+            self.handle_v4_spectator_push_post()
+        elif path == "/api/v4/clubs/challenge":
+            self.handle_v4_club_challenge_post()
+        elif path == "/api/v4/foundry/publish":
+            self.handle_v4_foundry_publish_post()
+        elif path == "/api/v4/arl/publish":
+            self.handle_v4_arl_publish_post()
+        elif path == "/api/v4/models/register":
+            self.handle_v4_model_register_post()
         else:
             self.send_json(404, {"ok": False, "error": "Not found"})
 
@@ -7410,6 +7490,167 @@ class GameHandler(SimpleHTTPRequestHandler):
             skill_snapshot=payload.get("skillSnapshot", {}),
         )
         self.send_json(200, res)
+
+    # =========================================================================
+    # STRATEGIC HORIZONS v4.0 POST HANDLERS (Rate-Limited, Validated, Sandboxed)
+    # =========================================================================
+    def handle_v4_nexus_submit_post(self):
+        if not self.check_rate_limit("v4_nexus", 25):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        try:
+            p = self.read_json_dict(max_bytes=32768)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        uk = self._require_authed_user_key() or ""
+        uname = self._get_profile_display_name(uk) if uk else str(p.get("name") or "Guest").strip()[:24]
+        res = DB.submit_nexus_run_v4(uk or uname.lower(), uname, p.get("presetId", "dual_conduit"), p.get("seed", ""), p.get("score", 0), p.get("maxTile", 2), p.get("crossMerges", 0), bool(p.get("victory", False)), p.get("replayHash", ""))
+        self.send_json(200, {"ok": True, "run": res})
+
+    def handle_v4_tactics_create_post(self):
+        if not self.check_rate_limit("v4_tac_cr", 20):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required for online/async Tactics rooms"})
+            return
+        try:
+            p = self.read_json_dict(max_bytes=65536)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.create_tactics_match_v4(uk, self._get_profile_display_name(uk), p.get("seed", "TAC-V4"), p.get("state", {}), p.get("matchType", "async"), p.get("timeoutSec", 300))
+        self.send_json(200 if res.get("ok") else 400, res)
+
+    def handle_v4_tactics_join_post(self):
+        if not self.check_rate_limit("v4_tac_jn", 20):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required"})
+            return
+        try:
+            p = self.read_json_dict()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.join_tactics_match_v4(p.get("matchId") or p.get("inviteCode") or "", uk, self._get_profile_display_name(uk))
+        self.send_json(200 if res.get("ok") else 400, res)
+
+    def handle_v4_tactics_move_post(self):
+        if not self.check_rate_limit("v4_tac_mv", 60):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required"})
+            return
+        try:
+            p = self.read_json_dict(max_bytes=65536)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.submit_tactics_turn_v4(p.get("matchId", ""), uk, int(p.get("expectedTurnSeq", 0)), p.get("state", {}), int(p.get("nextActivePlayer", 0)), p.get("status", "active"), int(p.get("winner", -1)), p.get("skillsUsed", []), p.get("device", "desktop"))
+        code = 200 if res.get("ok") else (409 if res.get("conflict") else 400)
+        self.send_json(code, res)
+
+    def handle_v4_tournament_save_post(self):
+        if not self.check_rate_limit("v4_tourn", 20):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required"})
+            return
+        try:
+            p = self.read_json_dict(max_bytes=131072)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.save_tournament_v4(uk, p.get("tournament") if isinstance(p.get("tournament"), dict) else p)
+        self.send_json(200 if res.get("ok") else 400, res)
+
+    def handle_v4_spectator_push_post(self):
+        if not self.check_rate_limit("v4_spec", 60):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        try:
+            p = self.read_json_dict(max_bytes=32768)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.push_spectator_frame_v4(p.get("matchId", ""), p.get("frame", {}), p.get("delaySec", 15))
+        self.send_json(200 if res.get("ok") else 400, res)
+
+    def handle_v4_club_challenge_post(self):
+        if not self.check_rate_limit("v4_club_ch", 15):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required"})
+            return
+        try:
+            p = self.read_json_dict()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.create_club_challenge_v4(p.get("clubId", ""), p.get("title", "Club Challenge"), p.get("kind", "internal"), p.get("opponentClubId", ""), p.get("seed", ""), p.get("targetScore", 2048))
+        self.send_json(200, res)
+
+    def handle_v4_foundry_publish_post(self):
+        if not self.check_rate_limit("v4_foundry", 20):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key() or ""
+        uname = self._get_profile_display_name(uk) if uk else str("Guest")
+        try:
+            p = self.read_json_dict(max_bytes=32768)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.publish_foundry_puzzle_v4(uk or "guest", uname, p.get("puzzle") if isinstance(p.get("puzzle"), dict) else p)
+        code = 200 if res.get("ok") else (409 if res.get("duplicate") else 400)
+        self.send_json(code, res)
+
+    def handle_v4_arl_publish_post(self):
+        if not self.check_rate_limit("v4_arl", 15):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required"})
+            return
+        try:
+            p = self.read_json_dict(max_bytes=32768)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        title = str(p.get("title") or "").strip()
+        if len(title) < 2:
+            self.send_json(400, {"ok": False, "error": "Title too short"})
+            return
+        res = DB.publish_arl_rule_v4(uk, self._get_profile_display_name(uk), title, p.get("arl", {}), p.get("playtest", {}), p.get("parentId", ""), p.get("id", ""))
+        self.send_json(200 if res.get("ok") else 400, res)
+
+    def handle_v4_model_register_post(self):
+        if not self.check_rate_limit("v4_models", 15):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required"})
+            return
+        try:
+            p = self.read_json_dict(max_bytes=131072)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.register_ai_model_v4(uk, self._get_profile_display_name(uk), p.get("model") if isinstance(p.get("model"), dict) else p)
+        self.send_json(200 if res.get("ok") else 400, res)
 
     def log_message(self, fmt, *args):
         p = getattr(self, "path", "")

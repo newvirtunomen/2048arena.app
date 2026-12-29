@@ -731,6 +731,143 @@ class GameDatabase:
                         skill_snapshot_json TEXT NOT NULL DEFAULT '{}',
                         updated_at INTEGER NOT NULL DEFAULT 0
                     );
+
+                    -- Migration v9: Strategic Horizons v4.0 (Nexus, Tactics Turn-Based REST & Dynamic Worlds)
+                    CREATE TABLE IF NOT EXISTS nexus_runs_v4 (
+                        id TEXT PRIMARY KEY,
+                        user_key TEXT NOT NULL DEFAULT '',
+                        player_name TEXT NOT NULL,
+                        preset_id TEXT NOT NULL DEFAULT 'dual_conduit',
+                        seed TEXT NOT NULL DEFAULT '',
+                        score INTEGER NOT NULL DEFAULT 0,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        cross_merges INTEGER NOT NULL DEFAULT 0,
+                        victory INTEGER NOT NULL DEFAULT 0,
+                        replay_hash TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_nexus_v4_lb ON nexus_runs_v4(preset_id, victory DESC, score DESC);
+
+                    CREATE TABLE IF NOT EXISTS tactics_matches_v4 (
+                        id TEXT PRIMARY KEY,
+                        invite_code TEXT NOT NULL DEFAULT '',
+                        match_type TEXT NOT NULL DEFAULT 'async',
+                        p1_key TEXT NOT NULL,
+                        p1_name TEXT NOT NULL,
+                        p2_key TEXT NOT NULL DEFAULT '',
+                        p2_name TEXT NOT NULL DEFAULT '',
+                        seed TEXT NOT NULL,
+                        state_json TEXT NOT NULL,
+                        turn_seq INTEGER NOT NULL DEFAULT 0,
+                        active_player INTEGER NOT NULL DEFAULT 0,
+                        status TEXT NOT NULL DEFAULT 'waiting',
+                        winner INTEGER NOT NULL DEFAULT -1,
+                        timeout_sec INTEGER NOT NULL DEFAULT 300,
+                        last_move_at INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_tactics_v4_code ON tactics_matches_v4(invite_code);
+                    CREATE INDEX IF NOT EXISTS idx_tactics_v4_status ON tactics_matches_v4(status, updated_at DESC);
+
+                    -- Migration v10: Arena 4.0 Tournaments, Delayed Spectator, Club Clashes & Puzzle Foundry
+                    CREATE TABLE IF NOT EXISTS tournaments_v4 (
+                        id TEXT PRIMARY KEY,
+                        creator_key TEXT NOT NULL DEFAULT '',
+                        title TEXT NOT NULL,
+                        format TEXT NOT NULL DEFAULT 'swiss',
+                        ruleset TEXT NOT NULL DEFAULT 'classic_4x4',
+                        status TEXT NOT NULL DEFAULT 'registration',
+                        state_json TEXT NOT NULL,
+                        audit_digest TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_tourn_v4_status ON tournaments_v4(status, updated_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS spectator_feeds_v4 (
+                        match_id TEXT PRIMARY KEY,
+                        delay_sec INTEGER NOT NULL DEFAULT 15,
+                        frames_json TEXT NOT NULL DEFAULT '[]',
+                        updated_at INTEGER NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS club_challenges_v4 (
+                        id TEXT PRIMARY KEY,
+                        club_id TEXT NOT NULL,
+                        opponent_club_id TEXT NOT NULL DEFAULT '',
+                        kind TEXT NOT NULL DEFAULT 'internal',
+                        title TEXT NOT NULL,
+                        seed TEXT NOT NULL DEFAULT '',
+                        target_score INTEGER NOT NULL DEFAULT 2048,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        scores_json TEXT NOT NULL DEFAULT '{}',
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_club_ch_v4 ON club_challenges_v4(club_id, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS puzzle_foundry_v4 (
+                        id TEXT PRIMARY KEY,
+                        author_key TEXT NOT NULL DEFAULT '',
+                        author_name TEXT NOT NULL DEFAULT 'Foundry',
+                        archetype TEXT NOT NULL DEFAULT 'min_moves_optimal',
+                        title TEXT NOT NULL,
+                        rule_version TEXT NOT NULL DEFAULT '4.0',
+                        canonical_hash_d4 TEXT NOT NULL,
+                        verification_status TEXT NOT NULL DEFAULT 'statistical_estimate',
+                        difficulty_basis TEXT NOT NULL DEFAULT 'algorithm_estimated',
+                        difficulty_tier TEXT NOT NULL DEFAULT 'Intermediate',
+                        puzzle_json TEXT NOT NULL,
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        solves INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS idx_foundry_d4_hash ON puzzle_foundry_v4(canonical_hash_d4);
+
+                    -- Migration v11: Arena Rule Language (ARL 4.0), Safe AI Model Registry & Fairness Research
+                    CREATE TABLE IF NOT EXISTS arl_rules_v4 (
+                        id TEXT PRIMARY KEY,
+                        author_key TEXT NOT NULL,
+                        author_name TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        version INTEGER NOT NULL DEFAULT 1,
+                        parent_id TEXT NOT NULL DEFAULT '',
+                        arl_json TEXT NOT NULL,
+                        playtest_json TEXT NOT NULL DEFAULT '{}',
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_arl_v4_updated ON arl_rules_v4(updated_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS ai_models_v4 (
+                        id TEXT PRIMARY KEY,
+                        owner_key TEXT NOT NULL DEFAULT '',
+                        owner_name TEXT NOT NULL DEFAULT 'Researcher',
+                        name TEXT NOT NULL,
+                        version INTEGER NOT NULL DEFAULT 1,
+                        arch TEXT NOT NULL DEFAULT 'light_4x4',
+                        algorithm TEXT NOT NULL DEFAULT 'tc',
+                        episodes INTEGER NOT NULL DEFAULT 0,
+                        model_hash TEXT NOT NULL,
+                        meta_json TEXT NOT NULL,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_models_v4_created ON ai_models_v4(created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS fairness_telemetry_v4 (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        mode TEXT NOT NULL DEFAULT 'tactics',
+                        seed TEXT NOT NULL DEFAULT '',
+                        winner INTEGER NOT NULL DEFAULT -1,
+                        rating_a REAL NOT NULL DEFAULT 1500.0,
+                        rating_b REAL NOT NULL DEFAULT 1500.0,
+                        disconnected INTEGER NOT NULL DEFAULT 0,
+                        device TEXT NOT NULL DEFAULT 'desktop',
+                        input_latency_ms REAL NOT NULL DEFAULT 0.0,
+                        skills_json TEXT NOT NULL DEFAULT '[]',
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_fair_v4_mode ON fairness_telemetry_v4(mode, created_at DESC);
                     """
                 )
                 # Safe non-destructive migrations for existing databases
@@ -779,6 +916,9 @@ class GameDatabase:
                     (6, "evolution_v2_notifications_privacy_devices_feature_flags_retention"),
                     (7, "mastery_v3_multiruleset_glicko_idempotency_async_types"),
                     (8, "mastery_v3_expedition_workshop_rules_ai_tournaments_growth"),
+                    (9, "horizons_v4_nexus_tactics_turn_rest_dynamic_worlds"),
+                    (10, "horizons_v4_tournaments_spectator_club_clashes_puzzle_foundry"),
+                    (11, "horizons_v4_arl_safe_model_registry_fairness_telemetry"),
                 ):
                     conn.execute(
                         "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at, checksum) VALUES (?,?,?,?)",
@@ -4293,7 +4433,10 @@ class GameDatabase:
     # v3.0.0 MASTERY & COMPETITION — MULTI-RULESET GLICKO-2, IDEMPOTENT SETTLEMENT,
     # IMPOSSIBLE-STATE VALIDATION, EXPEDITION, WORKSHOP v3, AI LEAGUE & GROWTH
     # =========================================================================
-    VALID_GLICKO_RULESETS = ("classic_4x4", "daily_seed", "timed_60s", "fixed_moves", "puzzle_rush", "expedition_daily")
+    VALID_GLICKO_RULESETS = (
+        "classic_4x4", "daily_seed", "timed_60s", "fixed_moves", "puzzle_rush", "expedition_daily",
+        "tactics_duel", "nexus_ranked", "dynamic_worlds",
+    )
 
     def apply_glicko_inactivity_decay(self, rd, vol, days_inactive):
         """Standard Glicko-2 RD inflation across inactive rating periods (capped at 350.0)."""
@@ -4662,6 +4805,10 @@ class GameDatabase:
             ("appeals", "user_key"),
             ("verified_replays", "user_key"),
             ("puzzle_rush_scores", "player_key"),
+            ("nexus_runs_v4", "user_key"),
+            ("puzzle_foundry_v4", "author_key"),
+            ("arl_rules_v4", "author_key"),
+            ("ai_models_v4", "owner_key"),
         ]
         with DB_LOCK:
             with self._connect() as conn:
@@ -4732,4 +4879,347 @@ class GameDatabase:
             "skillSnapshot": json.loads(g["skill_snapshot_json"] or "{}") if g else {},
             "expeditionSummary": {"runs": int(exp_cnt["c"] or 0), "victories": int(exp_cnt["w"] or 0)},
             "privacy": priv,
+        }
+
+    # =========================================================================
+    # STRATEGIC HORIZONS v4.0 PERSISTENCE (Migrations v9–v11)
+    # =========================================================================
+    FORBIDDEN_V4_TOKENS = ("<script", "javascript:", "eval(", "new function", "function(", "__proto__", "constructor", "prototype", "import(", "require(", "child_process")
+
+    def _has_forbidden_code_token(self, text):
+        low = str(text or "").lower()
+        return any(tok in low for tok in self.FORBIDDEN_V4_TOKENS)
+
+    def submit_nexus_run_v4(self, user_key, player_name, preset_id="dual_conduit", seed="", score=0, max_tile=2, cross_merges=0, victory=False, replay_hash=""):
+        rid = f"nx4_{secrets.token_hex(5)}"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO nexus_runs_v4 (id, user_key, player_name, preset_id, seed, score, max_tile, cross_merges, victory, replay_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (rid, str(user_key or "")[:32], str(player_name or "Guest")[:24], str(preset_id or "dual_conduit")[:32], str(seed or "")[:64], max(0, int(score or 0)), max(2, int(max_tile or 2)), max(0, int(cross_merges or 0)), 1 if victory else 0, str(replay_hash or "")[:32], now),
+                )
+        return {"id": rid, "score": max(0, int(score or 0)), "presetId": str(preset_id)[:32], "victory": bool(victory)}
+
+    def list_nexus_leaderboard_v4(self, preset_id="all", limit=25):
+        lim = max(1, min(100, int(limit or 25)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if preset_id and preset_id != "all":
+                    rows = conn.execute("SELECT * FROM nexus_runs_v4 WHERE preset_id=? ORDER BY victory DESC, score DESC, created_at ASC LIMIT ?", (str(preset_id)[:32], lim)).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM nexus_runs_v4 ORDER BY victory DESC, score DESC, created_at ASC LIMIT ?", (lim,)).fetchall()
+        return [
+            {"id": str(r["id"]), "name": str(r["player_name"]), "presetId": str(r["preset_id"]), "seed": str(r["seed"]), "score": int(r["score"]), "maxTile": int(r["max_tile"]), "crossMerges": int(r["cross_merges"]), "victory": bool(r["victory"]), "replayHash": str(r["replay_hash"]), "createdAt": int(r["created_at"])}
+            for r in rows
+        ]
+
+    # --- Server-Authoritative Turn-Based Tactics Rooms (REST + Reconnect + Timeout + Idempotency) ---
+    def create_tactics_match_v4(self, p1_key, p1_name, seed, initial_state, match_type="async", timeout_sec=300):
+        mid = f"tac4_{secrets.token_hex(5)}"
+        code = f"T4{secrets.token_hex(3).upper()}"
+        now = int(time.time())
+        raw_st = json.dumps(initial_state if isinstance(initial_state, dict) else {}, ensure_ascii=False)
+        if len(raw_st) > 65536:
+            return {"ok": False, "error": "Initial tactics state exceeds 64KB"}
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO tactics_matches_v4 (id, invite_code, match_type, p1_key, p1_name, seed, state_json, turn_seq, active_player, status, winner, timeout_sec, last_move_at, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,0,0,'waiting',-1,?,?,?,?)",
+                    (mid, code, str(match_type or "async")[:24], str(p1_key)[:32], str(p1_name)[:24], str(seed or "TAC")[:64], raw_st, max(30, min(86400, int(timeout_sec or 300))), now, now, now),
+                )
+        return {"ok": True, "matchId": mid, "inviteCode": code, "status": "waiting", "turnSeq": 0}
+
+    def join_tactics_match_v4(self, invite_or_id, p2_key, p2_name):
+        tok = str(invite_or_id or "").strip()
+        pk = str(p2_key or "").strip().lower()[:32]
+        pn = str(p2_name or pk)[:24]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM tactics_matches_v4 WHERE id=? OR invite_code=?", (tok, tok.upper())).fetchone()
+                if not r:
+                    return {"ok": False, "error": "Match not found"}
+                if str(r["p1_key"]) == pk:
+                    return {"ok": False, "error": "Cannot join your own match"}
+                if str(r["status"]) != "waiting":
+                    return {"ok": False, "error": "Match is no longer waiting"}
+                conn.execute(
+                    "UPDATE tactics_matches_v4 SET p2_key=?, p2_name=?, status='active', last_move_at=?, updated_at=? WHERE id=?",
+                    (pk, pn, now, now, r["id"]),
+                )
+                return {"ok": True, "matchId": str(r["id"]), "inviteCode": str(r["invite_code"]), "status": "active", "turnSeq": int(r["turn_seq"])}
+
+    def submit_tactics_turn_v4(self, match_id, actor_key, expected_turn_seq, next_state, next_active_player=0, status="active", winner=-1, skills_used=None, device="desktop"):
+        mid = str(match_id or "").strip()[:32]
+        ak = str(actor_key or "").strip().lower()[:32]
+        now = int(time.time())
+        raw_st = json.dumps(next_state if isinstance(next_state, dict) else {}, ensure_ascii=False)
+        if len(raw_st) > 65536:
+            return {"ok": False, "error": "State payload exceeds 64KB"}
+        settle_glicko = None
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM tactics_matches_v4 WHERE id=?", (mid,)).fetchone()
+                if not r:
+                    return {"ok": False, "error": "Match not found"}
+                if str(r["status"]) not in ("active", "waiting"):
+                    return {"ok": False, "error": "Match already finished", "status": str(r["status"])}
+                if ak not in (str(r["p1_key"]), str(r["p2_key"])):
+                    return {"ok": False, "error": "Not a match participant"}
+                expected_actor = str(r["p1_key"]) if int(r["active_player"]) == 0 else str(r["p2_key"])
+                if expected_actor and ak != expected_actor:
+                    return {"ok": False, "error": "Not your turn"}
+                if int(expected_turn_seq) != int(r["turn_seq"]):
+                    return {"ok": False, "conflict": True, "error": "Turn sequence conflict", "currentTurnSeq": int(r["turn_seq"])}
+                # Check turn timeout forfeiture
+                if str(r["status"]) == "active" and (now - int(r["last_move_at"])) > int(r["timeout_sec"]):
+                    forfeit_winner = 1 if int(r["active_player"]) == 0 else 0
+                    conn.execute("UPDATE tactics_matches_v4 SET status='timeout_forfeit', winner=?, updated_at=? WHERE id=?", (forfeit_winner, now, mid))
+                    return {"ok": False, "timeout": True, "winner": forfeit_winner, "error": "Turn timed out"}
+
+                new_seq = int(r["turn_seq"]) + 1
+                new_status = status if status in ("active", "won", "draw") else "active"
+                new_winner = int(winner) if new_status != "active" else -1
+                conn.execute(
+                    "UPDATE tactics_matches_v4 SET state_json=?, turn_seq=?, active_player=?, status=?, winner=?, last_move_at=?, updated_at=? WHERE id=?",
+                    (raw_st, new_seq, int(next_active_player) & 1, new_status, new_winner, now, now, mid),
+                )
+                if new_status in ("won", "draw") and str(r["p2_key"]):
+                    settle_glicko = (mid, str(r["p1_key"]), str(r["p1_name"]), str(r["p2_key"]), str(r["p2_name"]), 1.0 if new_winner == 0 else (0.0 if new_winner == 1 else 0.5))
+                    conn.execute(
+                        "INSERT INTO fairness_telemetry_v4 (mode, seed, winner, device, skills_json, created_at) VALUES ('tactics',?,?,?,?,?)",
+                        (str(r["seed"]), new_winner, str(device or "desktop")[:16], json.dumps(skills_used or []), now),
+                    )
+        if settle_glicko:
+            self.update_ruleset_glicko2_match(settle_glicko[0], "tactics_duel", settle_glicko[1], settle_glicko[2], settle_glicko[3], settle_glicko[4], settle_glicko[5])
+        return {"ok": True, "matchId": mid, "turnSeq": new_seq, "status": new_status, "winner": new_winner}
+
+    def get_tactics_match_v4(self, match_id_or_code):
+        tok = str(match_id_or_code or "").strip()
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM tactics_matches_v4 WHERE id=? OR invite_code=?", (tok, tok.upper())).fetchone()
+        if not r:
+            return None
+        return {
+            "id": str(r["id"]), "inviteCode": str(r["invite_code"]), "matchType": str(r["match_type"]),
+            "p1Key": str(r["p1_key"]), "p1Name": str(r["p1_name"]), "p2Key": str(r["p2_key"]), "p2Name": str(r["p2_name"]),
+            "seed": str(r["seed"]), "state": json.loads(r["state_json"] or "{}"), "turnSeq": int(r["turn_seq"]),
+            "activePlayer": int(r["active_player"]), "status": str(r["status"]), "winner": int(r["winner"]),
+            "timeoutSec": int(r["timeout_sec"]), "lastMoveAt": int(r["last_move_at"]), "updatedAt": int(r["updated_at"]),
+        }
+
+    # --- Recoverable Tournaments v4 ---
+    def save_tournament_v4(self, creator_key, tourn_state):
+        if not isinstance(tourn_state, dict):
+            return {"ok": False, "error": "Invalid tournament object"}
+        tid = str(tourn_state.get("id") or f"t4_{secrets.token_hex(4)}")[:32]
+        raw = json.dumps(tourn_state, ensure_ascii=False)
+        if len(raw) > 131072:
+            return {"ok": False, "error": "Tournament state too large"}
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO tournaments_v4 (id, creator_key, title, format, ruleset, status, state_json, audit_digest, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) "
+                    "ON CONFLICT(id) DO UPDATE SET status=excluded.status, state_json=excluded.state_json, audit_digest=excluded.audit_digest, updated_at=excluded.updated_at",
+                    (tid, str(creator_key or "")[:32], str(tourn_state.get("title") or "Tournament")[:64], str(tourn_state.get("format") or "swiss")[:24], str(tourn_state.get("ruleset") or "classic_4x4")[:32], str(tourn_state.get("status") or "registration")[:24], raw, str(tourn_state.get("auditDigest") or "")[:32], now, now),
+                )
+        return {"ok": True, "id": tid, "status": str(tourn_state.get("status") or "registration"), "auditDigest": str(tourn_state.get("auditDigest") or "")}
+
+    def list_tournaments_v4(self, limit=20):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM tournaments_v4 ORDER BY updated_at DESC LIMIT ?", (max(1, min(50, int(limit or 20))),)).fetchall()
+        return [
+            {"id": str(r["id"]), "title": str(r["title"]), "format": str(r["format"]), "ruleset": str(r["ruleset"]), "status": str(r["status"]), "auditDigest": str(r["audit_digest"]), "state": json.loads(r["state_json"] or "{}"), "updatedAt": int(r["updated_at"])}
+            for r in rows
+        ]
+
+    # --- Delayed Non-Spoiling Spectator Feed v4 ---
+    def push_spectator_frame_v4(self, match_id, frame, delay_sec=15):
+        mid = str(match_id or "").strip()[:48]
+        if not mid or not isinstance(frame, dict):
+            return {"ok": False, "error": "Invalid spectator frame"}
+        # Strip any sensitive RNG / AI hint fields strictly server-side too!
+        clean = {
+            "ts": int(frame.get("ts") or int(time.time() * 1000)),
+            "turn": int(frame.get("turn") or 0),
+            "boards": frame.get("boards") if isinstance(frame.get("boards"), list) else [],
+            "telegraphedPublic": frame.get("telegraphedPublic") if isinstance(frame.get("telegraphedPublic"), list) else [],
+            "note": str(frame.get("note") or "")[:120],
+        }
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT frames_json, delay_sec FROM spectator_feeds_v4 WHERE match_id=?", (mid,)).fetchone()
+                frames = json.loads(r["frames_json"] or "[]") if r else []
+                d_sec = int(r["delay_sec"]) if r else max(0, min(120, int(delay_sec or 15)))
+                frames.append(clean)
+                frames = frames[-80:]
+                conn.execute(
+                    "INSERT INTO spectator_feeds_v4 (match_id, delay_sec, frames_json, updated_at) VALUES (?,?,?,?) "
+                    "ON CONFLICT(match_id) DO UPDATE SET frames_json=excluded.frames_json, updated_at=excluded.updated_at",
+                    (mid, d_sec, json.dumps(frames, ensure_ascii=False), now),
+                )
+        return {"ok": True, "matchId": mid, "framesBuffered": len(frames), "delaySec": d_sec}
+
+    def get_spectator_view_v4(self, match_id, now_ms_override=None):
+        mid = str(match_id or "").strip()[:48]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM spectator_feeds_v4 WHERE match_id=?", (mid,)).fetchone()
+        if not r:
+            return {"ok": False, "error": "Spectator feed not found"}
+        frames = json.loads(r["frames_json"] or "[]")
+        delay_sec = int(r["delay_sec"] or 15)
+        now_ms = int(now_ms_override if now_ms_override is not None else time.time() * 1000)
+        cutoff = now_ms - delay_sec * 1000
+        eligible = [f for f in frames if int(f.get("ts") or 0) <= cutoff]
+        return {
+            "ok": True, "matchId": mid, "delaySec": delay_sec,
+            "available": len(eligible) > 0, "frame": eligible[-1] if eligible else None,
+            "eligibleCount": len(eligible), "totalBuffered": len(frames),
+        }
+
+    # --- Club Internal Challenges & Clashes v4 ---
+    def create_club_challenge_v4(self, club_id, title, kind="internal", opponent_club_id="", seed="", target_score=2048):
+        cid = f"cc4_{secrets.token_hex(5)}"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO club_challenges_v4 (id, club_id, opponent_club_id, kind, title, seed, target_score, status, scores_json, created_at) VALUES (?,?,?,?,?,?,?,'active','{}',?)",
+                    (cid, str(club_id)[:32], str(opponent_club_id or "")[:32], str(kind if kind in ("internal", "club_clash", "team_quest") else "internal"), str(title or "Club Challenge")[:64], str(seed or f"CC-{cid[-4:].upper()}")[:64], max(128, int(target_score or 2048)), now),
+                )
+        return {"ok": True, "id": cid, "clubId": str(club_id)[:32], "kind": kind}
+
+    def list_club_challenges_v4(self, club_id=""):
+        with DB_LOCK:
+            with self._connect() as conn:
+                if club_id:
+                    rows = conn.execute("SELECT * FROM club_challenges_v4 WHERE club_id=? OR opponent_club_id=? ORDER BY created_at DESC LIMIT 30", (str(club_id)[:32], str(club_id)[:32])).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM club_challenges_v4 ORDER BY created_at DESC LIMIT 30").fetchall()
+        return [
+            {"id": str(r["id"]), "clubId": str(r["club_id"]), "opponentClubId": str(r["opponent_club_id"]), "kind": str(r["kind"]), "title": str(r["title"]), "seed": str(r["seed"]), "targetScore": int(r["target_score"]), "status": str(r["status"]), "createdAt": int(r["created_at"])}
+            for r in rows
+        ]
+
+    # --- Puzzle Foundry v4 (D4 Canonical Deduplication) ---
+    def publish_foundry_puzzle_v4(self, author_key, author_name, payload):
+        if not isinstance(payload, dict):
+            return {"ok": False, "error": "Invalid puzzle payload"}
+        d4_hash = str(payload.get("canonicalHashD4") or "").strip()[:32]
+        if not d4_hash:
+            return {"ok": False, "error": "Missing canonicalHashD4"}
+        raw = json.dumps(payload, ensure_ascii=False)
+        if len(raw) > 24576 or self._has_forbidden_code_token(raw):
+            return {"ok": False, "error": "Unsafe or oversized puzzle payload"}
+        pid = f"pf4_{secrets.token_hex(5)}"
+        now = int(time.time())
+        try:
+            with DB_LOCK:
+                with self._connect() as conn:
+                    conn.execute(
+                        "INSERT INTO puzzle_foundry_v4 (id, author_key, author_name, archetype, title, rule_version, canonical_hash_d4, verification_status, difficulty_basis, difficulty_tier, puzzle_json, created_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (pid, str(author_key or "")[:32], str(author_name or "Player")[:24], str(payload.get("archetype") or "min_moves_optimal")[:32], str(payload.get("title") or "Foundry Puzzle")[:64], str(payload.get("ruleVersion") or "4.0")[:16], d4_hash, str(payload.get("verification", {}).get("verificationStatus") or "statistical_estimate")[:32], str(payload.get("difficulty", {}).get("difficultyBasis") or "algorithm_estimated")[:32], str(payload.get("difficulty", {}).get("tier") or "Intermediate")[:24], raw, now),
+                    )
+        except sqlite3.IntegrityError:
+            return {"ok": False, "duplicate": True, "error": "Equivalent D4 rotation/mirror puzzle already exists"}
+        return {"ok": True, "id": pid, "canonicalHashD4": d4_hash}
+
+    def list_foundry_puzzles_v4(self, archetype="all", limit=30):
+        lim = max(1, min(80, int(limit or 30)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if archetype and archetype != "all":
+                    rows = conn.execute("SELECT * FROM puzzle_foundry_v4 WHERE archetype=? ORDER BY created_at DESC LIMIT ?", (str(archetype)[:32], lim)).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM puzzle_foundry_v4 ORDER BY created_at DESC LIMIT ?", (lim,)).fetchall()
+        return [
+            {"id": str(r["id"]), "author": str(r["author_name"]), "archetype": str(r["archetype"]), "title": str(r["title"]), "canonicalHashD4": str(r["canonical_hash_d4"]), "verificationStatus": str(r["verification_status"]), "difficultyBasis": str(r["difficulty_basis"]), "difficultyTier": str(r["difficulty_tier"]), "puzzle": json.loads(r["puzzle_json"] or "{}"), "attempts": int(r["attempts"]), "solves": int(r["solves"])}
+            for r in rows
+        ]
+
+    # --- Arena Rule Language (ARL 4.0) Sandboxed Storage ---
+    def publish_arl_rule_v4(self, author_key, author_name, title, arl_doc, playtest=None, parent_id="", rule_id=""):
+        raw = json.dumps(arl_doc if isinstance(arl_doc, dict) else {}, ensure_ascii=False)
+        if len(raw) > 24576 or self._has_forbidden_code_token(raw) or self._has_forbidden_code_token(title):
+            return {"ok": False, "error": "ARL document rejected by server security sandbox"}
+        now = int(time.time())
+        rid = str(rule_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                if rid:
+                    ex = conn.execute("SELECT author_key, version FROM arl_rules_v4 WHERE id=?", (rid,)).fetchone()
+                    if ex and str(ex["author_key"]) == str(author_key):
+                        ver = int(ex["version"]) + 1
+                        conn.execute("UPDATE arl_rules_v4 SET title=?, version=?, arl_json=?, playtest_json=?, updated_at=? WHERE id=?", (str(title)[:64], ver, raw, json.dumps(playtest or {}), now, rid))
+                        return {"ok": True, "id": rid, "version": ver}
+                rid = f"arl4_{secrets.token_hex(5)}"
+                conn.execute(
+                    "INSERT INTO arl_rules_v4 (id, author_key, author_name, title, version, parent_id, arl_json, playtest_json, created_at, updated_at) VALUES (?,?,?, ?,1,?,?,?,?,?)",
+                    (rid, str(author_key)[:32], str(author_name)[:24], str(title)[:64], str(parent_id or "")[:32], raw, json.dumps(playtest or {}), now, now),
+                )
+        return {"ok": True, "id": rid, "version": 1}
+
+    def list_arl_rules_v4(self, limit=30):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM arl_rules_v4 ORDER BY updated_at DESC LIMIT ?", (max(1, min(60, int(limit or 30))),)).fetchall()
+        return [
+            {"id": str(r["id"]), "author": str(r["author_name"]), "title": str(r["title"]), "version": int(r["version"]), "parentId": str(r["parent_id"]), "arl": json.loads(r["arl_json"] or "{}"), "playtest": json.loads(r["playtest_json"] or "{}"), "updatedAt": int(r["updated_at"])}
+            for r in rows
+        ]
+
+    # --- Safe AI Model Registry v4 ---
+    def register_ai_model_v4(self, owner_key, owner_name, model_meta):
+        if not isinstance(model_meta, dict):
+            return {"ok": False, "error": "Invalid model metadata"}
+        raw = json.dumps(model_meta, ensure_ascii=False)
+        if len(raw) > 131072 or self._has_forbidden_code_token(raw):
+            return {"ok": False, "error": "Unsafe or oversized model metadata rejected"}
+        mh = str(model_meta.get("modelHash") or "").strip()[:64]
+        if not mh:
+            return {"ok": False, "error": "Missing modelHash integrity digest"}
+        mid = str(model_meta.get("id") or f"mdl4_{secrets.token_hex(5)}")[:48]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO ai_models_v4 (id, owner_key, owner_name, name, version, arch, algorithm, episodes, model_hash, meta_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (mid, str(owner_key or "")[:32], str(owner_name or "Researcher")[:24], str(model_meta.get("name") or "Model")[:48], max(1, int(model_meta.get("version") or 1)), str(model_meta.get("arch") or "light_4x4")[:24], str(model_meta.get("algorithm") or "tc")[:24], max(0, int(model_meta.get("episodes") or 0)), mh, raw, now),
+                )
+        return {"ok": True, "id": mid, "modelHash": mh}
+
+    def list_ai_models_v4(self, limit=30):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM ai_models_v4 ORDER BY created_at DESC LIMIT ?", (max(1, min(60, int(limit or 30))),)).fetchall()
+        return [
+            {"id": str(r["id"]), "owner": str(r["owner_name"]), "name": str(r["name"]), "version": int(r["version"]), "arch": str(r["arch"]), "algorithm": str(r["algorithm"]), "episodes": int(r["episodes"]), "modelHash": str(r["model_hash"]), "meta": json.loads(r["meta_json"] or "{}"), "createdAt": int(r["created_at"])}
+            for r in rows
+        ]
+
+    # --- Sample-Gated Fairness Report v4 ---
+    def get_fairness_report_v4(self, mode="tactics", min_sample=30):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM fairness_telemetry_v4 WHERE mode=? ORDER BY created_at DESC LIMIT 500", (str(mode or "tactics")[:24],)).fetchall()
+        n = len(rows)
+        p1_w = sum(1 for r in rows if int(r["winner"]) == 0)
+        p2_w = sum(1 for r in rows if int(r["winner"]) == 1)
+        decisive = p1_w + p2_w
+        powered = n >= int(min_sample)
+        return {
+            "mode": str(mode or "tactics"),
+            "sampleSize": n,
+            "minSampleRequired": int(min_sample),
+            "conclusionStatus": "statistically_powered" if powered else "insufficient_sample",
+            "firstPlayerWinRate": round(p1_w / decisive, 3) if decisive else 0.5,
+            "conclusion": "Powered sample evaluated." if powered else f"Insufficient sample (n={n} < {min_sample}); withholding global fairness verdict.",
         }
