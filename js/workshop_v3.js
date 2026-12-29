@@ -72,8 +72,8 @@
         Eng.stepGameState(st, chosen);
         step++;
         const out = Eng.evaluateOutcome(st, spec);
-        if (out.status === "won") { wins++; break; }
-        if (out.status === "lost") { deadlocks++; break; }
+        if (out.won || out.status === "won") { wins++; break; }
+        if (out.over || out.status === "lost") { deadlocks++; break; }
       }
       totalScore += st.score;
       totalMoves += st.moves;

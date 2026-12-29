@@ -26,46 +26,79 @@
     if (eng && Array.isArray(descriptor.events) && descriptor.events.length && descriptor.seed) {
       const rp = eng.replayRunDescriptor(descriptor);
       if (!rp.ok) return { ok: false, error: rp.error || "Replay failed" };
-      const st = eng.createGameState(descriptor.ruleSpec || { mode: descriptor.mode || "normal", boardSize: descriptor.boardSize || 4 }, descriptor.seed, descriptor.initialGrid || null);
-      const frames = [{
-        step: 0,
-        dir: -1,
-        grid: st.grid.map((r) => r.slice()),
-        score: st.score,
-        delta: 0,
-        maxTile: eng.getGridMaxTile(st.grid),
-        hash: eng.computeBoardHash(st.grid, { score: st.score, moves: 0 }),
-      }];
       const dirCounts = [0, 0, 0, 0, 0, 0];
       const keyMoments = [];
-      let prevMax = frames[0].maxTile;
-
-      for (let i = 0; i < descriptor.events.length; i++) {
-        const ev = descriptor.events[i];
-        if (!ev || ev.t !== "move") continue;
-        const d = Number(ev.d);
-        if (d >= 0 && d < dirCounts.length) dirCounts[d]++;
-        const beforeSc = st.score;
-        const stepRes = eng.stepGameState(st, d);
-        if (!stepRes.moved) continue;
-        const delta = st.score - beforeSc;
-        const curMax = eng.getGridMaxTile(st.grid);
-        const frameIdx = frames.length;
+      const rpFrames = Array.isArray(rp.frames) && rp.frames.length ? rp.frames : null;
+      const frames = [];
+      if (rpFrames) {
+        let prevSc = 0, prevMax = 2;
+        for (let i = 0; i < rpFrames.length; i++) {
+          const rf = rpFrames[i];
+          const g = (rf.grid || rf.m || []).map((r) => r.slice());
+          const d = Number(rf.dir ?? rf.d ?? -1);
+          if (i > 0 && d >= 0 && d < dirCounts.length) dirCounts[d]++;
+          const sc = Number(rf.score ?? rf.s ?? 0);
+          const delta = Math.max(0, sc - prevSc);
+          const curMax = eng.getGridMaxTile ? eng.getGridMaxTile(g) : Math.max(2, ...g.flat().filter((v) => v > 0));
+          frames.push({
+            step: i,
+            dir: d,
+            grid: g,
+            score: sc,
+            delta,
+            maxTile: curMax,
+            spawn: rf.spawn || null,
+            hash: eng.computeBoardHash(g, { score: sc, moves: i }),
+          });
+          if (i > 0 && curMax > prevMax && curMax >= 128) {
+            keyMoments.push({ step: i, kind: "milestone", label: `${curMax} Tile`, score: sc });
+            prevMax = curMax;
+          } else if (delta >= 256) {
+            keyMoments.push({ step: i, kind: "big_merge", label: `+${delta}`, score: sc });
+          }
+          prevSc = sc;
+        }
+      } else {
+        const specInput = descriptor.rules || descriptor.ruleSpec || { mode: descriptor.mode || "normal", boardSize: descriptor.boardSize || 4 };
+        const initGrid = descriptor.initialBoard || descriptor.initialGrid || null;
+        const st = eng.createGameState(specInput, descriptor.seed, initGrid);
         frames.push({
-          step: frameIdx,
-          dir: d,
+          step: 0,
+          dir: -1,
           grid: st.grid.map((r) => r.slice()),
           score: st.score,
-          delta,
-          maxTile: curMax,
-          spawn: stepRes.spawn || null,
-          hash: eng.computeBoardHash(st.grid, { score: st.score, moves: frameIdx }),
+          delta: 0,
+          maxTile: eng.getGridMaxTile(st.grid),
+          hash: eng.computeBoardHash(st.grid, { score: st.score, moves: 0 }),
         });
-        if (curMax > prevMax && curMax >= 128) {
-          keyMoments.push({ step: frameIdx, kind: "milestone", label: `${curMax} Tile`, score: st.score });
-          prevMax = curMax;
-        } else if (delta >= 256) {
-          keyMoments.push({ step: frameIdx, kind: "big_merge", label: `+${delta}`, score: st.score });
+        let prevMax = frames[0].maxTile;
+        for (let i = 0; i < descriptor.events.length; i++) {
+          const ev = descriptor.events[i];
+          if (!ev || ev.t !== "move") continue;
+          const d = Number(ev.d);
+          if (d >= 0 && d < dirCounts.length) dirCounts[d]++;
+          const beforeSc = st.score;
+          const stepRes = eng.stepGameState(st, d);
+          if (!stepRes.moved) continue;
+          const delta = st.score - beforeSc;
+          const curMax = eng.getGridMaxTile(st.grid);
+          const frameIdx = frames.length;
+          frames.push({
+            step: frameIdx,
+            dir: d,
+            grid: st.grid.map((r) => r.slice()),
+            score: st.score,
+            delta,
+            maxTile: curMax,
+            spawn: stepRes.spawn || null,
+            hash: eng.computeBoardHash(st.grid, { score: st.score, moves: frameIdx }),
+          });
+          if (curMax > prevMax && curMax >= 128) {
+            keyMoments.push({ step: frameIdx, kind: "milestone", label: `${curMax} Tile`, score: st.score });
+            prevMax = curMax;
+          } else if (delta >= 256) {
+            keyMoments.push({ step: frameIdx, kind: "big_merge", label: `+${delta}`, score: st.score });
+          }
         }
       }
       return {
@@ -80,23 +113,26 @@
       };
     }
 
-    // Case 2: Snapshot array replay (legacy recordings from index.html)
+    // Case 2: Snapshot array replay (legacy recordings from index.html use {m, s, d} or {grid, score, dir})
     if (Array.isArray(descriptor.frames) && descriptor.frames.length) {
       const dirCounts = [0, 0, 0, 0, 0, 0];
       const keyMoments = [];
       let prevMax = 2;
       const frames = descriptor.frames.map((f, idx) => {
-        const g = (f.grid || f.matrix || []).map((r) => r.slice());
-        const d = Number(f.dir ?? -1);
+        const rawGrid = f.grid || f.matrix || f.m || [];
+        const g = rawGrid.map((r) => r.slice());
+        const d = Number(f.dir ?? f.d ?? -1);
         if (d >= 0 && d < 6) dirCounts[d]++;
-        const sc = Number(f.score || 0);
-        const prevSc = idx > 0 ? Number(descriptor.frames[idx - 1].score || 0) : 0;
-        const mx = Math.max(2, ...g.flat().filter((v) => v > 0));
+        const sc = Number(f.score ?? f.s ?? 0);
+        const prevRaw = idx > 0 ? descriptor.frames[idx - 1] : null;
+        const prevSc = prevRaw ? Number(prevRaw.score ?? prevRaw.s ?? 0) : 0;
+        const flatPos = g.flat().filter((v) => v > 0);
+        const mx = flatPos.length ? Math.max(2, ...flatPos) : 2;
         if (idx > 0 && mx > prevMax && mx >= 128) {
           keyMoments.push({ step: idx, kind: "milestone", label: `${mx} Tile`, score: sc });
           prevMax = mx;
         }
-        return { step: idx, dir: d, grid: g, score: sc, delta: sc - prevSc, maxTile: mx };
+        return { step: idx, dir: d, grid: g, score: sc, delta: Math.max(0, sc - prevSc), maxTile: mx };
       });
       return {
         ok: true,

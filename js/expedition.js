@@ -57,11 +57,11 @@
       nameZh: "共鸣回响", nameEn: "Resonant Echo",
       descZh: "连续 3 步均有合并时，第 3 步得分 +30% 且获得 +1 能量。", descEn: "3 consecutive merge moves grant +30% step score and +1 Energy.",
       params: { streak: 3, scoreMult: 0.30, energy: 1 } },
-    { id: "rel_chain_vacuum", rarity: "rare", archetype: "chain", trigger: "on_energy_threshold", maxStacks: 1, conflictsWith: ["rel_risk_no_clear"], cost: 60,
+    { id: "rel_chain_vacuum", rarity: "rare", archetype: "chain", trigger: "on_energy_threshold", maxStacks: 1, conflictsWith: ["rel_risk_glass_cannon"], cost: 60,
       nameZh: "能量清障仪", nameEn: "Energy Purge Coil",
       descZh: "能量累计达 6 点时自动消耗 6 能量清除棋盘最小非核心块。", descEn: "At 6 Energy, automatically spend 6 Energy to clear the smallest tile.",
       params: { energyCost: 6, clearCount: 1 } },
-    { id: "rel_chain_cadence", rarity: "epic", archetype: "chain", trigger: "on_multi_merge", maxStacks: 1, conflictsWith: ["rel_rule_zero_spawn_lock"], cost: 80,
+    { id: "rel_chain_cadence", rarity: "epic", archetype: "chain", trigger: "on_multi_merge", maxStacks: 1, conflictsWith: [], cost: 80,
       nameZh: "连消节奏引擎", nameEn: "Cascade Engine",
       descZh: "单步合并 ≥3 次时跳过本次出块（每 5 步最多触发 1 次）。", descEn: "3+ merges skip spawn (max once every 5 moves to prevent loops).",
       params: { minMerges: 3, cooldown: 5 } },
@@ -728,12 +728,20 @@
     return { ok: true, status: "event", event: run.pendingEvent };
   }
 
-  function advanceAfterNonEncounter(run) {
+  function applyRelicAcquireSideEffects(run, relicId) {
+    if (relicId === "rel_risk_glass_cannon") {
+      run.maxShields = 1;
+      run.shields = Math.min(run.shields, 1);
+    }
+  }
+
+  function advanceAfterNonEncounter(run, opts = {}) {
     const node = findNodeById(run, run.currentNodeId);
+    const wasAlreadyCleared = Boolean(node && node.cleared);
     if (node) {
       if (!node.cleared) { node.cleared = true; run.nodesCleared++; }
     }
-    if (countRelic(run, "rel_res_vault")) {
+    if (!opts.skipVaultInterest && !wasAlreadyCleared && countRelic(run, "rel_res_vault")) {
       run.gold += Math.min(25, Math.floor(run.gold * 0.15));
     }
     run.pendingDraft = null;
@@ -751,21 +759,31 @@
         run.gold += recStacks * 30;
         run.energy += recStacks;
       }
-      return advanceAfterNonEncounter(run);
+      return advanceAfterNonEncounter(run, { skipVaultInterest: true });
     }
     const ok = canAcquireRelic(run.relics, relicId);
     if (!ok.ok) return ok;
     run.relics.push(relicId);
-    if (relicId === "rel_risk_glass_cannon") {
-      run.maxShields = 1;
-      run.shields = Math.min(run.shields, 1);
-    }
-    return advanceAfterNonEncounter(run);
+    applyRelicAcquireSideEffects(run, relicId);
+    return advanceAfterNonEncounter(run, { skipVaultInterest: true });
   }
 
   function resolveShopAction(run, action, payload = {}) {
     if (run.status !== "shop" || !run.pendingShop) return { ok: false, error: "Not in shop" };
     if (action === "leave") return advanceAfterNonEncounter(run);
+    if (action === "reroll") {
+      if (run.pendingShop.freeRerolls <= 0) return { ok: false, error: "No free rerolls left" };
+      run.pendingShop.freeRerolls--;
+      const rng = makeRng(`${run.seed}::shop_rr::${run.currentNodeId}::${run.pendingShop.freeRerolls}`);
+      const asc = ASCENSION_TIERS[run.ascension] || ASCENSION_TIERS[0];
+      const discount = Math.min(0.4, countRelic(run, "rel_res_coupon") * 0.2);
+      const nextChoices = draftRelicChoices(run.relics, rng, { count: 4 });
+      run.pendingShop.items = nextChoices.map((r) => ({
+        relicId: r.id,
+        price: Math.max(15, Math.round((r.cost || 45) * asc.shopMult * (1 - discount))),
+      }));
+      return { ok: true, shop: run.pendingShop };
+    }
     if (action === "buy_relic") {
       const idx = run.pendingShop.items.findIndex((x) => x.relicId === payload.relicId);
       if (idx < 0) return { ok: false, error: "Relic not in shop" };
@@ -775,6 +793,7 @@
       if (!chk.ok) return chk;
       run.gold -= it.price;
       run.relics.push(it.relicId);
+      applyRelicAcquireSideEffects(run, it.relicId);
       run.pendingShop.items.splice(idx, 1);
       return { ok: true, gold: run.gold };
     }
@@ -860,14 +879,20 @@
     }
 
     // Apply move (respecting obstacles / frozen tiles coded as -1)
+    const preEmpties = enc.grid.flat().filter((v) => v === 0).length;
+    const pre4Count = enc.grid.flat().filter((v) => v === 4).length;
     const mv = Eng.applyMove(enc.grid, dir, { mode: "normal", boardSize: 4 });
     if (!mv.moved) return { moved: false, reason: "Illegal direction" };
 
     enc.grid = mv.grid;
     enc.moves++;
     const merges = Number(mv.merges || 0);
+    const maxMerged = Number(mv.maxMerged || 0);
+    const post4Count = enc.grid.flat().filter((v) => v === 4).length;
+    const forged8From4 = pre4Count - post4Count >= 2 && merges > 0;
     let stepScore = Number(mv.gained || 0);
     let mult = 1.0;
+    if (!enc.relicGoldCaps) enc.relicGoldCaps = { coin: 0, dividend: 0, magnet: 0 };
 
     // 1. Directional & Rule-Bend Relics
     if (countRelic(run, "rel_risk_no_up_vow")) {
@@ -907,14 +932,11 @@
         if (enc.sparkMoveTriggers < 2) { enc.maxMoves += 2; enc.sparkMoveTriggers++; }
       }
       const cn = countRelic(run, "rel_chain_coin");
-      if (cn && enc.goldEarnedFromRelics < 30) {
-        const gAdd = Math.min(30 - enc.goldEarnedFromRelics, 3 * cn);
+      if (cn && enc.relicGoldCaps.coin < 30) {
+        const gAdd = Math.min(30 - enc.relicGoldCaps.coin, 3 * cn);
         run.gold += gAdd;
+        enc.relicGoldCaps.coin += gAdd;
         enc.goldEarnedFromRelics += gAdd;
-      }
-      if (countRelic(run, "rel_chain_supernova")) {
-        energyGain = Math.max(1, energyGain) * 2;
-        mult += 0.25;
       }
     }
     if (countRelic(run, "rel_chain_echo") && enc.mergeStreak > 0 && enc.mergeStreak % 3 === 0) {
@@ -936,9 +958,10 @@
     if (empties >= 7 && countRelic(run, "rel_space_dividend")) {
       const st = countRelic(run, "rel_space_dividend");
       mult += 0.08 * st;
-      if (enc.goldEarnedFromRelics < 24) {
-        const gAdd = Math.min(24 - enc.goldEarnedFromRelics, 2 * st);
+      if (enc.relicGoldCaps.dividend < 24) {
+        const gAdd = Math.min(24 - enc.relicGoldCaps.dividend, 2 * st);
         run.gold += gAdd;
+        enc.relicGoldCaps.dividend += gAdd;
         enc.goldEarnedFromRelics += gAdd;
       }
     }
@@ -946,7 +969,7 @@
       energyGain += countRelic(run, "rel_space_corner_oath");
       run.gold += 5 * countRelic(run, "rel_space_corner_oath");
     }
-    if (empties <= 2 && merges > 0 && countRelic(run, "rel_space_sanctuary")) {
+    if (preEmpties <= 2 && merges > 0 && countRelic(run, "rel_space_sanctuary")) {
       mult += 0.35;
       energyGain += 1;
     }
@@ -958,12 +981,17 @@
       const mxCount = enc.grid.flat().filter((v) => v === maxTile).length;
       if (mxCount === 1 && maxTile >= 32) mult += 0.16;
     }
-    if (countRelic(run, "rel_high_decree") && stepScore >= 32) {
-      mult += 0.26 * countRelic(run, "rel_high_decree");
-      energyGain += 2;
+    if (countRelic(run, "rel_high_decree") && maxMerged >= 32) {
+      const dc = countRelic(run, "rel_high_decree");
+      mult += 0.26 * dc;
+      energyGain += 2 * dc;
       if (maxTile >= 64 && !enc.decree64BonusUsed) { enc.decree64BonusUsed = true; enc.maxMoves += 4; }
     }
-    if (countRelic(run, "rel_high_crown") && stepScore >= 128) mult += 0.40;
+    if (countRelic(run, "rel_high_crown") && maxMerged >= 128) mult += 0.40;
+    if (merges >= 2 && countRelic(run, "rel_chain_supernova")) {
+      energyGain = Math.max(1, energyGain) * 2;
+      mult += 0.25;
+    }
     if (countRelic(run, "rel_res_reserve")) mult += Math.min(0.35, Math.floor(run.gold / 25) * 0.05);
     if (countRelic(run, "rel_risk_glass_cannon")) mult += 0.35;
     if (countRelic(run, "rel_risk_tightrope")) mult += 0.28;
@@ -972,9 +1000,11 @@
       else if (empties >= 10) mult = Math.max(0.5, mult - 0.10);
     }
     if ((enc.type === "elite" || enc.type === "boss") && countRelic(run, "rel_risk_blood_dice")) mult += 0.32;
-    if (countRelic(run, "rel_res_magnet") && stepScore >= 8 && stepScore <= 16 && enc.goldEarnedFromRelics < 18) {
-      run.gold += countRelic(run, "rel_res_magnet");
-      enc.goldEarnedFromRelics += countRelic(run, "rel_res_magnet");
+    if (countRelic(run, "rel_res_magnet") && forged8From4 && enc.relicGoldCaps.magnet < 18) {
+      const mAdd = Math.min(18 - enc.relicGoldCaps.magnet, countRelic(run, "rel_res_magnet"));
+      run.gold += mAdd;
+      enc.relicGoldCaps.magnet += mAdd;
+      enc.goldEarnedFromRelics += mAdd;
     }
 
     // Milestone forge rewards
@@ -1106,9 +1136,13 @@
         bs.nextPillarCell = emp.length ? emp[enc.moves % emp.length] : null;
         bs.telegraphText = bs.nextPillarCell ? `Pillar shifts to (${bs.nextPillarCell[0] + 1},${bs.nextPillarCell[1] + 1}) in 6 moves` : "Pillar dormant";
       } else if (bs.bossId === "boss_taxman") {
-        if (stepScore >= 32) bs.taxMergedInCycle = 1;
+        if (maxMerged >= 32) bs.taxMergedInCycle = 1;
         if (enc.moves % 10 === 0) {
-          if (!bs.taxMergedInCycle) enc.score = Math.round(enc.score * 0.90);
+          if (!bs.taxMergedInCycle) {
+            const penalty = enc.score - Math.round(enc.score * 0.90);
+            enc.score -= penalty;
+            run.totalScore = Math.max(0, run.totalScore - penalty);
+          }
           bs.taxMergedInCycle = 0;
         }
         bs.telegraphText = bs.taxMergedInCycle ? "Cycle >=32 Merge Quota: MET ✓" : `Quota: Merge >=32 within ${10 - (enc.moves % 10)} moves`;
@@ -1118,7 +1152,17 @@
           bs.lockedDir = enc.moves % 2 === 0 ? dir : -1;
           bs.telegraphText = `Phase II (Reach 512) · ${bs.lockedDir >= 0 ? "Locked " + ["↑", "↓", "←", "→"][bs.lockedDir] : "All dirs open"}`;
         } else {
-          bs.telegraphText = `Phase I (Reach 256) · Gravity pulse in ${6 - (enc.moves % 6)} moves`;
+          if (enc.moves > 0 && enc.moves % 6 === 0) {
+            const gravDir = (Math.floor(enc.moves / 6) % 2 === 0) ? 1 : 2; // predictable Down / Left gravity pulse
+            const gMv = Eng.applyMove(enc.grid, gravDir, { mode: "normal", boardSize: 4 });
+            if (gMv.moved) {
+              enc.grid = gMv.grid;
+              enc.score += Number(gMv.gained || 0);
+              run.totalScore += Number(gMv.gained || 0);
+            }
+          }
+          const nextGrav = (Math.floor(enc.moves / 6) + 1) % 2 === 0 ? "↓" : "←";
+          bs.telegraphText = `Phase I (Reach 256) · Gravity pulse (${nextGrav}) in ${6 - (enc.moves % 6)} moves`;
         }
       }
     }
@@ -1164,7 +1208,7 @@
     const node = findNodeById(run, enc.nodeId);
     if (node) { node.cleared = true; run.nodesCleared++; }
     let goldReward = enc.type === "boss" ? 55 : (enc.type === "elite" ? 38 : 24);
-    if (countRelic(run, "rel_risk_tightrope")) goldReward += 25;
+    if (countRelic(run, "rel_risk_tightrope")) goldReward += 28;
     if (countRelic(run, "rel_res_patron")) goldReward += 20;
     run.gold += goldReward;
     if (countRelic(run, "rel_res_vault")) run.gold += Math.min(25, Math.floor(run.gold * 0.15));

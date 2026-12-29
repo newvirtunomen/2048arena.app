@@ -786,13 +786,16 @@
     }
 
     let bestItem = legal[0];
+    const dirScores = [-Infinity, -Infinity, -Infinity, -Infinity];
     for (const item of legal) {
       const meanCur = item.visits > 0 ? item.sumRaw / item.visits : -Infinity;
+      dirScores[item.dir] = meanCur;
       const meanBest = bestItem.visits > 0 ? bestItem.sumRaw / bestItem.visits : -Infinity;
       if (meanCur > meanBest) bestItem = item;
     }
     return {
       bestDir: bestItem.dir,
+      dirScores,
       depth: maxPlayoutSteps,
       nodes: totalNodes,
       rollouts: legal.reduce((a, b) => a + b.visits, 0),
@@ -803,7 +806,7 @@
   function runGreedyMove(gridMatrix, solverInst = defaultSolver) {
     const t0 = nowMs();
     const r = evaluateDirectionsExpectimax(gridMatrix, 1, solverInst);
-    return { bestDir: r.bestDir, depth: 1, nodes: r.nodes, elapsedMs: nowMs() - t0 };
+    return { bestDir: r.bestDir, dirScores: r.scores, depth: 1, nodes: r.nodes, elapsedMs: nowMs() - t0 };
   }
 
   function runRandomMove(gridMatrix, rng = Math.random) {

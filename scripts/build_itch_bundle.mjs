@@ -22,6 +22,7 @@ function main() {
   fs.mkdirSync(path.join(STAGE_DIR, "css"), { recursive: true });
   fs.mkdirSync(path.join(STAGE_DIR, "js"), { recursive: true });
   fs.mkdirSync(path.join(STAGE_DIR, "wasm"), { recursive: true });
+  fs.mkdirSync(path.join(STAGE_DIR, "models"), { recursive: true });
 
   for (const f of ["privacy.html", "terms.html", "license.html", "LICENSE", "manifest.json", "version.json", "icon.svg", "icon-192.png", "icon-512.png"]) {
     const src = path.join(APP_DIR, f);
@@ -32,6 +33,11 @@ function main() {
       if (f.endsWith(".wasm")) fs.copyFileSync(path.join(APP_DIR, "wasm", f), path.join(STAGE_DIR, "wasm", f));
     }
   }
+  if (fs.existsSync(path.join(APP_DIR, "models"))) {
+    for (const f of fs.readdirSync(path.join(APP_DIR, "models"))) {
+      fs.copyFileSync(path.join(APP_DIR, "models", f), path.join(STAGE_DIR, "models", f));
+    }
+  }
   for (const f of fs.readdirSync(path.join(APP_DIR, "css"))) {
     if (f.endsWith(".css")) fs.copyFileSync(path.join(APP_DIR, "css", f), path.join(STAGE_DIR, "css", f));
   }
@@ -40,6 +46,12 @@ function main() {
       let jsTxt = fs.readFileSync(path.join(APP_DIR, "js", f), "utf8");
       if (f === "ai_worker.js") {
         jsTxt = jsTxt.replace(/importScripts\([^)]+\)/, (m) => m.replaceAll('"/js/', '"./'));
+      }
+      if (f === "wasm_ai.js") {
+        jsTxt = jsTxt.replaceAll('"/wasm/', '"./wasm/');
+      }
+      if (f === "ecosystem.js") {
+        jsTxt = jsTxt.replaceAll('"/models/', '"./models/');
       }
       fs.writeFileSync(path.join(STAGE_DIR, "js", f), jsTxt, "utf8");
     }

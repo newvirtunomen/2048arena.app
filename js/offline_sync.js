@@ -50,12 +50,12 @@
     let flushed = 0, failed = 0, conflicts = 0;
     for (const item of items) {
       try {
+        const authHdrs = (root.ArenaBridge && typeof root.ArenaBridge.getAuthHeaders === "function")
+          ? root.ArenaBridge.getAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": item.idempotencyKey })
+          : { "Content-Type": "application/json", "Idempotency-Key": item.idempotencyKey };
         const res = await fetchFn(item.endpoint, {
           method: item.method || "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Idempotency-Key": item.idempotencyKey,
-          },
+          headers: authHdrs,
           body: JSON.stringify(item.body || {}),
         });
         if (res && res.status >= 200 && res.status < 300) {

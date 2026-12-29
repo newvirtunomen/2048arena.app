@@ -761,6 +761,8 @@ class GameDatabase:
                     "ALTER TABLE async_challenges ADD COLUMN series_best_of INTEGER NOT NULL DEFAULT 1",
                     "ALTER TABLE async_challenges ADD COLUMN ruleset_json TEXT NOT NULL DEFAULT '{}'",
                     "ALTER TABLE user_privacy ADD COLUMN analytics_opt_out INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE appeals ADD COLUMN anomaly_ref TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE glicko_history ADD COLUMN ruleset TEXT NOT NULL DEFAULT 'classic_4x4'",
                 ):
                     try:
                         conn.execute(alter_sql)
@@ -2946,6 +2948,13 @@ class GameDatabase:
                     return False, f"Invalid recorded spawn at step {moves}", {"moves": moves, "score": score}
                 if sv not in (1, 2, 3, 4, -3):
                     return False, f"Illegal spawned tile value {sv} at step {moves}", {"moves": moves, "score": score}
+                if rng and not desc.get("customStart"):
+                    emp = [(r, c) for r in range(board_size) for c in range(board_size) if grid[r][c] == 0]
+                    if emp:
+                        exp_r, exp_c = emp[int(rng() * len(emp))]
+                        exp_v = 4 if rng() < prob4 else 2
+                        if (sr, sc, sv) != (exp_r, exp_c, exp_v):
+                            return False, f"Forged seeded spawn at step {moves}: got {(sr, sc, sv)}, expected {(exp_r, exp_c, exp_v)}", {"moves": moves, "score": score}
                 grid[sr][sc] = sv
             elif rng:
                 emp = [(r, c) for r in range(board_size) for c in range(board_size) if grid[r][c] == 0]
@@ -3823,10 +3832,13 @@ class GameDatabase:
                 )
         ch = self.get_async_challenge(code=cd)
         if ch:
-            sa = 1.0 if winner == "challenger" else (0.0 if winner == "opponent" else 0.5)
-            self.update_glicko2_match(str(r["challenger_key"]), str(r["challenger_name"]), ok, on, sa)
+            ck = str(r["challenger_key"])
+            is_ai_ghost = ck == "__seed_benchmark__" or ok == "__seed_benchmark__"
+            if not is_ai_ghost:
+                sa = 1.0 if winner == "challenger" else (0.0 if winner == "opponent" else 0.5)
+                self.update_glicko2_match(ck, str(r["challenger_name"]), ok, on, sa)
             self.create_notification(
-                str(r["challenger_key"]),
+                ck,
                 "challenge_settled",
                 f"Challenge {cd} settled vs {on}",
                 f"{ch['challengerScore']} vs {ch['opponentScore']} · Winner: {winner}",
@@ -3899,6 +3911,15 @@ class GameDatabase:
                     "VALUES (?,?,?,?,'2.0',?,?,?,'active',?,?,?)",
                     (cid, ct, ti, str(mode_key or "normal")[:24], str(fmt or "points")[:24], sd, cfg_json, now, ends, now),
                 )
+                row = conn.execute("SELECT * FROM cup_configs WHERE id=?", (cid,)).fetchone()
+        if row:
+            return {
+                "id": str(row["id"]), "cupType": str(row["cup_type"]), "title": str(row["title"]),
+                "modeKey": str(row["mode_key"]), "ruleVersion": str(row["rule_version"]), "format": str(row["format"]),
+                "seed": str(row["seed"]), "config": json.loads(row["config_json"] or "{}"), "status": str(row["status"]),
+                "startsAt": int(row["starts_at"]), "endsAt": int(row["ends_at"]), "championName": str(row["champion_name"] or ""),
+                "championScore": int(row["champion_score"] or 0), "createdAt": int(row["created_at"]),
+            }
         return self.list_cups("all", 30)[0]
 
     def settle_cup_config(self, cup_id, champion_name="", champion_score=0):
@@ -3967,14 +3988,19 @@ class GameDatabase:
         if len(rs) < 5:
             return False, "Appeal reason must be at least 5 characters", None
         now = int(time.time())
+        anom_str = str(anomaly_id or "").strip()[:48]
+        try:
+            anom_int = int(anom_str) if anom_str.isdigit() else 0
+        except Exception:
+            anom_int = 0
         with DB_LOCK:
             with self._connect() as conn:
                 cur = conn.execute(
-                    "INSERT INTO appeals (user_key, user_name, anomaly_id, replay_id, reason, status, created_at) VALUES (?,?,?,?,?,'pending',?)",
-                    (uk, un, int(anomaly_id or 0), str(replay_id or "")[:32], rs, now),
+                    "INSERT INTO appeals (user_key, user_name, anomaly_id, anomaly_ref, replay_id, reason, status, created_at) VALUES (?,?,?,?,?,?,'pending',?)",
+                    (uk, un, anom_int, anom_str, str(replay_id or "")[:32], rs, now),
                 )
                 aid = int(cur.lastrowid)
-        return True, "", {"id": aid, "status": "pending", "createdAt": now}
+        return True, "", {"id": aid, "status": "pending", "anomalyRef": anom_str, "createdAt": now}
 
     def list_appeals(self, status="all", limit=50):
         lim = max(1, min(100, int(limit or 50)))
@@ -3989,7 +4015,7 @@ class GameDatabase:
                 "id": int(r["id"]),
                 "userKey": str(r["user_key"]),
                 "userName": str(r["user_name"]),
-                "anomalyId": int(r["anomaly_id"]),
+                "anomalyId": str(r["anomaly_ref"] or r["anomaly_id"] or ""),
                 "replayId": str(r["replay_id"]),
                 "reason": str(r["reason"]),
                 "status": str(r["status"]),
@@ -4003,28 +4029,35 @@ class GameDatabase:
     def resolve_appeal(self, appeal_id, status, reviewer_note=""):
         st = "approved" if status == "approved" else "rejected"
         now = int(time.time())
+        try:
+            aid = int(appeal_id)
+        except (TypeError, ValueError):
+            return False
         with DB_LOCK:
             with self._connect() as conn:
-                r = conn.execute("SELECT * FROM appeals WHERE id=?", (int(appeal_id),)).fetchone()
+                r = conn.execute("SELECT * FROM appeals WHERE id=?", (aid,)).fetchone()
                 if not r:
                     return False
                 conn.execute(
                     "UPDATE appeals SET status=?, reviewer_note=?, resolved_at=? WHERE id=?",
-                    (st, str(reviewer_note or "")[:240], now, int(appeal_id)),
+                    (st, str(reviewer_note or "")[:240], now, aid),
                 )
-                if st == "approved" and int(r["anomaly_id"] or 0) > 0:
+                aref = str(r["anomaly_ref"] or "").strip() or (str(r["anomaly_id"]) if int(r["anomaly_id"] or 0) > 0 else "")
+                if st == "approved" and aref:
                     conn.execute(
                         "UPDATE anomaly_audits SET status='cleared', reviewer_note=?, resolved_at=? WHERE id=?",
-                        (f"Cleared via appeal #{appeal_id}", now, int(r["anomaly_id"])),
+                        (f"Cleared via appeal #{aid}", now, aref),
                     )
-        self.create_notification(str(r["user_key"]), "appeal", f"Appeal #{appeal_id} {st}", str(reviewer_note or f"Your appeal was {st}."), "")
+        self.create_notification(str(r["user_key"]), "appeal", f"Appeal #{aid} {st}", str(reviewer_note or f"Your appeal was {st}."), "")
         return True
 
     # =========================================================
-    # PUZZLE RUSH LEADERBOARD (Sec 8.3)
+    # PUZZLE RUSH LEADERBOARD (Sec 8.3 & v3.0 5 Formats)
     # =========================================================
+    VALID_PUZZLE_RUSH_VARIANTS = ("timed_3m", "timed_5m", "survival_3lives", "untimed", "daily_endgame")
+
     def submit_puzzle_rush(self, variant, player_key, player_name, solved_count, streak_best=0, duration_sec=0, avatar=""):
-        var = variant if variant in ("timed_3m", "survival_3lives") else "timed_3m"
+        var = variant if variant in self.VALID_PUZZLE_RUSH_VARIANTS else "timed_3m"
         pk = str(player_key or player_name or "guest").strip().lower()[:32]
         pn = str(player_name or "Guest").strip()[:24]
         sc = max(0, min(500, int(solved_count or 0)))
@@ -4040,18 +4073,29 @@ class GameDatabase:
         return True
 
     def list_puzzle_rush_leaderboard(self, variant="timed_3m", limit=30):
-        var = variant if variant in ("timed_3m", "survival_3lives") else "timed_3m"
+        var = variant if variant in self.VALID_PUZZLE_RUSH_VARIANTS else "timed_3m"
         lim = max(1, min(100, int(limit or 30)))
         with DB_LOCK:
             with self._connect() as conn:
                 rows = conn.execute(
-                    "SELECT player_name, avatar, MAX(solved_count) AS solved, MAX(streak_best) AS streak, MIN(duration_sec) AS dur, MAX(created_at) AS ts "
-                    "FROM puzzle_rush_scores WHERE variant=? GROUP BY player_key ORDER BY solved DESC, dur ASC LIMIT ?",
-                    (var, lim),
+                    "SELECT p1.player_key, p1.player_name, p1.avatar, p1.solved_count AS solved, p1.streak_best AS streak, p1.duration_sec AS dur, p1.created_at AS ts "
+                    "FROM puzzle_rush_scores p1 WHERE p1.variant=? "
+                    "ORDER BY p1.solved_count DESC, p1.duration_sec ASC, p1.created_at DESC",
+                    (var,),
                 ).fetchall()
+        seen = set()
+        best_rows = []
+        for r in rows:
+            pk = str(r["player_key"])
+            if pk in seen:
+                continue
+            seen.add(pk)
+            best_rows.append(r)
+            if len(best_rows) >= lim:
+                break
         return [
             {"rank": i + 1, "name": str(r["player_name"]), "avatar": str(r["avatar"]), "solved": int(r["solved"]), "streak": int(r["streak"]), "durationSec": int(r["dur"]), "createdAt": int(r["ts"])}
-            for i, r in enumerate(rows)
+            for i, r in enumerate(best_rows)
         ]
 
     # =========================================================
@@ -4103,23 +4147,24 @@ class GameDatabase:
             with self._connect() as conn:
                 r = conn.execute("SELECT * FROM user_privacy WHERE user_key=?", (uk,)).fetchone()
         if not r:
-            return {"profileVisibility": "public", "showOnline": True, "allowChallenges": True}
+            return {"profileVisibility": "public", "showOnline": True, "allowChallenges": True, "analyticsOptOut": False}
         return {
             "profileVisibility": str(r["profile_visibility"] or "public"),
             "showOnline": bool(r["show_online"]),
             "allowChallenges": bool(r["allow_challenges"]),
+            "analyticsOptOut": bool(r["analytics_opt_out"]) if "analytics_opt_out" in r.keys() else False,
         }
 
-    def set_user_privacy(self, user_key, visibility="public", show_online=True, allow_challenges=True):
+    def set_user_privacy(self, user_key, visibility="public", show_online=True, allow_challenges=True, analytics_opt_out=False):
         uk = str(user_key or "").strip().lower()[:32]
         vis = visibility if visibility in ("public", "friends", "private") else "public"
         now = int(time.time())
         with DB_LOCK:
             with self._connect() as conn:
                 conn.execute(
-                    "INSERT INTO user_privacy (user_key, profile_visibility, show_online, allow_challenges, updated_at) VALUES (?,?,?,?,?) "
-                    "ON CONFLICT(user_key) DO UPDATE SET profile_visibility=excluded.profile_visibility, show_online=excluded.show_online, allow_challenges=excluded.allow_challenges, updated_at=excluded.updated_at",
-                    (uk, vis, 1 if show_online else 0, 1 if allow_challenges else 0, now),
+                    "INSERT INTO user_privacy (user_key, profile_visibility, show_online, allow_challenges, analytics_opt_out, updated_at) VALUES (?,?,?,?,?,?) "
+                    "ON CONFLICT(user_key) DO UPDATE SET profile_visibility=excluded.profile_visibility, show_online=excluded.show_online, allow_challenges=excluded.allow_challenges, analytics_opt_out=excluded.analytics_opt_out, updated_at=excluded.updated_at",
+                    (uk, vis, 1 if show_online else 0, 1 if allow_challenges else 0, 1 if analytics_opt_out else 0, now),
                 )
         return self.get_user_privacy(uk)
 
@@ -4449,8 +4494,12 @@ class GameDatabase:
             max_th_score = 0
             for row in grid:
                 for val in row:
-                    if isinstance(val, int) and val >= 4:
-                        max_th_score += int(val * (math.log2(val) - 1))
+                    try:
+                        vi = int(val)
+                    except (TypeError, ValueError):
+                        vi = 0
+                    if vi >= 4:
+                        max_th_score += int(vi * (math.log2(vi) - 1))
             if sc > max(4000, int(max_th_score * 2.5) + mv * 16):
                 reasons.append(f"SCORE_EXCEEDS_MATHEMATICAL_BOUND:{sc}")
         return {
@@ -4562,14 +4611,17 @@ class GameDatabase:
     def rate_workshop_rule_v3(self, rule_id, user_key, stars):
         st = max(1, min(5, int(stars or 5)))
         now = int(time.time())
+        rid = str(rule_id)[:32]
         with DB_LOCK:
             with self._connect() as conn:
+                if not conn.execute("SELECT 1 FROM workshop_rules_v3 WHERE id=?", (rid,)).fetchone():
+                    return {"ok": False, "error": "Rule not found"}
                 conn.execute(
                     "INSERT OR REPLACE INTO workshop_ratings_v3 (rule_id, user_key, stars, created_at) VALUES (?,?,?,?)",
-                    (str(rule_id)[:32], str(user_key)[:32], st, now),
+                    (rid, str(user_key)[:32], st, now),
                 )
-                agg = conn.execute("SELECT COALESCE(SUM(stars),0) AS s, COUNT(*) AS c FROM workshop_ratings_v3 WHERE rule_id=?", (str(rule_id)[:32],)).fetchone()
-                conn.execute("UPDATE workshop_rules_v3 SET rating_sum=?, rating_count=? WHERE id=?", (int(agg["s"]), int(agg["c"]), str(rule_id)[:32]))
+                agg = conn.execute("SELECT COALESCE(SUM(stars),0) AS s, COUNT(*) AS c FROM workshop_ratings_v3 WHERE rule_id=?", (rid,)).fetchone()
+                conn.execute("UPDATE workshop_rules_v3 SET rating_sum=?, rating_count=? WHERE id=?", (int(agg["s"]), int(agg["c"]), rid))
         return {"ok": True, "avgRating": round(float(agg["s"]) / max(1, int(agg["c"])), 2), "ratingCount": int(agg["c"])}
 
     def subscribe_workshop_rule_v3(self, rule_id, user_key, subscribe=True):
@@ -4578,6 +4630,8 @@ class GameDatabase:
         uk = str(user_key)[:32]
         with DB_LOCK:
             with self._connect() as conn:
+                if not conn.execute("SELECT 1 FROM workshop_rules_v3 WHERE id=?", (rid,)).fetchone():
+                    return {"ok": False, "error": "Rule not found"}
                 if subscribe:
                     conn.execute("INSERT OR IGNORE INTO workshop_subscriptions_v3 (rule_id, user_key, created_at) VALUES (?,?,?)", (rid, uk, now))
                 else:
@@ -4585,6 +4639,38 @@ class GameDatabase:
                 cnt = conn.execute("SELECT COUNT(*) AS c FROM workshop_subscriptions_v3 WHERE rule_id=?", (rid,)).fetchone()["c"]
                 conn.execute("UPDATE workshop_rules_v3 SET subscribers=? WHERE id=?", (int(cnt), rid))
         return {"ok": True, "subscribers": int(cnt)}
+
+    def delete_user_all_v2_v3_data(self, user_key):
+        """Complete GDPR / Play Store permanent account deletion cascade across all SQLite tables."""
+        uk = str(user_key or "").strip().lower()[:32]
+        if not uk:
+            return False
+        tables_cols = [
+            ("glicko_ratings", "user_key"),
+            ("glicko_ruleset_ratings", "user_key"),
+            ("glicko_history", "user_key"),
+            ("player_growth_v3", "user_key"),
+            ("notifications", "user_key"),
+            ("user_privacy", "user_key"),
+            ("expedition_runs", "user_key"),
+            ("workshop_rules_v3", "author_key"),
+            ("workshop_ratings_v3", "user_key"),
+            ("workshop_subscriptions_v3", "user_key"),
+            ("club_members", "user_key"),
+            ("user_follows", "follower_key"),
+            ("user_follows", "followee_key"),
+            ("appeals", "user_key"),
+            ("verified_replays", "user_key"),
+            ("puzzle_rush_scores", "player_key"),
+        ]
+        with DB_LOCK:
+            with self._connect() as conn:
+                for tbl, col in tables_cols:
+                    try:
+                        conn.execute(f"DELETE FROM {tbl} WHERE {col}=?", (uk,))
+                    except sqlite3.OperationalError:
+                        pass
+        return True
 
     def save_ai_tournament_record(self, title, fmt="round_robin", budget_group="balanced", ruleset="classic_4x4", seeds=None, standings=None, report=None):
         tid = f"ait_{secrets.token_hex(5)}"

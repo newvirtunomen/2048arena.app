@@ -8574,13 +8574,16 @@
         const cleanMat = raw.matrix.map(r => r.map(c => {
           const v = Math.floor(Number(c || 0));
           if (!Number.isFinite(v)) return 0;
-          if (v === -3 || v === -2 || v === -1 || v === 0) return v;
-          return (v >= 1 && v <= 1048576) ? v : 0;
+          if (v === -9 || v === -3 || v === -2 || v === -1 || v === 0) return v;
+          return (v >= 1 && v <= 1125899906842624) ? v : 0;
         }));
         const validModes = new Set([
-          "normal", "ranked", "speeddeath", "master", "obstacle", "endgame", "custom",
+          "normal", "ranked", "speeddeath", "master", "master3", "master5", "master6",
+          "obstacle", "endgame", "custom", "daily", "blitz",
           "roguelike", "items", "gravity", "goal", "fibonacci", "fog", "fever", "mirror",
-          "icemelt", "blackhole", "chainsurge", "goldenrush", "quantum", "magnet", "wildcard"
+          "icemelt", "blackhole", "chainsurge", "goldenrush", "quantum", "magnet", "wildcard",
+          "threes", "hex", "toroidal", "portal", "pure_logic", "finite_seq", "multi_stage",
+          "cube3d", "dual", "nexus", "tactics", "dynamic_world"
         ]);
         const gm = validModes.has(raw.gameMode) ? raw.gameMode : "normal";
         const ms = (raw.modeState && typeof raw.modeState === "object") ? Object.assign({}, raw.modeState) : null;
@@ -17755,6 +17758,7 @@
 
       function trackEvent(eventType, category = "", label = "", value = 0) {
         try {
+          if (localStorage.getItem("arena2048_analytics_optout_v3") === "1") return;
           const payload = JSON.stringify({
             eventType,
             category: String(category || ""),
@@ -19274,7 +19278,22 @@
         getAuth: () => loadSyncCreds(),
         getAuthHeaders: (extra) => getAuthHeaders(extra),
         getMyAvatar: () => getMyAvatar(),
-        apiFetch: (url, init, opts) => apiFetch(url, init, opts),
+        isRankedRun: () => Boolean(
+          (document.getElementById("rankedBadge") && document.getElementById("rankedBadge").classList.contains("show")) ||
+          state.gameMode === "ranked" || state.gameMode === "daily" || state.gameMode === "blitz" || state.gameMode === "speeddeath" || state.pvpActive
+        ),
+        apiFetch: (url, init, opts) => {
+          const merged = Object.assign({}, init || {});
+          if (typeof url === "string" && url.startsWith("/api/")) {
+            const existing = merged.headers && typeof merged.headers === "object" ? Object.assign({}, merged.headers) : {};
+            const auth = getAuthHeaders(existing);
+            merged.headers = auth;
+          }
+          return apiFetch(url, merged, opts);
+        },
+        startSeededRun: (modeKey, seedStr, boardSize) => {
+          window.ArenaBridge.startModeWithSeed(modeKey, boardSize || 4, seedStr);
+        },
         showBanner: (msg, gold) => showMilestoneBanner(msg, Boolean(gold)),
         isEnUi: () => isEnUi(),
         setSpectateDelaySec: (sec) => { window.__arenaSpectateDelaySec = Math.max(0, Math.min(60, Number(sec || 0))); },

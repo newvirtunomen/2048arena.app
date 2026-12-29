@@ -116,7 +116,11 @@
     if (!Array.isArray(grid) || !grid.length) return;
     const score = Number(document.getElementById("scoreVal")?.textContent?.replace(/,/g, "") || 0);
     const best = Number(document.getElementById("bestVal")?.textContent?.replace(/,/g, "") || 0);
-    const isRanked = Boolean(document.getElementById("rankedBadge")?.style?.display === "inline-flex" || document.body.classList.contains("ranked-run"));
+    const isRanked = Boolean(
+      (B() && typeof B().isRankedRun === "function" && B().isRankedRun()) ||
+      document.getElementById("rankedBadge")?.classList?.contains("show") ||
+      document.body.classList.contains("ranked-run")
+    );
     const raw = Eng().computeLiveHudTelemetry(grid, { score, bestScore: best });
     const filtered = Eng().filterHudTelemetryForCompetitive(raw, { density: hudDensity, isRanked });
     if (!filtered) return;
@@ -292,12 +296,15 @@
               </button>`;
             }).join("")}
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${sh.freeRerolls > 0 ? `<button class="btn-sec" id="expShopReroll" type="button" style="padding:5px 9px;font-size:11px;">🎲 Free Reroll (${sh.freeRerolls})</button>` : ""}
               <button class="btn-sec" id="expShopShield" type="button" style="padding:5px 9px;font-size:11px;">🛡 +1 Shield (🪙 ${sh.shieldPrice})</button>
               <button class="btn-sec" id="expShopPurge" type="button" style="padding:5px 9px;font-size:11px;">✨ Purge Curse (🪙 ${sh.purgePrice})</button>
               <button class="btn" id="expShopLeave" type="button" style="padding:5px 10px;font-size:11px;">Continue →</button>
             </div>
           </div>`;
         body.querySelectorAll("[data-shop-buy]").forEach((b) => { b.onclick = () => { exp.resolveShopAction(run, "buy_relic", { relicId: b.getAttribute("data-shop-buy") }); renderView("play"); }; });
+        const rrBtn = document.getElementById("expShopReroll");
+        if (rrBtn) rrBtn.onclick = () => { exp.resolveShopAction(run, "reroll"); renderView("play"); };
         document.getElementById("expShopShield").onclick = () => { exp.resolveShopAction(run, "buy_shield"); renderView("play"); };
         document.getElementById("expShopPurge").onclick = () => { exp.resolveShopAction(run, "purge_curse"); renderView("play"); };
         document.getElementById("expShopLeave").onclick = () => { exp.resolveShopAction(run, "leave"); renderView("play"); };
@@ -673,6 +680,19 @@
       `;
       paneArena.insertBefore(card, paneArena.firstChild);
       document.getElementById("m3ArenaRp3Btn").onclick = () => openReplayV3Modal();
+      const rsSel = document.getElementById("m3GlickoRsSel");
+      const loadRsProfile = async () => {
+        const out = document.getElementById("m3ArenaOut");
+        const auth = B()?.getAuth?.();
+        const uname = auth?.name || "";
+        if (!uname || !out) return;
+        const rs = rsSel ? rsSel.value : "classic_4x4";
+        const r = await B()?.apiFetch?.(`/api/glicko/profile?name=${encodeURIComponent(uname)}&ruleset=${encodeURIComponent(rs)}`).then((x) => x.json()).catch(() => null);
+        if (r && r.ok && r.profile) {
+          out.innerHTML = `[${esc(rs)}] Rating <strong>${Math.round(r.profile.rating)}</strong> ± ${Math.round(r.profile.rd)} · Tier <strong>${esc(r.profile.tier)}</strong> · Peak ${Math.round(r.profile.peakRating)} · Top ${r.profile.percentile ?? 50}%`;
+        }
+      };
+      if (rsSel) rsSel.onchange = loadRsProfile;
       document.getElementById("m3AsyncRandomBtn").onclick = async () => {
         const out = document.getElementById("m3ArenaOut");
         const r = await B()?.apiFetch?.("/api/challenges/match_random", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modeKey: "normal", format: "score" }) }).then((x) => x.json()).catch(() => null);
@@ -745,11 +765,13 @@
       paneWs.insertBefore(card, paneWs.firstChild);
       const getSpec = () => {
         const topo = document.getElementById("m3WsTopo").value;
+        const sz = Number(document.getElementById("m3WsSize").value || 4);
         return {
           mode: topo === "rect" ? "normal" : topo,
           topology: topo,
           moveRule: topo === "hex" ? "hex6" : "slide",
-          boardSize: Number(document.getElementById("m3WsSize").value || 4),
+          boardSize: sz,
+          portalPairs: topo === "portal" ? [[[0, 1], [sz - 1, sz - 2]]] : [],
           maxMoves: Number(document.getElementById("m3WsMoves").value || 0),
         };
       };
@@ -773,10 +795,14 @@
     ensureModals();
     mountInGameHudDensity();
     enhanceModulesWithV3();
-    // Re-attach v3.0.0 cards cleanly after Evolution tab re-renders or language switches
+    // Re-attach v3.0.0 cards synchronously right after Evolution module renders (zero flicker/race)
+    if (typeof window !== "undefined" && !window.__m3ModRenderBound) {
+      window.__m3ModRenderBound = true;
+      window.addEventListener("arena:moduleRendered", () => enhanceModulesWithV3());
+    }
     const scheduleAttach = () => {
-      setTimeout(enhanceModulesWithV3, 35);
-      setTimeout(enhanceModulesWithV3, 140);
+      enhanceModulesWithV3();
+      setTimeout(enhanceModulesWithV3, 40);
     };
     const nav = document.getElementById("homeModuleNav");
     if (nav && !nav.__m3TabBound) {
@@ -792,7 +818,7 @@
     if (typeof origSwitch === "function" && !origSwitch.__m3Wrapped) {
       const wrapped = (mod) => {
         origSwitch(mod);
-        scheduleAttach();
+        enhanceModulesWithV3();
       };
       wrapped.__m3Wrapped = true;
       root.Game2048EvolutionSwitch = wrapped;

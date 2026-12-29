@@ -26,17 +26,44 @@
   // 1. UNIFIED AI AGENT REGISTRY (10 ALGORITHMS, COMMON CONTRACT)
   // =========================================================================
   const AGENT_CATALOG = Object.freeze([
-    { id: "random", name: "Random", family: "baseline", epistemicType: "simulation_stat", supportsSizes: [3, 4, 5, 6] },
-    { id: "greedy", name: "Greedy (Immediate Merge)", family: "heuristic", epistemicType: "heuristic_search", supportsSizes: [3, 4, 5, 6] },
-    { id: "expectimax", name: "Expectimax (Standard)", family: "search", epistemicType: "heuristic_search", supportsSizes: [4] },
-    { id: "expectimax_master", name: "Expectimax Master (TT/WASM)", family: "search", epistemicType: "heuristic_search", supportsSizes: [4] },
-    { id: "beam", name: "Beam-Expectimax", family: "search", epistemicType: "heuristic_search", supportsSizes: [4] },
-    { id: "monte_carlo", name: "Monte Carlo Rollout", family: "simulation", epistemicType: "simulation_stat", supportsSizes: [4] },
-    { id: "mcts", name: "UCB1-MCTS", family: "simulation", epistemicType: "simulation_stat", supportsSizes: [4] },
-    { id: "ntuple_td", name: "N-Tuple TD Value Net", family: "rl", epistemicType: "learned_value", supportsSizes: [4] },
-    { id: "hybrid_search_ntuple", name: "Hybrid Search + N-Tuple", family: "hybrid", epistemicType: "learned_value", supportsSizes: [4] },
-    { id: "ai_dna", name: "Custom AI DNA", family: "evolutionary", epistemicType: "heuristic_search", supportsSizes: [4] },
+    { id: "random", name: "Random", family: "baseline", epistemicType: "simulation_stat", supportsSizes: [3, 4, 5, 6], supportsTopologies: ["rect", "toroidal", "portal", "masked", "hex"], supportsMergeRules: ["standard", "fibonacci", "threes", "wildcard"], supportsMultiBoard: true, supportsTactics: true, supportsDynamicTerrain: true },
+    { id: "greedy", name: "Greedy (Immediate Merge)", family: "heuristic", epistemicType: "heuristic_search", supportsSizes: [3, 4, 5, 6], supportsTopologies: ["rect", "toroidal", "portal", "masked", "hex"], supportsMergeRules: ["standard", "fibonacci", "threes", "wildcard"], supportsMultiBoard: true, supportsTactics: true, supportsDynamicTerrain: true },
+    { id: "expectimax", name: "Expectimax (Standard)", family: "search", epistemicType: "heuristic_search", supportsSizes: [4], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
+    { id: "expectimax_master", name: "Expectimax Master (TT/WASM)", family: "search", epistemicType: "heuristic_search", supportsSizes: [4], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
+    { id: "beam", name: "Beam-Expectimax", family: "search", epistemicType: "heuristic_search", supportsSizes: [4], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
+    { id: "monte_carlo", name: "Monte Carlo Rollout", family: "simulation", epistemicType: "simulation_stat", supportsSizes: [3, 4, 5, 6], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
+    { id: "mcts", name: "UCB1-MCTS", family: "simulation", epistemicType: "simulation_stat", supportsSizes: [4], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
+    { id: "ntuple_td", name: "N-Tuple TD Value Net", family: "rl", epistemicType: "learned_value", supportsSizes: [4], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
+    { id: "hybrid_search_ntuple", name: "Hybrid Search + N-Tuple", family: "hybrid", epistemicType: "learned_value", supportsSizes: [4], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
+    { id: "ai_dna", name: "Custom AI DNA", family: "evolutionary", epistemicType: "heuristic_search", supportsSizes: [3, 4, 5, 6], supportsTopologies: ["rect"], supportsMergeRules: ["standard"], supportsMultiBoard: false, supportsTactics: false, supportsDynamicTerrain: false },
   ]);
+
+  function checkAgentCapability(agentId, ruleCtx = {}) {
+    const meta = AGENT_CATALOG.find((a) => a.id === agentId);
+    if (!meta) return { supported: false, reason: `Unknown agent '${agentId}'.` };
+    const size = Number(ruleCtx.boardSize || 4);
+    const topology = String(ruleCtx.topology || "rect");
+    const mergeRule = String(ruleCtx.mergeRule || "standard");
+    if (!meta.supportsSizes.includes(size)) {
+      return { supported: false, reason: `${meta.name} only supports board sizes [${meta.supportsSizes.join(",")}] (got ${size}x${size}); refusing silent fallback.` };
+    }
+    if (!meta.supportsTopologies.includes(topology)) {
+      return { supported: false, reason: `${meta.name} does not support topology '${topology}'; use Generalized Strategy AI instead.` };
+    }
+    if (!meta.supportsMergeRules.includes(mergeRule)) {
+      return { supported: false, reason: `${meta.name} does not support merge rule '${mergeRule}'.` };
+    }
+    if (ruleCtx.multiBoard && !meta.supportsMultiBoard) {
+      return { supported: false, reason: `${meta.name} is single-board bitboard/4x4 only; cannot run on Nexus multi-board state.` };
+    }
+    if (ruleCtx.tactics && !meta.supportsTactics) {
+      return { supported: false, reason: `${meta.name} does not model opponent Tactics energy/skills.` };
+    }
+    if (ruleCtx.dynamicTerrain && !meta.supportsDynamicTerrain) {
+      return { supported: false, reason: `${meta.name} does not model Dynamic World terrain cells.` };
+    }
+    return { supported: true, reason: "ok", meta };
+  }
 
   function chooseUnifiedMove(agentId, grid, budget = {}, rng = Math.random, ctx = {}) {
     const AI = AIRef();
@@ -45,17 +72,36 @@
     const NT = NTupleRef();
     const t0 = nowMs();
     const N = Array.isArray(grid) ? grid.length : 4;
+    const capCheck = checkAgentCapability(agentId, Object.assign({ boardSize: N }, ctx.ruleSpec || {}));
+    if (!capCheck.supported) {
+      return {
+        bestDir: -1,
+        unsupported: true,
+        unsupportedReason: capCheck.reason,
+        nodes: 0,
+        elapsedMs: Number((nowMs() - t0).toFixed(3)),
+        dirScores: [-Infinity, -Infinity, -Infinity, -Infinity],
+        backend: "unsupported",
+      };
+    }
+    const Eng = EngineRef();
+    const ruleSpec = Eng && typeof Eng.defaultRuleSpec === "function"
+      ? Eng.defaultRuleSpec(Object.assign({ boardSize: N }, ctx.ruleSpec || {}))
+      : Object.assign({ mode: "normal", boardSize: N }, ctx.ruleSpec || {});
     const depth = Math.max(1, Math.min(4, Number(budget.depth || 2)));
     const maxNodes = Math.max(100, Number(budget.maxNodes || 25000));
     const timeBudgetMs = Math.max(2, Number(budget.timeBudgetMs || 20));
+    const dirCount = Eng && typeof Eng.getDirCount === "function" ? Eng.getDirCount(ruleSpec) : 4;
+    const isClassic4 = N === 4 && ruleSpec.topology === "rect" && ruleSpec.mergeRule === "standard" && ruleSpec.moveRule === "slide";
     const legal = [];
-    for (let d = 0; d < 4; d++) {
-      if (Core && Core.moveMatrixPure(grid, d, "normal").moved) legal.push(d);
+    for (let d = 0; d < dirCount; d++) {
+      const mv = isClassic4 && Core ? Core.moveMatrixPure(grid, d, "normal") : (Eng ? Eng.applyMove(grid, d, ruleSpec) : { moved: false });
+      if (mv.moved) legal.push(d);
     }
-    if (!legal.length) return { bestDir: -1, nodes: 0, elapsedMs: 0, dirScores: [-Infinity, -Infinity, -Infinity, -Infinity], backend: "none" };
+    if (!legal.length) return { bestDir: -1, nodes: 0, elapsedMs: 0, dirScores: Array(dirCount).fill(-Infinity), backend: "none" };
 
     let bestDir = legal[0];
-    let dirScores = [-Infinity, -Infinity, -Infinity, -Infinity];
+    let dirScores = Array(dirCount).fill(-Infinity);
     let nodes = 0;
     let backend = "js";
 
@@ -63,92 +109,125 @@
       bestDir = legal[Math.floor(rng() * legal.length)];
       for (const d of legal) dirScores[d] = 1;
       nodes = legal.length;
+      backend = "random";
     } else if (agentId === "greedy") {
       let bestG = -1;
       for (const d of legal) {
-        const mv = Core.moveMatrixPure(grid, d, "normal");
+        const mv = isClassic4 && Core ? Core.moveMatrixPure(grid, d, "normal") : Eng.applyMove(grid, d, ruleSpec);
         dirScores[d] = mv.gained;
         nodes++;
         if (mv.gained > bestG) { bestG = mv.gained; bestDir = d; }
       }
-    } else if (agentId === "expectimax_master" && N === 4 && Wasm && Wasm.isReady && Wasm.isReady()) {
-      const r = Wasm.findBestMove(grid, { master: true, depth: Math.min(3, depth), maxNodes });
-      if (r && r.bestDir >= 0) {
-        bestDir = r.bestDir;
-        dirScores = r.dirScores || dirScores;
-        nodes = r.nodes || 1;
-        backend = "wasm";
-      }
-    } else if ((agentId === "expectimax" || agentId === "expectimax_master") && N === 4 && AI) {
-      const solver = ctx.solver || new AI.SolverEngine();
-      const r = AI.evaluateDirectionsExpectimax(grid, Math.min(2, depth), solver);
-      bestDir = r.bestDir;
-      dirScores = r.scores || r.dirScores || dirScores;
-      nodes = r.nodes || 120;
-    } else if (agentId === "beam" && N === 4 && AI && AI.chooseMoveBeam) {
-      const r = AI.chooseMoveBeam(grid, { depth: Math.min(3, depth) });
-      bestDir = r.bestDir;
-      dirScores = r.dirScores || dirScores;
-      nodes = r.nodes || 200;
-    } else if ((agentId === "monte_carlo" || agentId === "mcts") && N === 4 && AI) {
-      const rollouts = Math.max(4, Math.min(40, Math.floor(maxNodes / 400)));
-      if (agentId === "mcts" && AI.chooseMoveMCTS) {
-        const r = AI.chooseMoveMCTS(grid, { iterations: rollouts * 2, rng });
-        bestDir = r.bestDir;
-        dirScores = r.dirScores || dirScores;
-        nodes = r.nodes || rollouts * 20;
-      } else {
-        let bestAvg = -Infinity;
-        for (const d of legal) {
-          let sum = 0;
-          for (let i = 0; i < rollouts; i++) {
-            const mv = Core.moveMatrixPure(grid, d, "normal");
-            let g = mv.grid.map((row) => row.slice());
-            let sc = mv.gained;
-            AI.simSpawn4(g, rng, 0.1);
-            for (let step = 0; step < 10; step++) {
-              const ld = [0, 1, 2, 3].filter((x) => AI.simMove4(g, x).moved);
-              if (!ld.length) break;
-              const m2 = AI.simMove4(g, ld[Math.floor(rng() * ld.length)]);
-              g = m2.grid;
-              sc += m2.gained;
-              AI.simSpawn4(g, rng, 0.1);
-              nodes++;
-            }
-            sum += sc;
-            if (nowMs() - t0 > timeBudgetMs) break;
-          }
-          const avg = sum / Math.max(1, rollouts);
-          dirScores[d] = avg;
-          if (avg > bestAvg) { bestAvg = avg; bestDir = d; }
+      backend = "greedy";
+    } else if (agentId === "expectimax_master" && N === 4) {
+      let usedWasm = false;
+      if (Wasm && Wasm.isReady && Wasm.isReady()) {
+        const rw = Wasm.findBestMove(grid, { master: true, depth: Math.min(3, depth), maxNodes, timeBudgetMs });
+        if (rw && rw.bestDir >= 0) {
+          bestDir = rw.bestDir;
+          dirScores = (rw.dirScores || dirScores).map((x) => (x === null || x === undefined ? -Infinity : x));
+          nodes = Number(rw.nodes || 0);
+          backend = "wasm";
+          usedWasm = true;
         }
       }
+      if (!usedWasm && AI) {
+        const solver = ctx.solver || new AI.SolverEngine();
+        const r = typeof solver.findBestMoveMaster === "function"
+          ? solver.findBestMoveMaster(grid, { maxNodes, timeBudgetMs, fixedDepth: Math.min(3, depth) })
+          : AI.evaluateDirectionsExpectimax(grid, Math.min(3, depth), solver, { maxNodes, timeBudgetMs });
+        bestDir = r.bestDir >= 0 ? r.bestDir : legal[0];
+        const rawScores = r.scores || r.dirScores;
+        if (Array.isArray(rawScores)) {
+          dirScores = rawScores.map((x) => (x === null || x === undefined ? -Infinity : x));
+        }
+        nodes = Number(r.nodes || 0);
+        backend = "expectimax_master_js";
+      }
+    } else if (agentId === "expectimax" && N === 4 && AI) {
+      const solver = ctx.solver || new AI.SolverEngine();
+      const r = AI.evaluateDirectionsExpectimax(grid, Math.min(2, depth), solver, { maxNodes, timeBudgetMs });
+      bestDir = r.bestDir >= 0 ? r.bestDir : legal[0];
+      dirScores = (r.scores || r.dirScores || dirScores).map((x) => (x === null || x === undefined ? -Infinity : x));
+      nodes = Number(r.nodes || 0);
+      backend = "expectimax_js";
+    } else if (agentId === "beam" && N === 4 && AI && typeof AI.runBeamSearchMove === "function") {
+      const solver = ctx.solver || new AI.SolverEngine();
+      const r = AI.runBeamSearchMove(grid, 6, Math.min(3, Math.max(2, depth)), solver, { maxNodes, timeBudgetMs });
+      bestDir = r.bestDir >= 0 ? r.bestDir : legal[0];
+      dirScores = (r.dirScores || dirScores).map((x) => (x === null || x === undefined ? -Infinity : x));
+      nodes = Number(r.nodes || 0);
+      backend = "beam_expectimax";
+    } else if (agentId === "mcts" && N === 4 && AI && typeof AI.runMctsMove === "function") {
+      const rolloutsPerDir = Math.max(4, Math.min(32, Math.floor(maxNodes / 400)));
+      const r = AI.runMctsMove(grid, rolloutsPerDir, 16, rng, { maxNodes, timeBudgetMs });
+      bestDir = r.bestDir >= 0 ? r.bestDir : legal[0];
+      dirScores = (r.dirScores || dirScores).map((x) => (x === null || x === undefined ? -Infinity : x));
+      nodes = Number(r.nodes || 0);
+      backend = "ucb1_mcts";
+    } else if (agentId === "monte_carlo" && AI) {
+      const rollouts = Math.max(4, Math.min(40, Math.floor(maxNodes / 400)));
+      let bestAvg = -Infinity;
+      for (const d of legal) {
+        let sum = 0;
+        let doneR = 0;
+        for (let i = 0; i < rollouts; i++) {
+          const mv = Core.moveMatrixPure(grid, d, "normal");
+          let g = mv.grid.map((row) => row.slice());
+          let sc = mv.gained;
+          doneR++;
+          nodes++;
+          if (N === 4) AI.simSpawn4(g, rng, 0.1);
+          else {
+            const emp = [];
+            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c] === 0) emp.push([r, c]);
+            if (emp.length) { const [er, ec] = emp[Math.floor(rng() * emp.length)]; g[er][ec] = rng() < 0.1 ? 4 : 2; }
+          }
+          for (let step = 0; step < 10; step++) {
+            const ld = [0, 1, 2, 3].filter((x) => Core.moveMatrixPure(g, x, "normal").moved);
+            if (!ld.length) break;
+            const m2 = Core.moveMatrixPure(g, ld[Math.floor(rng() * ld.length)], "normal");
+            g = m2.grid;
+            sc += m2.gained;
+            nodes++;
+            if (N === 4) AI.simSpawn4(g, rng, 0.1);
+            else {
+              const emp = [];
+              for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c] === 0) emp.push([r, c]);
+              if (emp.length) { const [er, ec] = emp[Math.floor(rng() * emp.length)]; g[er][ec] = rng() < 0.1 ? 4 : 2; }
+            }
+          }
+          sum += sc;
+          if (nowMs() - t0 > timeBudgetMs) break;
+        }
+        const avg = sum / Math.max(1, doneR);
+        dirScores[d] = avg;
+        if (avg > bestAvg) { bestAvg = avg; bestDir = d; }
+      }
+      backend = "monte_carlo_rollout";
     } else if ((agentId === "ntuple_td" || agentId === "hybrid_search_ntuple") && N === 4 && NT) {
       const net = ctx.ntNet || NT.getSharedNTupleNet(true);
-      const solver = ctx.solver || (AI ? new AI.SolverEngine() : null);
       const useHybrid = agentId === "hybrid_search_ntuple";
-      const searchR = useHybrid && AI ? AI.evaluateDirectionsExpectimax(grid, 1, solver) : null;
-      let bestV = -Infinity;
-      for (const d of legal) {
-        const mv = Core.moveMatrixPure(grid, d, "normal");
-        const val = mv.gained + (net ? net.evaluateGrid(mv.grid) : 0);
-        const sArr = searchR ? (searchR.scores || searchR.dirScores) : null;
-        const hVal = sArr && typeof sArr[d] === "number" && Number.isFinite(sArr[d]) ? sArr[d] * 0.15 : 0;
-        const comb = val + hVal;
-        dirScores[d] = comb;
-        nodes += useHybrid ? 40 : 8;
-        if (comb > bestV) { bestV = comb; bestDir = d; }
+      if (useHybrid && net && typeof net.findBestMoveHybrid === "function") {
+        const rH = net.findBestMoveHybrid(grid, { maxNodes, timeBudgetMs });
+        bestDir = rH.bestDir >= 0 ? rH.bestDir : legal[0];
+        nodes = Number(rH.nodes || 0);
+        const hScores = rH.dirVals || rH.dirScores;
+        if (Array.isArray(hScores)) dirScores = hScores.map((x) => (x === null || x === undefined ? -Infinity : x));
+      } else if (net && typeof net.findBestMove === "function") {
+        const rN = net.findBestMove(grid, depth >= 2, { maxNodes, timeBudgetMs });
+        bestDir = rN.bestDir >= 0 ? rN.bestDir : legal[0];
+        nodes = Number(rN.nodes || 0);
+        const nScores = rN.dirVals || rN.dirScores;
+        if (Array.isArray(nScores)) dirScores = nScores.map((x) => (x === null || x === undefined ? -Infinity : x));
       }
       backend = useHybrid ? "hybrid_rl_search" : "ntuple_td";
-    } else if (agentId === "ai_dna" && N === 4 && AI && AI.chooseMoveWithDNA) {
-      const r = AI.chooseMoveWithDNA(grid, ctx.dnaWeights || AI.DEFAULT_DNA_WEIGHTS);
-      bestDir = r.bestDir;
-      dirScores = r.dirScores || dirScores;
-      nodes = r.nodes || 64;
-    } else if (AI && AI.chooseMoveSmartGeneral) {
-      const r = AI.chooseMoveSmartGeneral(grid, { mode: "normal" });
+    } else if (agentId === "ai_dna" && AI && typeof AI.runCustomDnaMove === "function") {
+      const r = AI.runCustomDnaMove(grid, ctx.dnaWeights || AI.DEFAULT_AI_DNA, Math.min(2, depth));
       bestDir = r.bestDir >= 0 ? r.bestDir : legal[0];
-      nodes = 16;
+      dirScores = (r.dirScores || dirScores).map((x) => (x === null || x === undefined ? -Infinity : x));
+      nodes = Number(r.nodes || 0);
+      backend = "custom_ai_dna";
     }
 
     return {
@@ -457,6 +536,7 @@
 
   const api = {
     AGENT_CATALOG,
+    checkAgentCapability,
     chooseUnifiedMove,
     computeExperimentDigest,
     createBenchmarkSession,

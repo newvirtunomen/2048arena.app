@@ -345,8 +345,8 @@
       tabsBar.appendChild(btn);
     }
 
-    // Add N-Tuple & N-Tuple Hybrid options to live AI selector
-    const algoSel = document.getElementById("aiAlgoSelect");
+    // Add N-Tuple & N-Tuple Hybrid options to live AI selector (#secretAlgoSelect)
+    const algoSel = document.getElementById("secretAlgoSelect") || document.getElementById("aiAlgoSelect");
     if (algoSel) {
       if (!algoSel.querySelector('option[value="ntuple_td"]')) {
         const opt = document.createElement("option");
@@ -769,7 +769,7 @@
     });
 
     document.getElementById("ntUseLiveBtn").addEventListener("click", () => {
-      const sel = document.getElementById("aiAlgoSelect");
+      const sel = document.getElementById("secretAlgoSelect") || document.getElementById("aiAlgoSelect");
       if (sel) { sel.value = "ntuple_hybrid"; sel.dispatchEvent(new Event("change")); }
       B() && B().showBanner(L("实盘 AI 已切换为 N-Tuple + Expectimax 混合搜索！", "Live AI switched to N-Tuple + Expectimax Hybrid!"), false);
     });
@@ -1447,7 +1447,8 @@
           document.getElementById("friendsTabList")?.classList.remove("active");
           document.getElementById("friendsTabBlocked")?.classList.remove("active");
           clubTab.classList.add("active");
-          const fl = document.getElementById("friendsList"); if (fl) fl.style.display = "none";
+          const fl = document.getElementById("friendsPaneList") || document.getElementById("friendsList"); if (fl) fl.style.display = "none";
+          const fw = document.getElementById("friendsListWrap"); if (fw) fw.style.display = "none";
           const addRow = document.getElementById("friendAddInput")?.closest("div"); if (addRow) addRow.style.display = "none";
           blockedWrap.style.display = "none";
           clubPane.style.display = "flex";

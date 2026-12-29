@@ -144,6 +144,9 @@
       else if (target === "academy") renderAcademyPane();
       else if (target === "lab") renderLabEvolutionSection();
       else if (target === "workshop") renderWorkshopPane();
+      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+        try { window.dispatchEvent(new CustomEvent("arena:moduleRendered", { detail: { modId: target } })); } catch {}
+      }
     }
 
     let activeModId = "home";
@@ -154,7 +157,7 @@
     const langSel = document.getElementById("langToggleBtn");
     if (langSel && !langSel.__evoBound) {
       langSel.__evoBound = true;
-      langSel.addEventListener("change", () => setTimeout(() => activateModule(activeModId), 20));
+      langSel.addEventListener("change", () => activateModule(activeModId));
     }
     root.Game2048EvolutionSwitch = switchMod;
     switchMod("home");
@@ -428,7 +431,7 @@
         el.querySelectorAll("[data-cup-seed]").forEach((btn) => {
           btn.onclick = () => {
             const sd = btn.getAttribute("data-cup-seed");
-            b.startSeededRun ? b.startSeededRun("normal", sd) : launchModeById("normal");
+            b.startModeWithSeed ? b.startModeWithSeed("normal", 4, sd) : launchModeById("normal");
           };
         });
       }).catch(() => {});
@@ -436,6 +439,7 @@
       b.apiFetch("/api/challenges").then((x) => x.json()).then((d) => {
         const el = document.getElementById("evoAsyncList");
         if (!el || !d || !d.ok) return;
+        const chMap = new Map((d.challenges || []).map((c) => [c.code, c]));
         el.innerHTML = (d.challenges || []).slice(0, 5).map((c) => `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;padding:5px 7px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border);">
             <div><strong>${esc(c.code)}</strong> · ${esc(c.challenger)} (${c.challengerScore}) <span class="lb-mode-tag">${esc(c.status)}</span></div>
@@ -445,8 +449,10 @@
         el.querySelectorAll("[data-accept-ch]").forEach((btn) => {
           btn.onclick = () => {
             const cd = btn.getAttribute("data-accept-ch");
-            b.showBanner(`Async Ghost Challenge ${cd} active — ghost milestones track your pace without revealing future spawns!`, false);
-            launchModeById("normal");
+            const ch = chMap.get(cd);
+            b.showBanner(`Async Ghost Challenge ${cd} active (Seed: ${ch?.seed || "SHARED"}) — ghost milestones track your pace without revealing future spawns!`, false);
+            if (ch && ch.seed && b.startModeWithSeed) b.startModeWithSeed(ch.modeKey || "normal", ch.boardSize || 4, ch.seed);
+            else launchModeById("normal");
           };
         });
       }).catch(() => {});
@@ -1102,11 +1108,19 @@
         const r = await B()?.apiFetch?.("/api/replay/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ seed: desc.seed, modeKey: desc.mode || "normal", boardSize: desc.boardSize || 4, events: desc.events || [], claimedScore: desc.finalScore || tl.finalScore, claimedMaxTile: desc.finalMaxTile || tl.finalMaxTile }),
+          body: JSON.stringify({
+            seed: desc.seed,
+            mode: desc.mode || "normal",
+            boardSize: desc.boardSize || 4,
+            initialBoard: desc.initialBoard || desc.initialGrid || null,
+            events: desc.events || [],
+            finalScore: desc.finalScore ?? tl.finalScore,
+            finalMaxTile: desc.finalMaxTile ?? tl.finalMaxTile,
+          }),
         }).then((x) => x.json()).catch(() => null);
         document.getElementById("rp2SrvOut").textContent = r && r.ok
-          ? `Server Verification: verified=${r.verified} (replayed score=${r.replay?.finalScore}, digest=${r.replay?.digest})`
-          : "Server verification unavailable offline.";
+          ? `Server Verification: verified=${r.verified} (replayed score=${r.replay?.score ?? r.replay?.finalScore ?? tl.finalScore}, id=${r.replay?.id || r.replay?.digest || "local"})`
+          : `Server verification unavailable: ${r?.error || "offline"}`;
       };
     };
     draw();
@@ -1125,6 +1139,7 @@
         <button class="btn-sec" id="accTabNotif" type="button" style="padding:4px 9px;font-size:11px;">🔔 Notifications</button>
         <button class="btn-sec" id="accTabPriv" type="button" style="padding:4px 9px;font-size:11px;">🔒 Privacy & Devices</button>
         <button class="btn-sec" id="accTabSync" type="button" style="padding:4px 9px;font-size:11px;">☁ Offline Queue</button>
+        <button class="btn-sec" id="accTabMe" type="button" style="padding:4px 9px;font-size:11px;">⚙ Themes & Settings</button>
       </div>
       <div id="accCenterContent" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
     `;
@@ -1229,11 +1244,27 @@
 
     document.getElementById("accTabData").onclick = () => renderData("manual");
     document.getElementById("accTabNotif").onclick = renderNotif;
+    const renderMeSettings = () => {
+      const box = document.getElementById("accCenterPane");
+      if (!box) return;
+      box.innerHTML = "";
+      const mePane = document.getElementById("modPaneMe");
+      if (mePane) {
+        mePane.classList.add("active");
+        mePane.style.display = "block";
+        box.appendChild(mePane);
+      } else {
+        box.innerHTML = `<div class="share-tip">Settings pane ready.</div>`;
+      }
+    };
     document.getElementById("accTabPriv").onclick = renderPriv;
     document.getElementById("accTabSync").onclick = renderSync;
+    const meTabBtn = document.getElementById("accTabMe");
+    if (meTabBtn) meTabBtn.onclick = renderMeSettings;
     if (initialTab === "accTabNotif") renderNotif();
     else if (initialTab === "accTabPriv") renderPriv();
     else if (initialTab === "accTabSync") renderSync();
+    else if (initialTab === "accTabMe") renderMeSettings();
     else renderData("manual");
     document.getElementById("accountCenterModal").classList.add("open");
   }
@@ -1255,13 +1286,21 @@
     if (l === "academy:endgames") return root.Game2048Ecosystem?.openAcademyModal?.("acadTabEndgames");
     if (l === "arena:pvp") return B()?.openModal?.("pvpModal");
     if (l === "arena:async") return root.Game2048EvolutionSwitch?.("arena");
-    if (l.startsWith("strategic:")) return root.Game2048Ecosystem?.launchStrategicMode?.(l.slice(10));
+    if (l.startsWith("strategic:")) {
+      const sidMap = { cross_mask: "masked_cross", finite_deck: "finite_seq" };
+      const rawSid = l.slice(10);
+      return root.Game2048Ecosystem?.launchStrategicMode?.(sidMap[rawSid] || rawSid);
+    }
     if (l.startsWith("builtin:")) {
       const bm = l.slice(8);
       if (bm === "normal") { document.getElementById("startNormalBtn")?.click(); return; }
       if (bm === "daily") { document.getElementById("startDailyBtn")?.click(); return; }
       if (bm === "blitz") { document.getElementById("startBlitzBtn")?.click(); return; }
       if (bm === "speeddeath") { document.getElementById("startSpeedDeathBtn")?.click(); return; }
+      if (bm === "master3" || bm === "master5" || bm === "master6") {
+        const sz = bm === "master3" ? 3 : (bm === "master5" ? 5 : 6);
+        if (B()?.startModeWithSeed) { B().startModeWithSeed("master", sz, ""); return; }
+      }
       const pill = document.querySelector(`[data-arcade-mode="${bm}"]`);
       if (pill) { pill.click(); return; }
       document.getElementById("startNormalBtn")?.click();

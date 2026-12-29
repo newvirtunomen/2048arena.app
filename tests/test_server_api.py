@@ -1422,8 +1422,8 @@ def run_tests():
                     c_ser1, _, b_ser1 = req("/api/series/create", method="POST", body={"playerB": "GlickoTwo", "bestOf": 3, "modeKey": "normal"}, headers={"X-Session-Token": gtok1})
                     ser_id = json.loads(b_ser1)["series"]["id"]
                     assert c_ser1 == 200 and len(json.loads(b_ser1)["series"]["seeds"]) == 3
-                    req("/api/series/record", method="POST", body={"seriesId": ser_id, "scoreA": 9000, "scoreB": 4000})
-                    c_ser2, _, b_ser2 = req("/api/series/record", method="POST", body={"seriesId": ser_id, "scoreA": 8500, "scoreB": 5000})
+                    req("/api/series/record", method="POST", body={"seriesId": ser_id, "scoreA": 9000, "scoreB": 4000}, headers={"X-Session-Token": gtok1})
+                    c_ser2, _, b_ser2 = req("/api/series/record", method="POST", body={"seriesId": ser_id, "scoreA": 8500, "scoreB": 5000}, headers={"X-Session-Token": gtok1})
                     assert c_ser2 == 200 and json.loads(b_ser2)["series"]["status"] == "finished" and json.loads(b_ser2)["series"]["winner"] == "GlickoOne"
                     # Tournament register + settle + archive lifecycle
                     c_tc2, _, b_tc2 = req("/api/tournaments/create", method="POST", body={"title": "Lifecycle Cup", "creator": "GlickoOne", "modeKey": "normal"})

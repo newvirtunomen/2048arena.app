@@ -1767,12 +1767,22 @@ class GameHandler(SimpleHTTPRequestHandler):
     def send_gzip_html(self, file_path, head_only=False):
         self.send_gzip_static(file_path, "text/html; charset=utf-8", "no-cache", head_only=head_only)
 
+    def list_directory(self, path):
+        self.send_error(403, "Directory listing disabled")
+        return None
+
     def read_json_body(self, max_bytes=16384):
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > max_bytes:
             return None
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8"))
+
+    def read_json_dict(self, max_bytes=16384):
+        data = self.read_json_body(max_bytes=max_bytes)
+        if not isinstance(data, dict):
+            raise ValueError("JSON body must be an object within size limit")
+        return data
 
     def _is_blocked_http_path(self, parsed_path):
         clean_path = parsed_path.lstrip("/")
@@ -2403,7 +2413,10 @@ class GameHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/expedition/leaderboard":
             qs = parse_qs(parsed.query)
             md = (qs.get("mode", ["standard"])[0] or "standard").strip()
-            asc = int((qs.get("ascension", ["-1"])[0] or "-1").strip())
+            try:
+                asc = int((qs.get("ascension", ["-1"])[0] or "-1").strip())
+            except ValueError:
+                asc = -1
             self.send_json(200, {"ok": True, "mode": md, "entries": DB.list_expedition_leaderboard(mode=md, ascension=asc)})
             return
 
@@ -3492,6 +3505,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             DB.delete_user_blocks(key)
             DB.delete_cloud_saves(key)
             DB.delete_user_identities(key)
+            DB.delete_user_all_v2_v3_data(key)
             DB.record_security_event("account_deleted", actor=deleted_name, ip=self.get_client_ip(), detail="User-initiated permanent deletion")
 
             all_threads = load_json(FRIEND_MSG_FILE, {})
@@ -6595,7 +6609,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         return user_key
 
     def handle_replay_verify_post(self):
-        idem_key = (self.headers.get("X-Idempotency-Key") or "").strip()[:80]
+        idem_key = (self.headers.get("Idempotency-Key") or self.headers.get("X-Idempotency-Key") or "").strip()[:80]
         if idem_key:
             cached = DB.get_idempotent_response(idem_key, "/api/replay/verify")
             if cached:
@@ -6662,10 +6676,12 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200, {"ok": True, "series": ser})
 
     def handle_series_record_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Authentication required to record series game"})
+            return
         try:
-            payload = self.read_json_body()
-            if not isinstance(payload, dict):
-                raise ValueError("Invalid body")
+            payload = self.read_json_dict()
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
@@ -7196,14 +7212,20 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200, res)
 
     def handle_glicko_ruleset_match_post(self):
+        if not self.check_rate_limit("glicko_rs", 30):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         uk = self._require_authed_user_key()
         if not uk:
             self.send_json(401, {"ok": False, "error": "请先登录"})
             return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict()
+            score_val = float(payload.get("score", 0.5))
+            if not (0.0 <= score_val <= 1.0):
+                raise ValueError("Score out of range")
         except Exception:
-            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            self.send_json(400, {"ok": False, "error": "Invalid JSON or score"})
             return
         name_a = self._get_profile_display_name(uk)
         name_b = str(payload.get("opponent") or "").strip()[:24]
@@ -7215,7 +7237,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             ruleset=payload.get("ruleset", "classic_4x4"),
             key_a=uk, name_a=name_a,
             key_b=name_b.lower(), name_b=name_b,
-            score_a=float(payload.get("score", 0.5)),
+            score_a=score_val,
         )
         if res.get("duplicate"):
             self.send_json(409, res)
@@ -7223,8 +7245,11 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200 if res.get("ok") else 400, res)
 
     def handle_challenge_match_random_post(self):
+        if not self.check_rate_limit("challenge_rand", 30):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict()
         except Exception:
             payload = {}
         uk = self._require_authed_user_key() or str(payload.get("guestId") or "guest").strip().lower()[:32]
@@ -7237,8 +7262,11 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200, res)
 
     def handle_verify_board_state_post(self):
+        if not self.check_rate_limit("verify_board", 60):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict()
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
@@ -7251,8 +7279,11 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200, {"ok": True, **res})
 
     def handle_expedition_submit_post(self):
+        if not self.check_rate_limit("exp_submit", 25):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict()
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
@@ -7274,12 +7305,15 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200, {"ok": True, "run": res})
 
     def handle_workshop_v3_publish_post(self):
+        if not self.check_rate_limit("ws3_pub", 15):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         uk = self._require_authed_user_key()
         if not uk:
             self.send_json(401, {"ok": False, "error": "请先登录"})
             return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict(max_bytes=32768)
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
@@ -7301,34 +7335,43 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200 if res.get("ok") else 400, res)
 
     def handle_workshop_v3_rate_post(self):
+        if not self.check_rate_limit("ws3_rate", 30):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         uk = self._require_authed_user_key()
         if not uk:
             self.send_json(401, {"ok": False, "error": "请先登录"})
             return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict()
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
         res = DB.rate_workshop_rule_v3(payload.get("ruleId", ""), uk, payload.get("stars", 5))
-        self.send_json(200, res)
+        self.send_json(200 if res.get("ok") else 404, res)
 
     def handle_workshop_v3_subscribe_post(self):
+        if not self.check_rate_limit("ws3_sub", 30):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         uk = self._require_authed_user_key()
         if not uk:
             self.send_json(401, {"ok": False, "error": "请先登录"})
             return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict()
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
         res = DB.subscribe_workshop_rule_v3(payload.get("ruleId", ""), uk, bool(payload.get("subscribe", True)))
-        self.send_json(200, res)
+        self.send_json(200 if res.get("ok") else 404, res)
 
     def handle_ai_tournament_post(self):
+        if not self.check_rate_limit("ai_tourn", 15):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict(max_bytes=65536)
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
@@ -7344,12 +7387,15 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200, res)
 
     def handle_profile_growth_sync_post(self):
+        if not self.check_rate_limit("growth_sync", 30):
+            self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
         uk = self._require_authed_user_key()
         if not uk:
             self.send_json(401, {"ok": False, "error": "请先登录"})
             return
         try:
-            payload = self.read_json_body()
+            payload = self.read_json_dict()
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return

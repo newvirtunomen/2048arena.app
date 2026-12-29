@@ -181,8 +181,9 @@
       const monoPct = computeMonotonicityPct(after);
       const inCorner = isMaxInCorner(after);
       const risk = classifyRisk(empAfter, mergesAfter, inCorner);
-      const searchVal = searchRes && Array.isArray(searchRes.dirScores) && Number.isFinite(searchRes.dirScores[d])
-        ? Math.round(searchRes.dirScores[d])
+      const sArr = searchRes ? (searchRes.scores || searchRes.dirScores) : null;
+      const searchVal = Array.isArray(sArr) && Number.isFinite(sArr[d])
+        ? Math.round(sArr[d])
         : null;
       let ntVal = null;
       if (ntNet && typeof ntNet.evaluateGrid === "function") {
@@ -252,7 +253,8 @@
 
       if (ai && ai.evaluateDirectionsExpectimax) {
         const res = ai.evaluateDirectionsExpectimax(f.grid, 1);
-        if (res && res.bestDir >= 0 && Array.isArray(res.dirScores)) {
+        const dScores = res ? (res.scores || res.dirScores) : null;
+        if (res && res.bestDir >= 0 && Array.isArray(dScores)) {
           checked++;
           const played = nxt ? Number(nxt.dir) : -1;
           if (played === res.bestDir) {
@@ -260,8 +262,8 @@
             if (nxt && nxt.delta >= 64 && bestMoves.length < 3) {
               bestMoves.push({ step: i + 1, dir: played, delta: nxt.delta, score: nxt.score });
             }
-          } else if (played >= 0 && Number.isFinite(res.dirScores[played]) && Number.isFinite(res.dirScores[res.bestDir])) {
-            const gap = res.dirScores[res.bestDir] - res.dirScores[played];
+          } else if (played >= 0 && Number.isFinite(dScores[played]) && Number.isFinite(dScores[res.bestDir])) {
+            const gap = dScores[res.bestDir] - dScores[played];
             if (gap > 2500) {
               blunders++;
               if (keyBlunders.length < 5) {
