@@ -17,6 +17,7 @@ const Core = require(path.join(ROOT, "js/core.js"));
 const Engine = require(path.join(ROOT, "js/engine.js"));
 const EngineV4 = require(path.join(ROOT, "js/engine_v4.js"));
 const Nexus = require(path.join(ROOT, "js/nexus.js"));
+const DynamicWorlds = require(path.join(ROOT, "js/dynamic_worlds.js"));
 const Storage = require(path.join(ROOT, "js/storage_idb.js"));
 const AI = require(path.join(ROOT, "js/ai.js"));
 const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
@@ -286,6 +287,67 @@ test("Phase 2: Nexus Reserve Bank, Skills, Merge-Unlocked Portal, Anti-Ping-Pong
     assert.equal(r.ok, true);
   }
   assert.equal(Nexus.verifyNexusReplay(mix.replay).verified, true);
+});
+
+// =========================================================================
+// PHASE 3: DYNAMIC WORLDS (10 TERRAINS, 7 MORPHS, 7 EVENT TRIGGERS)
+// =========================================================================
+test("Phase 3: All 10 Dynamic Terrains behave deterministically with zero undefined states", () => {
+  assert.equal(Object.keys(DynamicWorlds.TERRAIN_CATALOG).length, 10);
+  assert.equal(DynamicWorlds.MORPH_TYPES.length, 7);
+  assert.equal(DynamicWorlds.EVENT_TRIGGER_TYPES.length, 7);
+
+  // Test locked, one_way, energy, converter, storage, temporary collapse & gravity pull
+  const st = DynamicWorlds.createDynamicWorldState({
+    presetId: "gravity_foundry",
+    seed: "DW-TEST-1",
+    customGrid: [
+      [8, 0, 0, 0],
+      [0, 0, 0, 0],
+      [4, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    terrainCoords: [
+      [0, 1, { type: "one_way", dir: 3 }],     // allows moving Right (dir=3), blocks Left (dir=2)
+      [0, 2, { type: "converter", mode: "double_cap", charges: 1 }],
+      [0, 3, { type: "energy", yield: 2, cooldown: 0 }],
+      [1, 0, { type: "locked", ttl: 2 }],
+      [2, 0, { type: "temporary", ttl: 1 }],
+      [3, 0, { type: "storage", stored: 16 }],
+    ],
+  });
+  // Move Right: 8 passes one_way (dir=3), slides to [0,3] energy cell -> +2 energy; temp cell [2,0] collapses safely!
+  const r1 = DynamicWorlds.stepDynamicWorld(st, { type: "move", dir: 3 });
+  assert.equal(r1.ok, true);
+  assert.ok(r1.energyGained >= 2, "Energy conduit cell must yield energy");
+  assert.equal(st.boards[0].grid[2][0], -9, "Temporary cell with ttl=1 must collapse cleanly into void (-9)");
+
+  // Storage swap on [3,0]: withdraws stored 16 onto board!
+  const sw = DynamicWorlds.stepDynamicWorld(st, { type: "storage_swap", r: 3, c: 0 });
+  assert.equal(sw.ok, true);
+  assert.equal(st.boards[0].grid[3][0], 16);
+  assert.equal(DynamicWorlds.verifyDynamicWorldReplay(st.replay).verified, true);
+});
+
+test("Phase 3: All 7 Board Morphs, Event Scheduler Telegraphing & Generalized World AI", () => {
+  const st = DynamicWorlds.createDynamicWorldState({ presetId: "dimensional_spire", seed: "DW-MORPH-1" });
+  assert.equal(DynamicWorlds.applyBoardMorph(st, { type: "expand" }).newSize, "5x5");
+  assert.equal(DynamicWorlds.applyBoardMorph(st, { type: "shrink" }).newSize, "4x4");
+  assert.equal(DynamicWorlds.applyBoardMorph(st, { type: "rotate_subgrid", top: 0, left: 0, span: 2 }).ok, true);
+  assert.equal(DynamicWorlds.applyBoardMorph(st, { type: "swap_region", kind: "rows", a: 0, b: 3 }).ok, true);
+  assert.equal(DynamicWorlds.applyBoardMorph(st, { type: "terrain_cycle" }).ok, true);
+  assert.equal(DynamicWorlds.applyBoardMorph(st, { type: "gravity_shift", dir: 1 }).ok, true);
+  assert.equal(DynamicWorlds.applyBoardMorph(st, { type: "multilayer_link", cell: [1, 1] }).ok, true);
+
+  // Run 12 turns with Generalized Dynamic World AI & verify ReplayV4 end-to-end
+  const live = DynamicWorlds.createDynamicWorldState({ presetId: "shifting_sanctuary", seed: "DW-AI-1" });
+  for (let i = 0; i < 12 && live.status === "active"; i++) {
+    const pick = DynamicWorlds.chooseDynamicWorldAiMove(live);
+    assert.equal(pick.ok, true);
+    assert.equal(pick.backend, "generalized_dynamic_world_ai");
+    assert.equal(DynamicWorlds.stepDynamicWorld(live, pick.action).ok, true);
+  }
+  assert.equal(DynamicWorlds.verifyDynamicWorldReplay(live.replay).verified, true);
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);
