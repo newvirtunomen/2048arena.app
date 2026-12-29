@@ -2588,6 +2588,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             if old_key != new_key:
                 DB.rename_session_user(old_key, new_key)
                 DB.rename_cloud_saves(old_key, new_key)
+                DB.rename_user_blocks(old_key, new_key)
 
             # Migrate friend chat threads & sender names
             all_threads = load_json(FRIEND_MSG_FILE, {})
@@ -3033,7 +3034,24 @@ class GameHandler(SimpleHTTPRequestHandler):
                 self.send_json(400, {"ok": False, "error": "屏蔽目标无效"})
                 return
             DB.set_user_block(key, target.lower(), blocked=(action == "block"))
-        self.send_json(200, {"ok": True, "blockedUsers": DB.list_blocked_users(key)})
+        blocked_keys = DB.list_blocked_users(key)
+        blocked_profiles = []
+        with LOCK:
+            profs_map = load_json(PROFILE_FILE, {})
+            if not isinstance(profs_map, dict):
+                profs_map = {}
+            for bk in blocked_keys:
+                pr = profs_map.get(bk) if isinstance(profs_map.get(bk), dict) else None
+                blocked_profiles.append({
+                    "key": bk,
+                    "name": (pr.get("name") if pr else "") or bk,
+                    "avatar": (pr.get("avatar") if pr else "") or "tile2048",
+                })
+        self.send_json(200, {
+            "ok": True,
+            "blockedUsers": blocked_keys,
+            "blockedProfiles": blocked_profiles,
+        })
 
     def handle_feedback_post(self):
         try:
@@ -3180,7 +3198,15 @@ class GameHandler(SimpleHTTPRequestHandler):
                 "reply": build_local_faq_reply(last_user_msg),
             })
 
-    def enrich_friends_list(self, friend_names, profiles, lb_entries):
+    def enrich_friends_list(self, friend_names, profiles, lb_entries, blocked_set=None):
+        blocked_lower = set(blocked_set or set())
+        now = time.time()
+        online_keys = set()
+        for r in LIVE_GAMES.values():
+            if now - float(r.get("updatedAt", 0)) <= LIVE_ROOM_TTL:
+                rn = str(r.get("name", "")).strip().lower()
+                if rn:
+                    online_keys.add(rn)
         lb_best = {}
         for e in lb_entries:
             k = str(e.get("name", "")).strip().lower()
@@ -3205,8 +3231,12 @@ class GameHandler(SimpleHTTPRequestHandler):
             best_tile = 2
             display_name = fname
             games = 0
+            avatar = "tile2048"
+            elo = 1200
             if prof:
                 display_name = prof.get("name", fname)
+                avatar = prof.get("avatar", "tile2048") or "tile2048"
+                elo = int(prof.get("elo", 1200) or 1200)
                 pdata = prof.get("data", {})
                 best_score = max(best_score, int(pdata.get("bestScore", 0)))
                 best_tile = max(best_tile, int(pdata.get("bestTile", 2)))
@@ -3218,11 +3248,16 @@ class GameHandler(SimpleHTTPRequestHandler):
                 best_tile = max(best_tile, lb["bestTile"])
             result.append({
                 "name": display_name,
+                "avatar": avatar,
                 "bestScore": best_score,
                 "bestTile": best_tile,
                 "games": games,
+                "elo": elo,
+                "online": key in online_keys,
+                "isBlocked": key in blocked_lower,
+                "hasAccount": bool(prof),
             })
-        result.sort(key=lambda x: (-x["bestScore"], -x["bestTile"]))
+        result.sort(key=lambda x: (int(x["isBlocked"]), -int(x["online"]), -x["bestScore"], -x["bestTile"]))
         return result
 
     def handle_friends_post(self):
@@ -3265,13 +3300,22 @@ class GameHandler(SimpleHTTPRequestHandler):
             friends = prof.get("friends")
             if not isinstance(friends, list):
                 friends = []
+            my_blocked = set(DB.list_blocked_users(key))
 
             if action == "add":
                 if not target:
                     self.send_json(400, {"ok": False, "error": "请输入好友昵称"})
                     return
+                ok_tn, clean_target, err_tn = moderation.validate_nickname(target)
+                if not ok_tn:
+                    self.send_json(400, {"ok": False, "error": err_tn})
+                    return
+                target = clean_target
                 if target.lower() == key:
                     self.send_json(400, {"ok": False, "error": "不能添加自己为好友哦"})
+                    return
+                if target.lower() in my_blocked:
+                    self.send_json(409, {"ok": False, "error": "你已拉黑该玩家，请先在屏蔽名单中解除拉黑再添加好友"})
                     return
                 if all(str(f).lower() != target.lower() for f in friends):
                     friends.append(target)
@@ -3284,8 +3328,13 @@ class GameHandler(SimpleHTTPRequestHandler):
                 profiles[key] = prof
                 save_json(PROFILE_FILE, profiles)
 
-            enriched = self.enrich_friends_list(friends, profiles, lb_entries)
-            self.send_json(200, {"ok": True, "mode": "account", "friends": enriched})
+            enriched = self.enrich_friends_list(friends, profiles, lb_entries, blocked_set=my_blocked)
+            self.send_json(200, {
+                "ok": True,
+                "mode": "account",
+                "friends": enriched,
+                "blockedUsers": sorted(my_blocked),
+            })
 
     def handle_friend_chat_post(self):
         try:
@@ -3346,7 +3395,15 @@ class GameHandler(SimpleHTTPRequestHandler):
                 all_threads[thread_key] = msgs
                 save_json(FRIEND_MSG_FILE, all_threads)
 
-            self.send_json(200, {"ok": True, "peer": peer, "messages": msgs[-80:]})
+            blocked_by_me = peer_key in set(DB.list_blocked_users(key))
+            blocked_by_peer = key in set(DB.list_blocked_users(peer_key))
+            self.send_json(200, {
+                "ok": True,
+                "peer": peer,
+                "messages": msgs[-80:],
+                "blockedByMe": blocked_by_me,
+                "blockedByPeer": blocked_by_peer,
+            })
 
     def prune_live_games_locked(self, now):
         expired = [rid for rid, r in LIVE_GAMES.items() if now - r["updatedAt"] > LIVE_ROOM_TTL]

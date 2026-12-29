@@ -699,6 +699,13 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(baseKeys.length >= 676, `Expected 676+ 6-language i18n keys after community/bot merge, got ${baseKeys.length}`);
   assert.ok(fs.existsSync(path.join(projDir, "scripts", "pull_issues.py")), "scripts/pull_issues.py must exist");
   console.log("[PASS] 34. Unified AI Support + Telegram Community Group & Feedback Bot (0 Human Support polling, 676x6 i18n) verified");
+
+  // 35. Friends/Account Unblock Audit & 7 Upgraded Arcade Modes (Gravity Flip, Mirror x1.6+Anchor, Fever Overdrive, Goal Sweep, BlackHole Supernova, Fog Torchlight, Gold Chain)
+  assert.ok(html.includes('id="friendsTabBlocked"') && html.includes('id="friendsBlockedListWrap"') && html.includes('function syncDmBlockBtnUI()') && html.includes('function syncAuthModalAccountState()') && html.includes('clearAccountScopedCaches'), "Friends Blocked tab, live Block/Unblock toggle & account state cleanup must exist");
+  assert.ok(!html.includes('fetch("/api/auth/logout"'), "Logout must use apiFetch (never raw fetch) so Capacitor Android revokes server sessions");
+  assert.ok(html.includes('function triggerGravityManualFlip()') && html.includes('function triggerMirrorAnchor()') && html.includes('state.feverTier') && html.includes('state.goalStreak') && html.includes('state.bhMass') && html.includes('state.goldStreak') && html.includes('wasBlindFog'), "All 7 upgraded arcade mode active mechanics must exist");
+  assert.ok(baseKeys.length >= 679, `Expected 679+ 6-language i18n keys, got ${baseKeys.length}`);
+  console.log("[PASS] 35. Friends/Account Block-Unblock Audit & 7 Upgraded Arcade Modes (679x6 i18n, 0 missing) verified");
 }
 
 console.log("ALL_ENGINE_TESTS_PASSED");

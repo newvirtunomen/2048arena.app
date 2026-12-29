@@ -1603,7 +1603,7 @@
     </div>
   </div>
 
-  <!-- 11. Friends Modal -->
+  <!-- 11. Friends & Blocked Users Modal -->
   <div class="modal-backdrop" id="friendsModal">
     <div class="modal-dialog">
       <div class="modal-head">
@@ -1611,18 +1611,31 @@
         <button class="modal-close" data-close="friendsModal">×</button>
       </div>
 
-      <div class="lb-submit-bar">
-        <input class="lb-input" id="friendAddInput" type="text" maxlength="16" placeholder="输入好友昵称添加..." data-i18n-placeholder="friendAddPh" />
-        <button class="btn" id="friendAddBtn" type="button" style="flex-shrink:0;">添加好友</button>
+      <div class="lb-tabs" style="grid-template-columns:1fr 1fr;">
+        <button class="lb-tab active" id="friendsTabList" type="button" data-i18n="friendsTabList">我的好友</button>
+        <button class="lb-tab" id="friendsTabBlocked" type="button"><span data-i18n="friendsTabBlocked">屏蔽名单</span> <span id="friendsBlockedCountBadge"></span></button>
       </div>
-      <div class="lb-submit-bar" style="margin-top:4px;">
-        <input class="lb-input" id="playerSearchInput" type="text" maxlength="16" placeholder="全服搜玩家（留空看活跃榜单玩家）..." data-i18n-placeholder="playerSearchPh" />
-        <button class="btn-sec" id="playerSearchBtn" type="button" style="flex-shrink:0;">全服搜索</button>
-      </div>
-      <div id="playerSearchResults" style="display:none;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;padding:6px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);"></div>
-      <div class="share-tip" id="friendsTip" style="text-align:left;min-height:14px;"></div>
 
-      <div class="save-slot-list" id="friendsListWrap" style="max-height:44vh;overflow-y:auto;"></div>
+      <div id="friendsPaneList" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="lb-submit-bar">
+          <input class="lb-input" id="friendAddInput" type="text" maxlength="16" placeholder="输入好友昵称添加..." data-i18n-placeholder="friendAddPh" />
+          <button class="btn" id="friendAddBtn" type="button" style="flex-shrink:0;">添加好友</button>
+        </div>
+        <div class="lb-submit-bar" style="margin-top:0;">
+          <input class="lb-input" id="playerSearchInput" type="text" maxlength="16" placeholder="全服搜玩家（留空看活跃榜单玩家）..." data-i18n-placeholder="playerSearchPh" />
+          <button class="btn-sec" id="playerSearchBtn" type="button" style="flex-shrink:0;">全服搜索</button>
+        </div>
+        <div id="playerSearchResults" style="display:none;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;padding:6px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);"></div>
+        <div class="share-tip" id="friendsTip" style="text-align:left;min-height:14px;margin:0;"></div>
+
+        <div class="save-slot-list" id="friendsListWrap" style="max-height:42vh;overflow-y:auto;"></div>
+      </div>
+
+      <div id="friendsPaneBlocked" style="display:none;flex-direction:column;gap:8px;">
+        <div style="font-size:12px;color:var(--text-muted);line-height:1.45;" data-i18n="friendsBlockedIntro">已屏蔽玩家的广场留言与私聊会被自动隐藏，随时可在此一键取消拉黑。</div>
+        <div class="save-slot-list" id="friendsBlockedListWrap" style="max-height:44vh;overflow-y:auto;"></div>
+        <div class="share-tip" id="friendsBlockedTip" style="text-align:left;min-height:14px;margin:0;"></div>
+      </div>
 
       <div class="modal-actions" style="flex-wrap:wrap;">
         <button class="btn-sec" id="friendsOpenPlazaBtn" type="button">玩家广场</button>
@@ -3864,9 +3877,13 @@
         const [r, c] = empties[Math.floor(rand() * empties.length)];
         const prob4 = Math.max(0, Math.min(0.5, Number(state.spawn4Prob ?? 0.1)));
         const isFib = isFibonacciRuleActive();
-        const minFloor = (state.gameMode === "roguelike" && (state.rogueMinSpawn || 2) >= 4)
+        let minFloor = (state.gameMode === "roguelike" && (state.rogueMinSpawn || 2) >= 4)
           ? Math.max(4, Number(state.rogueMinSpawn || 4))
           : 2;
+        if (state.gameMode === "goldenrush" && state.goldAuraNext) {
+          minFloor = Math.max(minFloor, 4);
+          state.goldAuraNext = false;
+        }
         const curIdx = Number(state.spawnIndex || 0);
         let val;
         if (typeof rand.nextSpawnValue === "function") {
@@ -3932,20 +3949,32 @@
           itemBestMilestone: state.itemBestMilestone || 512,
           gravityDir: state.gravityDir ?? 1,
           gravityCountdown: state.gravityCountdown ?? 6,
+          gravityCharge: state.gravityCharge || 0,
+          gravityCascades: state.gravityCascades || 0,
           goalStageIdx: state.goalStageIdx || 0,
+          goalStreak: state.goalStreak || 0,
+          goalStageStartMove: state.goalStageStartMove || 0,
           fogRadarCharges: state.fogRadarCharges ?? 2,
           feverCharge: state.feverCharge || 0,
           feverLeft: state.feverLeft || 0,
+          feverTier: state.feverTier || 0,
+          feverExtends: state.feverExtends || 0,
           mirrorInverted: Boolean(state.mirrorInverted),
           mirrorCountdown: state.mirrorCountdown ?? 6,
+          mirrorMerges: state.mirrorMerges || 0,
+          mirrorAnchors: state.mirrorAnchors || 0,
           iceCountdown: state.iceCountdown ?? 7,
           bhCountdown: state.bhCountdown ?? 8,
           bhTurnsLeft: state.bhTurnsLeft || 0,
           bhAbsorbed: state.bhAbsorbed || 0,
+          bhMass: state.bhMass || 0,
+          bhCycleCount: state.bhCycleCount || 0,
           surgeTier: state.surgeTier || 0,
           surgePulseCharge: state.surgePulseCharge || 0,
-          goldCountdown: state.goldCountdown ?? 9,
+          goldCountdown: state.goldCountdown ?? 6,
           goldenHits: state.goldenHits || 0,
+          goldStreak: state.goldStreak || 0,
+          goldAuraNext: Boolean(state.goldAuraNext),
           quantumCountdown: state.quantumCountdown ?? 10,
           quantumLeaps: state.quantumLeaps || 0,
           magnetCountdown: state.magnetCountdown ?? 8,
@@ -3986,21 +4015,33 @@
         if (elBoardStage) elBoardStage.classList.remove("item-target-mode");
         state.gravityDir = Number(ms.gravityDir ?? 1);
         state.gravityCountdown = Number(ms.gravityCountdown ?? 6);
+        state.gravityCharge = Number(ms.gravityCharge || 0);
+        state.gravityCascades = Number(ms.gravityCascades || 0);
         state.goalStageIdx = Number(ms.goalStageIdx || 0);
+        state.goalStreak = Number(ms.goalStreak || 0);
+        state.goalStageStartMove = Number(ms.goalStageStartMove || 0);
         state.fogRadarCharges = Number(ms.fogRadarCharges ?? 2);
         state.fogRadarActive = false;
         state.feverCharge = Number(ms.feverCharge || 0);
         state.feverLeft = Number(ms.feverLeft || 0);
+        state.feverTier = Number(ms.feverTier || 0);
+        state.feverExtends = Number(ms.feverExtends || 0);
         state.mirrorInverted = Boolean(ms.mirrorInverted);
         state.mirrorCountdown = Number(ms.mirrorCountdown ?? 6);
+        state.mirrorMerges = Number(ms.mirrorMerges || 0);
+        state.mirrorAnchors = Number(ms.mirrorAnchors || 0);
         state.iceCountdown = Number(ms.iceCountdown ?? 7);
         state.bhCountdown = Number(ms.bhCountdown ?? 8);
         state.bhTurnsLeft = Number(ms.bhTurnsLeft || 0);
         state.bhAbsorbed = Number(ms.bhAbsorbed || 0);
+        state.bhMass = Number(ms.bhMass || 0);
+        state.bhCycleCount = Number(ms.bhCycleCount || 0);
         state.surgeTier = Number(ms.surgeTier || 0);
         state.surgePulseCharge = Number(ms.surgePulseCharge || 0);
-        state.goldCountdown = Number(ms.goldCountdown ?? 9);
+        state.goldCountdown = Number(ms.goldCountdown ?? 6);
         state.goldenHits = Number(ms.goldenHits || 0);
+        state.goldStreak = Number(ms.goldStreak || 0);
+        state.goldAuraNext = Boolean(ms.goldAuraNext);
         state.quantumCountdown = Number(ms.quantumCountdown ?? 10);
         state.quantumLeaps = Number(ms.quantumLeaps || 0);
         state.magnetCountdown = Number(ms.magnetCountdown ?? 8);
@@ -4722,6 +4763,8 @@
                 moved = true;
                 gained += Math.max(0, tile.value) * 2;
                 state.bhAbsorbed = (state.bhAbsorbed || 0) + 1;
+                state.bhMass = (state.bhMass || 0) + Math.max(0, tile.value);
+                state.bhCycleCount = (state.bhCycleCount || 0) + 1;
                 continue;
               }
             }
@@ -4732,6 +4775,7 @@
               const target = targetCell;
               const hitWild = (tile.value === -3 || target.value === -3);
               const twinWild = (tile.value === -3 && target.value === -3);
+              const wasBlindFog = state.gameMode === "fog" && !state.fogRadarActive && ((tile.fogRevealTurns || 0) <= 0 || (target.fogRevealTurns || 0) <= 0);
               state.grid[r][c] = null;
               ghostTiles.push({ id: tile.id, targetR: nextR, targetC: nextC });
               ghostTiles.push({ id: target.id, targetR: nextR, targetC: nextC });
@@ -4747,9 +4791,19 @@
                 fogRevealTurns: 2
               };
               merged[nextR][nextC] = true;
+              if (state.gameMode === "fog") {
+                for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                  const ir = nextR + dr, ic = nextC + dc;
+                  if (ir >= 0 && ir < N && ic >= 0 && ic < N && state.grid[ir][ic]) {
+                    state.grid[ir][ic].fogRevealTurns = Math.max(state.grid[ir][ic].fogRevealTurns || 0, 2);
+                  }
+                }
+              }
               const hitGold = ((tile.goldenTurns || 0) > 0 || (target.goldenTurns || 0) > 0);
-              const goldPts = Math.round(newVal * 2.5);
-              gained += (hitGold ? goldPts : newVal) + (twinWild ? 256 : 0);
+              const goldMult = hitGold ? Math.min(4.0, 2.5 + (state.goldStreak || 0) * 0.5) : 1;
+              const goldPts = Math.round(newVal * goldMult);
+              const basePts = hitGold ? goldPts : (wasBlindFog ? Math.round(newVal * 1.4) : newVal);
+              gained += basePts + (twinWild ? 256 : 0);
               if (hitWild) {
                 state.wildMerges = (state.wildMerges || 0) + 1;
                 spawnTileBurst(nextR, nextC, "prism", twinWild ? "★×2 +256!" : `★ → ${newVal}!`);
@@ -4763,13 +4817,19 @@
                 );
               } else if (hitGold) {
                 state.goldenHits = (state.goldenHits || 0) + 1;
-                sound.playCelebration(false);
+                state.goldStreak = Math.min(3, (state.goldStreak || 0) + 1);
+                state.goldAuraNext = true;
+                state.goldCountdown = Math.min(state.goldCountdown || 6, 3);
+                spawnTileBurst(nextR, nextC, "gold", `×${goldMult.toFixed(1)}!`);
+                sound.playCelebration(goldMult >= 3.5);
                 showMilestoneBanner(
                   isEnUi()
-                    ? `✨ Golden Jackpot! +${goldPts.toLocaleString()} pts (×2.5)!`
-                    : `✨ 黄金暴击！合并金块狂揽 +${goldPts.toLocaleString()} 分（×2.5）！`,
-                  false
+                    ? `✨ Gold Chain ×${goldMult.toFixed(1)}! +${goldPts.toLocaleString()} pts (Next tile ≥4)!`
+                    : `✨ 黄金连击 ×${goldMult.toFixed(1)}！狂揽 +${goldPts.toLocaleString()} 分（下块必 ≥4）！`,
+                  goldMult >= 3.5
                 );
+              } else if (wasBlindFog && newVal >= 16) {
+                spawnTilePopup(nextR, nextC, `👁 ×1.4`, "#38bdf8", 1.05);
               }
               comboMerges++;
               if (newVal > maxMerged) { maxMerged = newVal; maxMergedPos = { r: nextR, c: nextC }; }
@@ -4787,21 +4847,40 @@
         flashSwipeDir(dir);
 
         // Tick down frozen & fog reveal turns after a valid move
+        let goldExpired = false;
         for (let r = 0; r < N; r++) {
           for (let c = 0; c < N; c++) {
             const ct = state.grid[r][c];
             if (ct && ct.frozenTurns > 0) ct.frozenTurns--;
-            if (ct && (ct.goldenTurns || 0) > 0) ct.goldenTurns--;
+            if (ct && (ct.goldenTurns || 0) > 0) {
+              ct.goldenTurns--;
+              if (ct.goldenTurns === 0) goldExpired = true;
+            }
             if (ct && ct.fogRevealTurns > 0 && !ct.justMerged) ct.fogRevealTurns--;
           }
+        }
+        if (goldExpired && state.gameMode === "goldenrush" && (state.goldStreak || 0) > 0) {
+          state.goldStreak = 0;
+          showMilestoneBanner(isEnUi() ? "Golden tile expired — Gold Chain reset!" : "金块超时消散，黄金连击归零！", false);
         }
 
         // Capture raw unmultiplied merge points BEFORE mode multipliers (for fair Roguelike draft pacing)
         const rawMergeGained = gained;
 
-        // Apply Fever Mode 2.0x multiplier if active
+        // Apply Fever Mode escalating multiplier (×2.0 -> ×2.5 -> ×3.0 OVERDRIVE) if active
         if (state.gameMode === "fever" && gained > 0 && (state.feverLeft || 0) > 0) {
-          gained = Math.round(gained * 2.0);
+          const fMult = state.feverTier >= 3 ? 3.0 : (state.feverTier === 2 ? 2.5 : 2.0);
+          gained = Math.round(gained * fMult);
+        }
+
+        // Apply Mirror Space ×1.6 high-risk high-reward multiplier while inverted
+        if (state.gameMode === "mirror" && state.mirrorInverted && gained > 0) {
+          gained = Math.round(gained * 1.6);
+        }
+
+        // Apply Gravity Mode ×1.25 directional tailwind bonus when merging along gravity
+        if (state.gameMode === "gravity" && gained > 0 && dir === state.gravityDir) {
+          gained = Math.round(gained * 1.25);
         }
 
         // Apply Chain Surge escalating multiplier (1.0x -> 1.3x -> 1.6x -> 2.2x -> 3.0x)
@@ -7586,6 +7665,10 @@
           const creds = loadSyncCreds();
           const isMe = creds && creds.name && creds.name.toLowerCase() === String(p.name).toLowerCase();
           const isFriend = friendSet.has(String(p.name).toLowerCase());
+          if (!isMe && typeof refreshBlockedUsersCache === "function") {
+            await refreshBlockedUsersCache(false);
+          }
+          const isBlockedNow = !isMe && typeof isUserBlockedByMe === "function" && isUserBlockedByMe(p.name);
           const tier = computePlayerTier(p.bestScore, p.bestTile);
           const isEn = isEnUi();
           body.innerHTML = `
@@ -7593,7 +7676,7 @@
               ${av}
               <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
                 <div style="font-size:17px;font-weight:800;color:var(--text-dark);">${escapeHtml(p.name)}</div>
-                <div>${honorBadgeHtml} <span class="honor-badge ${tier.cls}">${tier.name}</span> ${p.hasAccount ? `<span class="lb-mode-tag">${isEn ? "Cloud Account" : "云端账号"}</span>` : `<span class="lb-mode-tag">${isEn ? "Ranked Player" : "榜单玩家"}</span>`}</div>
+                <div>${honorBadgeHtml} <span class="honor-badge ${tier.cls}">${tier.name}</span> ${p.hasAccount ? `<span class="lb-mode-tag">${isEn ? "Cloud Account" : "云端账号"}</span>` : `<span class="lb-mode-tag">${isEn ? "Ranked Player" : "榜单玩家"}</span>`} ${isBlockedNow ? `<span class="lb-mode-tag" style="background:rgba(220,38,38,0.14);color:#b91c1c;">${isEn ? "Blocked" : "已拉黑"}</span>` : ""}</div>
               </div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -7610,7 +7693,7 @@
             </div>
             ${isMe ? "" : `<div style="display:flex;gap:8px;justify-content:flex-end;">
               <button class="ugc-action-btn" id="profileCardReportBtn" type="button">${i18nT("ugcReport")}</button>
-              <button class="ugc-action-btn" id="profileCardBlockBtn" type="button">${i18nT("ugcBlock")}</button>
+              <button class="ugc-action-btn" id="profileCardBlockBtn" type="button">${isBlockedNow ? i18nT("authUnblockBtn") : i18nT("ugcBlock")}</button>
             </div>`}
             <div class="share-tip" id="profileCardTip" style="margin:0;min-height:12px;">${isMe ? (isEn ? "This is your public profile card — share the link with friends!" : "这是你自己的公开名片，可复制链接分享给好友") : ""}</div>
           `;
@@ -7626,8 +7709,14 @@
           const blkCardBtn = document.getElementById("profileCardBlockBtn");
           if (blkCardBtn) {
             blkCardBtn.addEventListener("click", async () => {
-              const ok = await blockUserByName(p.name, document.getElementById("profileCardTip"));
-              if (ok) blkCardBtn.disabled = true;
+              const currentlyBlocked = isUserBlockedByMe(p.name);
+              blkCardBtn.disabled = true;
+              const ok = await blockUserByName(p.name, document.getElementById("profileCardTip"), currentlyBlocked ? "unblock" : "block");
+              blkCardBtn.disabled = false;
+              if (ok) {
+                const nowBlocked = isUserBlockedByMe(p.name);
+                blkCardBtn.textContent = nowBlocked ? i18nT("authUnblockBtn") : i18nT("ugcBlock");
+              }
             });
           }
           const afBtn = document.getElementById("profileCardAddFriendBtn");
@@ -8193,6 +8282,12 @@
           }
           if (state.gameMode === "fog" && (state.fogRadarCharges || 0) > 0 && typeof triggerFogRadar === "function") {
             e.preventDefault(); sound.unlock(); triggerFogRadar(); return;
+          }
+          if (state.gameMode === "gravity" && (state.gravityCharge || 0) >= 6 && typeof triggerGravityManualFlip === "function") {
+            e.preventDefault(); sound.unlock(); triggerGravityManualFlip(); return;
+          }
+          if (state.gameMode === "mirror" && (state.mirrorAnchors || 0) > 0 && typeof triggerMirrorAnchor === "function") {
+            e.preventDefault(); sound.unlock(); triggerMirrorAnchor(); return;
           }
         }
         if (key === "z" && !e.altKey) { e.preventDefault(); sound.unlock(); performUndo(); return; }
@@ -9177,6 +9272,7 @@
               elLbNameInput.value = data.newName;
               elOverNameInput.value = data.newName;
               input.value = "";
+              if (typeof syncAuthModalAccountState === "function") syncAuthModalAccountState();
               refreshHomeOverview();
               if (tip) tip.textContent = isEnRn
                 ? `Renamed to "${data.newName}" and synced across leaderboards & friends!`
@@ -9223,7 +9319,9 @@
               localStorage.removeItem(STORAGE_AVATAR);
               localStorage.removeItem(STORAGE_LB_NAME);
               localStorage.removeItem(STORAGE_FRIENDS_LOCAL);
+              localStorage.removeItem(STORAGE_CLOUD_SAVES_TS);
               localStorage.setItem(STORAGE_AUTH_CHOICE, "guest");
+              if (typeof clearAccountScopedCaches === "function") clearAccountScopedCaches();
               delete serverAvatarMap[creds.name.toLowerCase()];
               input.value = "";
               elAuthModal.classList.remove("open");
@@ -9288,16 +9386,13 @@
         }
       });
 
-      function openAuthModal(initialTab = "login") {
+      function syncAuthModalAccountState() {
         const isEn = isEnUi();
         const creds = loadSyncCreds();
         elAuthNameInput.value = creds ? creds.name : (localStorage.getItem(STORAGE_LB_NAME) || "");
         elAuthPinInput.value = creds ? creds.pin : "";
-        elAuthPinInput.type = "password";
-        if (elAuthPinToggleBtn) elAuthPinToggleBtn.textContent = "👁";
         elAuthLogoutBtn.style.display = creds ? "" : "none";
         elAuthGuestBtn.style.display = creds ? "none" : "";
-        elAuthTip.textContent = "";
 
         const headerSub = document.getElementById("authHeaderSub");
         if (headerSub) {
@@ -9317,20 +9412,29 @@
           if (signedName) signedName.textContent = creds.name;
           if (signedHint) signedHint.textContent = isEn ? "Cloud sync active" : "已开启跨设备云同步";
         }
-
         const renameBox = document.getElementById("profileRenameBox");
         if (renameBox) renameBox.style.display = creds ? "flex" : "none";
         const changePinBox = document.getElementById("profileChangePinBox");
         if (changePinBox) changePinBox.style.display = creds ? "flex" : "none";
         const blockedBox = document.getElementById("profileBlockedBox");
-        if (blockedBox) blockedBox.style.display = creds ? "flex" : "none";
-        const cpTip = document.getElementById("changePinTip");
-        if (cpTip) cpTip.textContent = "";
+        if (blockedBox) blockedBox.style.display = "flex";
         const delBox = document.getElementById("profileDeleteBox");
         if (delBox) {
           delBox.style.display = creds ? "block" : "none";
-          delBox.open = false;
+          if (!creds) delBox.open = false;
         }
+      }
+
+      function openAuthModal(initialTab = "login") {
+        const creds = loadSyncCreds();
+        elAuthPinInput.type = "password";
+        if (elAuthPinToggleBtn) elAuthPinToggleBtn.textContent = "👁";
+        elAuthTip.textContent = "";
+        syncAuthModalAccountState();
+        const cpTip = document.getElementById("changePinTip");
+        if (cpTip) cpTip.textContent = "";
+        const delBox = document.getElementById("profileDeleteBox");
+        if (delBox) delBox.open = false;
         const delIn = document.getElementById("deleteConfirmInput");
         if (delIn) delIn.value = "";
         const avTip = document.getElementById("avatarTip");
@@ -9940,15 +10044,19 @@
           const isEn = isEnUi();
           const tok = getSessionToken();
           if (tok) {
-            await fetch("/api/auth/logout", {
+            await apiFetch("/api/auth/logout", {
               method: "POST",
               headers: getAuthHeaders(),
               body: JSON.stringify({ sessionToken: tok, allDevices: true })
-            }).catch(() => {});
+            }, { retries: 0, timeoutMs: 5000 }).catch(() => {});
           }
           setSessionToken("");
           localStorage.removeItem(STORAGE_SYNC_CREDS);
+          localStorage.removeItem(STORAGE_FRIENDS_LOCAL);
+          localStorage.removeItem(STORAGE_CLOUD_SAVES_TS);
           localStorage.setItem(STORAGE_AUTH_CHOICE, "guest");
+          if (typeof clearAccountScopedCaches === "function") clearAccountScopedCaches();
+          syncAuthModalAccountState();
           refreshHomeOverview();
           elAuthModal.classList.remove("open");
           showMilestoneBanner(isEn ? "Signed out of all devices." : "已安全退出全部设备会话！", false);
@@ -9984,6 +10092,8 @@
               if (d.data) applyMergedProfile(d.data);
               renderRecoveryBanner(recBox, d.recoveryCode || "");
               elAuthTip.textContent = isEn ? "Passphrase reset! Save your new recovery code above." : "口令已重置并登录成功！请保存上方新恢复码。";
+              syncAuthModalAccountState();
+              if (typeof refreshBlockedUsersCache === "function") refreshBlockedUsersCache(true);
               refreshHomeOverview();
             } else {
               elAuthTip.textContent = (d && d.error) || (isEn ? "Recovery failed." : "恢复码校验失败。");
@@ -10001,6 +10111,8 @@
         elAuthLoginBtn.disabled = false;
         if (ok) {
           localStorage.setItem(STORAGE_AUTH_CHOICE, "account");
+          syncAuthModalAccountState();
+          if (typeof refreshBlockedUsersCache === "function") refreshBlockedUsersCache(true);
           refreshHomeOverview();
           if (lastSyncRecoveryCode) {
             renderRecoveryBanner(recBox, lastSyncRecoveryCode);
@@ -10028,15 +10140,19 @@
       elAuthLogoutBtn.addEventListener("click", () => {
         const tok = getSessionToken();
         if (tok) {
-          fetch("/api/auth/logout", {
+          apiFetch("/api/auth/logout", {
             method: "POST",
             headers: getAuthHeaders(),
             body: JSON.stringify({ sessionToken: tok })
-          }).catch(() => {});
+          }, { retries: 0, timeoutMs: 5000 }).catch(() => {});
         }
         setSessionToken("");
         localStorage.removeItem(STORAGE_SYNC_CREDS);
+        localStorage.removeItem(STORAGE_FRIENDS_LOCAL);
+        localStorage.removeItem(STORAGE_CLOUD_SAVES_TS);
         localStorage.setItem(STORAGE_AUTH_CHOICE, "guest");
+        if (typeof clearAccountScopedCaches === "function") clearAccountScopedCaches();
+        syncAuthModalAccountState();
         refreshHomeOverview();
         elAuthModal.classList.remove("open");
       });
@@ -10317,13 +10433,23 @@
         }
         elFriendsListWrap.innerHTML = friends.map(f => {
           const honor = getPersonalHonorBadge(Number(f.bestTile || 2), Number(f.bestScore || 0));
+          const avHtml = window.Game2048Avatar ? window.Game2048Avatar.renderAvatarHtml(f.avatar || "tile2048", 30) : "";
+          const blocked = Boolean(f.isBlocked) || isUserBlockedByMe(f.name);
+          const onlineTag = f.online && !blocked ? `<span style="color:#10b981;font-weight:700;font-size:11px;">● ${isEn ? "Online" : "在线"}</span>` : "";
+          const blockedTag = blocked ? `<span class="lb-mode-tag" style="background:rgba(220,38,38,0.14);color:#b91c1c;">${isEn ? "Blocked" : "已拉黑"}</span>` : "";
+          const eloMeta = (Number(f.elo || 1200) !== 1200) ? ` · ⚔️${Number(f.elo)}` : "";
           return `<div class="friend-card">
-            <div class="save-slot-info">
-              <div class="save-slot-title"><button type="button" class="player-name-btn" data-friend-profile="${escapeHtml(f.name)}" style="font-weight:800;font-size:13.5px;">${escapeHtml(f.name)}</button> <span class="honor-badge ${honor.tier}">${honor.text}</span></div>
-              <div class="save-slot-meta">${isEn ? `Best ${Number(f.bestScore || 0).toLocaleString()} · Max ${Number(f.bestTile || 2).toLocaleString()}${f.games ? ` · ${f.games} games` : ""}` : `最高分 ${Number(f.bestScore || 0).toLocaleString()} · 最高块 ${Number(f.bestTile || 2).toLocaleString()}${f.games ? ` · ${f.games} 局` : ""}`}</div>
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+              ${avHtml}
+              <div class="save-slot-info">
+                <div class="save-slot-title"><button type="button" class="player-name-btn" data-friend-profile="${escapeHtml(f.name)}" style="font-weight:800;font-size:13.5px;">${escapeHtml(f.name)}</button> <span class="honor-badge ${honor.tier}">${honor.text}</span> ${onlineTag}${blockedTag}</div>
+                <div class="save-slot-meta">${isEn ? `Best ${Number(f.bestScore || 0).toLocaleString()} · Max ${Number(f.bestTile || 2).toLocaleString()}${f.games ? ` · ${f.games} games` : ""}${eloMeta}` : `最高分 ${Number(f.bestScore || 0).toLocaleString()} · 最高块 ${Number(f.bestTile || 2).toLocaleString()}${f.games ? ` · ${f.games} 局` : ""}${eloMeta}`}</div>
+              </div>
             </div>
-            <div style="display:flex;gap:6px;flex-shrink:0;">
-              <button class="btn" data-chat-friend="${escapeHtml(f.name)}" type="button" style="padding:5px 9px;font-size:12px;">${isEn ? "Chat" : "聊天"}</button>
+            <div style="display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+              ${blocked
+                ? `<button class="btn" data-unblock-friend="${escapeHtml(f.name)}" type="button" style="padding:5px 9px;font-size:12px;">${escapeHtml(i18nT("authUnblockBtn"))}</button>`
+                : `<button class="btn" data-chat-friend="${escapeHtml(f.name)}" type="button" style="padding:5px 9px;font-size:12px;">${isEn ? "Chat" : "聊天"}</button>`}
               <button class="btn-sec" data-remove-friend="${escapeHtml(f.name)}" type="button" style="padding:5px 9px;font-size:12px;">${isEn ? "Remove" : "移除"}</button>
             </div>
           </div>`;
@@ -10336,6 +10462,20 @@
           btn.addEventListener("click", () => {
             const fname = btn.getAttribute("data-chat-friend");
             openFriendChatModal(fname);
+          });
+        });
+
+        elFriendsListWrap.querySelectorAll("[data-unblock-friend]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const fname = btn.getAttribute("data-unblock-friend");
+            btn.disabled = true;
+            const ok = await blockUserByName(fname, elFriendsTip, "unblock");
+            if (ok) {
+              const refreshed = await fetchFriendsEnriched();
+              renderFriendsList(refreshed);
+            } else {
+              btn.disabled = false;
+            }
           });
         });
 
@@ -10523,7 +10663,23 @@
           const data = await res.json();
           if (res.ok && data && data.ok) {
             renderDmMessages(data.messages || [], creds.name);
-            if (!silent) elDmTip.textContent = "";
+            if (typeof data.blockedByMe === "boolean") {
+              const pk = activeDmPeer.toLowerCase();
+              if (data.blockedByMe) myBlockedUsersSet.add(pk);
+              else myBlockedUsersSet.delete(pk);
+              syncDmBlockBtnUI();
+            }
+            if (data.blockedByMe) {
+              elDmTip.textContent = isEn
+                ? `You blocked "${activeDmPeer}". Click Unblock above to resume chatting.`
+                : `你已拉黑「${activeDmPeer}」，点击右上角「解除拉黑」即可恢复私聊。`;
+            } else if (data.blockedByPeer) {
+              elDmTip.textContent = isEn
+                ? `"${activeDmPeer}" has blocked direct messages.`
+                : `对方已设置屏蔽，当前无法发送私聊消息。`;
+            } else if (!silent) {
+              elDmTip.textContent = "";
+            }
           } else if (!silent) {
             elDmTip.textContent = (data && data.error) || (isEn ? "Failed to load messages." : "消息加载失败");
           }
@@ -10567,6 +10723,13 @@
         }
       }
 
+      function syncDmBlockBtnUI() {
+        if (!elDmBlockBtn || !activeDmPeer) return;
+        const blocked = isUserBlockedByMe(activeDmPeer);
+        elDmBlockBtn.disabled = false;
+        elDmBlockBtn.textContent = blocked ? i18nT("authUnblockBtn") : i18nT("ugcBlock");
+      }
+
       function openFriendChatModal(peerName) {
         const isEn = isEnUi();
         const creds = loadSyncCreds();
@@ -10582,7 +10745,7 @@
         elDmPeerName.textContent = peerName;
         elDmTip.textContent = "";
         if (elDmReportBtn) { elDmReportBtn.disabled = false; elDmReportBtn.textContent = i18nT("ugcReport"); }
-        if (elDmBlockBtn) { elDmBlockBtn.disabled = false; elDmBlockBtn.textContent = i18nT("ugcBlock"); }
+        syncDmBlockBtnUI();
         if (elDmStickerTray) elDmStickerTray.classList.remove("open");
         buildStickerTray();
         elDmMessages.innerHTML = `<div class="lb-empty">${isEn ? "Loading messages..." : "正在加载聊天记录..."}</div>`;
@@ -10625,20 +10788,54 @@
       if (elDmBlockBtn) {
         elDmBlockBtn.addEventListener("click", async () => {
           if (!activeDmPeer) return;
-          const ok = await blockUserByName(activeDmPeer, elDmTip);
+          const currentlyBlocked = isUserBlockedByMe(activeDmPeer);
+          elDmBlockBtn.disabled = true;
+          const ok = await blockUserByName(activeDmPeer, elDmTip, currentlyBlocked ? "unblock" : "block");
+          syncDmBlockBtnUI();
           if (ok) {
-            stopDmPolling();
-            elDmBlockBtn.disabled = true;
+            if (currentlyBlocked) {
+              fetchDmMessages(false);
+              stopDmPolling();
+              dmPollTimer = setInterval(() => {
+                if (!elFriendChatModal.classList.contains("open")) { stopDmPolling(); return; }
+                fetchDmMessages(true);
+              }, 3000);
+            } else {
+              stopDmPolling();
+            }
           }
         });
       }
 
-      async function openFriendsModal() {
+      const elFriendsTabList = document.getElementById("friendsTabList");
+      const elFriendsTabBlocked = document.getElementById("friendsTabBlocked");
+      const elFriendsPaneList = document.getElementById("friendsPaneList");
+      const elFriendsPaneBlocked = document.getElementById("friendsPaneBlocked");
+      let activeFriendsTab = "list";
+
+      function switchFriendsTab(tab = "list") {
+        activeFriendsTab = tab === "blocked" ? "blocked" : "list";
+        const isBlk = activeFriendsTab === "blocked";
+        if (elFriendsTabList) elFriendsTabList.classList.toggle("active", !isBlk);
+        if (elFriendsTabBlocked) elFriendsTabBlocked.classList.toggle("active", isBlk);
+        if (elFriendsPaneList) elFriendsPaneList.style.display = isBlk ? "none" : "flex";
+        if (elFriendsPaneBlocked) elFriendsPaneBlocked.style.display = isBlk ? "flex" : "none";
+        if (isBlk) {
+          refreshBlockedUsersCache(true).then(() => renderFriendsBlockedList());
+        }
+      }
+      if (elFriendsTabList) elFriendsTabList.addEventListener("click", () => switchFriendsTab("list"));
+      if (elFriendsTabBlocked) elFriendsTabBlocked.addEventListener("click", () => switchFriendsTab("blocked"));
+
+      async function openFriendsModal(initialTab = "list") {
         elFriendsTip.textContent = "";
-        elFriendsListWrap.innerHTML = '<div class="lb-empty">正在加载好友战绩...</div>';
+        elFriendsListWrap.innerHTML = `<div class="lb-empty">${isEnUi() ? "Loading friends..." : "正在加载好友战绩..."}</div>`;
         elFriendsModal.classList.add("open");
+        switchFriendsTab(initialTab);
+        await refreshBlockedUsersCache(true);
         const list = await fetchFriendsEnriched();
         renderFriendsList(list);
+        renderFriendsBlockedList();
       }
 
       document.getElementById("homeFriendsBtn").addEventListener("click", openFriendsModal);
@@ -10758,25 +10955,143 @@
         }
       }
 
-      async function blockUserByName(targetName, tipEl, action = "block") {
-        const isEn = isEnUi();
+      const STORAGE_BLOCKED_LOCAL = "game2048_blocked_local_v1";
+      let myBlockedUsersSet = new Set();
+      let myBlockedProfiles = [];
+      let blockedCacheHydrated = false;
+
+      function loadLocalBlockedList() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(STORAGE_BLOCKED_LOCAL) || "[]");
+          return Array.isArray(arr) ? arr.map(x => String(x || "").trim()).filter(Boolean) : [];
+        } catch { return []; }
+      }
+
+      function saveLocalBlockedList(list) {
+        const uniq = [];
+        const seen = new Set();
+        for (const x of (list || [])) {
+          const clean = String(x || "").trim().slice(0, 16);
+          const low = clean.toLowerCase();
+          if (clean && !seen.has(low)) { seen.add(low); uniq.push(clean); }
+        }
+        try { localStorage.setItem(STORAGE_BLOCKED_LOCAL, JSON.stringify(uniq.slice(0, 100))); } catch {}
+        return uniq;
+      }
+
+      function isUserBlockedByMe(targetName) {
+        const k = String(targetName || "").trim().toLowerCase();
+        return Boolean(k && myBlockedUsersSet.has(k));
+      }
+
+      function syncBlockedCountBadge() {
+        const badge = document.getElementById("friendsBlockedCountBadge");
+        if (badge) {
+          const n = myBlockedUsersSet.size;
+          badge.textContent = n > 0 ? `(${n})` : "";
+        }
+      }
+
+      function clearAccountScopedCaches() {
+        myBlockedUsersSet = new Set();
+        myBlockedProfiles = [];
+        blockedCacheHydrated = false;
+        syncBlockedCountBadge();
+        renderFriendsBlockedList();
+        renderBlockedAccountPanel();
+      }
+
+      function applyBlockedListPayload(blockedUsers, blockedProfiles) {
+        const nextSet = new Set();
+        const nextProfiles = [];
+        if (Array.isArray(blockedProfiles) && blockedProfiles.length) {
+          for (const bp of blockedProfiles) {
+            const k = String((bp && (bp.key || bp.name)) || "").trim().toLowerCase();
+            if (!k || nextSet.has(k)) continue;
+            nextSet.add(k);
+            nextProfiles.push({
+              key: k,
+              name: String((bp && bp.name) || k),
+              avatar: String((bp && bp.avatar) || "tile2048"),
+            });
+          }
+        } else if (Array.isArray(blockedUsers)) {
+          for (const raw of blockedUsers) {
+            const clean = String(raw || "").trim();
+            const k = clean.toLowerCase();
+            if (!k || nextSet.has(k)) continue;
+            nextSet.add(k);
+            nextProfiles.push({ key: k, name: clean, avatar: "tile2048" });
+          }
+        }
+        myBlockedUsersSet = nextSet;
+        myBlockedProfiles = nextProfiles;
+        blockedCacheHydrated = true;
+        syncBlockedCountBadge();
+      }
+
+      async function refreshBlockedUsersCache(force = false) {
+        if (blockedCacheHydrated && !force) return myBlockedProfiles;
         const creds = loadSyncCreds();
         if (!creds) {
-          if (tipEl) tipEl.textContent = isEn ? "Sign in first to block users across Plaza & DMs." : "请先登录账号，即可跨广场与私聊永久屏蔽该玩家。";
-          return false;
+          const local = loadLocalBlockedList();
+          applyBlockedListPayload(local, local.map(n => ({ key: n.toLowerCase(), name: n, avatar: "tile2048" })));
+          return myBlockedProfiles;
         }
         try {
           const res = await apiFetch("/api/user/block", {
             method: "POST",
             headers: getAuthHeaders(),
-            body: JSON.stringify({ action, name: creds.name, pin: creds.pin, target: targetName })
+            body: JSON.stringify({ action: "list", name: creds.name, pin: creds.pin })
+          }, { retries: 0, timeoutMs: 6000 });
+          const d = await res.json();
+          if (res.ok && d && d.ok) {
+            applyBlockedListPayload(d.blockedUsers || [], d.blockedProfiles || []);
+          }
+        } catch {}
+        return myBlockedProfiles;
+      }
+
+      async function blockUserByName(targetName, tipEl, action = "block") {
+        const isEn = isEnUi();
+        const cleanTarget = String(targetName || "").trim().slice(0, 16);
+        if (!cleanTarget) return false;
+        const creds = loadSyncCreds();
+        if (!creds) {
+          let local = loadLocalBlockedList();
+          if (action === "unblock") {
+            local = local.filter(x => x.toLowerCase() !== cleanTarget.toLowerCase());
+          } else if (!local.some(x => x.toLowerCase() === cleanTarget.toLowerCase())) {
+            local.unshift(cleanTarget);
+          }
+          local = saveLocalBlockedList(local);
+          applyBlockedListPayload(local, local.map(n => ({ key: n.toLowerCase(), name: n, avatar: "tile2048" })));
+          renderFriendsBlockedList();
+          renderBlockedAccountPanel();
+          if (tipEl) {
+            tipEl.textContent = action === "unblock"
+              ? (isEn ? `Unblocked "${cleanTarget}" locally.` : `已在本地解除拉黑「${cleanTarget}」。`)
+              : (isEn ? `Blocked "${cleanTarget}" locally (sign in for cross-device sync).` : `已在本地拉黑「${cleanTarget}」（登录账号可跨设备云同步）。`);
+          }
+          return true;
+        }
+        try {
+          const res = await apiFetch("/api/user/block", {
+            method: "POST",
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ action, name: creds.name, pin: creds.pin, target: cleanTarget })
           }, { retries: 0 });
           const d = await res.json();
+          if (res.ok && d && d.ok) {
+            applyBlockedListPayload(d.blockedUsers || [], d.blockedProfiles || []);
+            renderFriendsBlockedList();
+            renderBlockedAccountPanel();
+          }
           if (tipEl) {
             if (res.ok && d && d.ok) {
               tipEl.textContent = action === "unblock"
-                ? (isEn ? `Unblocked "${targetName}".` : `已解除屏蔽「${targetName}」。`)
-                : (isEn ? `Blocked "${targetName}". Their posts & DMs are now hidden.` : `已屏蔽「${targetName}」，对方留言与私聊已隐藏。`);
+                ? (isEn ? `Unblocked "${cleanTarget}".` : `已解除拉黑「${cleanTarget}」。`)
+                : (isEn ? `Blocked "${cleanTarget}". Their posts & DMs are hidden (you can unblock anytime).` : `已拉黑「${cleanTarget}」，对方留言与私聊已隐藏（随时可在好友→屏蔽名单或名片解除）。`);
             } else {
               tipEl.textContent = (d && d.error) || (isEn ? "Operation failed." : "操作失败。");
             }
@@ -10788,43 +11103,77 @@
         }
       }
 
-      async function loadBlockedUsersManager() {
+      function renderFriendsBlockedList() {
+        const wrap = document.getElementById("friendsBlockedListWrap");
+        const tipEl = document.getElementById("friendsBlockedTip");
+        if (!wrap) return;
+        const isEn = isEnUi();
+        if (!myBlockedProfiles.length) {
+          wrap.innerHTML = `<div class="lb-empty">${escapeHtml(i18nT("authBlockedEmpty"))}</div>`;
+          return;
+        }
+        wrap.innerHTML = myBlockedProfiles.map(bp => {
+          const avHtml = window.Game2048Avatar ? window.Game2048Avatar.renderAvatarHtml(bp.avatar || "tile2048", 28) : "";
+          return `<div class="friend-card">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+              ${avHtml}
+              <div class="save-slot-info">
+                <div class="save-slot-title"><button type="button" class="player-name-btn" data-blk-profile="${escapeHtml(bp.name)}" style="font-weight:800;font-size:13.5px;">${escapeHtml(bp.name)}</button></div>
+                <div class="save-slot-meta">${isEn ? "Plaza posts & DMs hidden" : "已屏蔽对方广场留言与私聊"}</div>
+              </div>
+            </div>
+            <button type="button" class="btn-sec" data-friends-unblock="${escapeHtml(bp.name)}" style="padding:5px 10px;font-size:12px;flex-shrink:0;">${escapeHtml(i18nT("authUnblockBtn"))}</button>
+          </div>`;
+        }).join("");
+        wrap.querySelectorAll("[data-blk-profile]").forEach(btn => {
+          btn.addEventListener("click", () => openPlayerProfileCard(btn.getAttribute("data-blk-profile")));
+        });
+        wrap.querySelectorAll("[data-friends-unblock]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            const target = btn.getAttribute("data-friends-unblock");
+            const ok = await blockUserByName(target, tipEl, "unblock");
+            if (ok) {
+              const refreshed = await fetchFriendsEnriched();
+              renderFriendsList(refreshed);
+            } else {
+              btn.disabled = false;
+            }
+          });
+        });
+      }
+
+      function renderBlockedAccountPanel() {
         const listEl = document.getElementById("blockedUsersList");
         const tipEl = document.getElementById("blockedUsersTip");
-        const creds = loadSyncCreds();
         if (!listEl) return;
-        if (!creds) { listEl.innerHTML = ""; return; }
-        listEl.innerHTML = `<span>${isEnUi() ? "Loading..." : "正在加载..."}</span>`;
-        try {
-          const res = await apiFetch("/api/user/block", {
-            method: "POST",
-            headers: getAuthHeaders(),
-            body: JSON.stringify({ action: "list", name: creds.name, pin: creds.pin })
-          }, { retries: 0 });
-          const d = await res.json();
-          const users = (res.ok && d && d.ok && Array.isArray(d.blockedUsers)) ? d.blockedUsers : [];
-          if (!users.length) {
-            listEl.innerHTML = `<span>${escapeHtml(i18nT("authBlockedEmpty"))}</span>`;
-            return;
-          }
-          listEl.innerHTML = users.map(u =>
-            `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--card-bg);border:1px solid var(--border-subtle);color:var(--text-strong);font-weight:700;">
-              ${escapeHtml(u)}
-              <button type="button" class="ugc-action-btn" data-unblock-user="${escapeHtml(u)}" style="padding:2px 7px;color:var(--text-strong);border-color:var(--border-subtle);">${escapeHtml(i18nT("authUnblockBtn"))}</button>
-            </span>`
-          ).join("");
-          listEl.querySelectorAll("[data-unblock-user]").forEach(btn => {
-            btn.addEventListener("click", async () => {
-              btn.disabled = true;
-              const target = btn.getAttribute("data-unblock-user");
-              const ok = await blockUserByName(target, tipEl, "unblock");
-              if (ok) loadBlockedUsersManager();
-              else btn.disabled = false;
-            });
-          });
-        } catch {
-          listEl.innerHTML = `<span>${isEnUi() ? "Failed to load blocked list." : "加载屏蔽名单失败"}</span>`;
+        if (!myBlockedProfiles.length) {
+          listEl.innerHTML = `<span>${escapeHtml(i18nT("authBlockedEmpty"))}</span>`;
+          return;
         }
+        listEl.innerHTML = myBlockedProfiles.map(bp =>
+          `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--card-bg);border:1px solid var(--border-subtle);color:var(--text-strong);font-weight:700;">
+            ${escapeHtml(bp.name)}
+            <button type="button" class="ugc-action-btn" data-unblock-user="${escapeHtml(bp.name)}" style="padding:2px 7px;color:var(--text-strong);border-color:var(--border-subtle);">${escapeHtml(i18nT("authUnblockBtn"))}</button>
+          </span>`
+        ).join("");
+        listEl.querySelectorAll("[data-unblock-user]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            const target = btn.getAttribute("data-unblock-user");
+            const ok = await blockUserByName(target, tipEl, "unblock");
+            if (!ok) btn.disabled = false;
+          });
+        });
+      }
+
+      async function loadBlockedUsersManager() {
+        const listEl = document.getElementById("blockedUsersList");
+        if (!listEl) return;
+        listEl.innerHTML = `<span>${isEnUi() ? "Loading..." : "正在加载..."}</span>`;
+        await refreshBlockedUsersCache(true);
+        renderBlockedAccountPanel();
+        renderFriendsBlockedList();
       }
 
       async function loadPlazaFeed() {
@@ -13683,7 +14032,7 @@
         const rOrd = vec.dr === 1 ? Array.from({ length: N }, (_, i) => N - 1 - i) : Array.from({ length: N }, (_, i) => i);
         const cOrd = vec.dc === 1 ? Array.from({ length: N }, (_, i) => N - 1 - i) : Array.from({ length: N }, (_, i) => i);
         const merged = Array.from({ length: N }, () => Array(N).fill(false));
-        let changed = false, gained = 0;
+        let changed = false, gained = 0, merges = 0;
         for (const r of rOrd) {
           for (const c of cOrd) {
             const tile = state.grid[r][c];
@@ -13701,7 +14050,8 @@
               const nv = tile.value * 2;
               state.grid[xr][xc] = { id: state.nextTileId++, value: nv, r: xr, c: xc, isNew: false, justMerged: true, frozenTurns: 0 };
               merged[xr][xc] = true;
-              gained += nv;
+              gained += Math.round(nv * 1.25);
+              merges++;
               if (nv > state.maxTile) state.maxTile = nv;
               changed = true;
             } else if (nr !== r || nc !== c) {
@@ -13717,6 +14067,42 @@
           renderBoard();
           updateScoresUI(gained);
         }
+        return { changed, gained, merges };
+      }
+
+      function triggerGravityManualFlip() {
+        if (state.gameMode !== "gravity" || (state.gravityCharge || 0) < 6 || state.gameOver) return;
+        const isEnG = isEnUi();
+        const dirNames = isEnG ? ["Up ↑", "Down ↓", "Left ←", "Right →"] : DIR_LABELS;
+        const cycle = [1, 2, 0, 3];
+        state.gravityCharge = 0;
+        state.gravityDir = cycle[(cycle.indexOf(state.gravityDir) + 1) % cycle.length];
+        state.gravityCountdown = 6;
+        const fall = applyGravitySettlePass(state.gravityDir);
+        sound.playCelebration(fall.merges > 0);
+        showMilestoneBanner(
+          isEnG
+            ? `🌌 Gravity Flip → ${dirNames[state.gravityDir]}!${fall.merges ? ` Cascade +${fall.gained}!` : ""}`
+            : `🌌 主动重力转向 → ${dirNames[state.gravityDir]}！${fall.merges ? ` 连锁暴击 +${fall.gained}！` : ""}`,
+          fall.merges > 0
+        );
+        renderModeHud();
+      }
+
+      function triggerMirrorAnchor() {
+        if (state.gameMode !== "mirror" || (state.mirrorAnchors || 0) <= 0 || state.gameOver) return;
+        state.mirrorAnchors--;
+        state.mirrorInverted = !state.mirrorInverted;
+        state.mirrorCountdown = 6;
+        elBoardStage.classList.toggle("mirror-active", state.mirrorInverted);
+        sound.playCelebration(false);
+        showMilestoneBanner(
+          state.mirrorInverted
+            ? (isEnUi() ? "⚓ Spatial Anchor! Entered ×1.6 Mirror Space early!" : "⚓ 空间锚定！主动切入 ×1.6 镜像高分期！")
+            : (isEnUi() ? "⚓ Spatial Anchor! Restored normal controls for 6 turns!" : "⚓ 空间锚定！立即恢复正常方向 6 回合！"),
+          false
+        );
+        renderModeHud();
       }
 
       // ---- D. GOAL MODE ----
@@ -13795,21 +14181,50 @@
             state.gravityCountdown = 6;
             showMilestoneBanner(isEnG ? `Gravity shifted: ${dirNames[state.gravityDir]}!` : `重力方向切换：${dirNames[state.gravityDir]}！`, false);
           }
-          applyGravitySettlePass(state.gravityDir);
+          const fallRes = applyGravitySettlePass(state.gravityDir);
+          if (gained > 0) state.gravityCharge = Math.min(6, (state.gravityCharge || 0) + 1);
+          if (fallRes && fallRes.merges > 0) {
+            state.gravityCascades = (state.gravityCascades || 0) + fallRes.merges;
+            state.gravityCharge = Math.min(6, (state.gravityCharge || 0) + 2);
+            sound.playCelebration(false);
+            showMilestoneBanner(
+              isEnG ? `🌌 Gravity Cascade ×${fallRes.merges}! +${fallRes.gained} pts!` : `🌌 重力连锁 ×${fallRes.merges}！顺流暴击 +${fallRes.gained} 分！`,
+              false
+            );
+          }
           renderModeHud();
         } else if (state.gameMode === "goal") {
           const st = getCurrentGoalStage();
           if (st.reqs.every(req => countBoardValue(req.val) >= req.count)) {
-            state.score += st.bonus;
+            const movesSpent = Math.max(1, (state.moves || 0) - (state.goalStageStartMove || 0));
+            const fastClear = movesSpent <= 24;
+            state.goalStreak = fastClear ? Math.min(4, (state.goalStreak || 0) + 1) : 0;
+            const streakMult = 1 + (state.goalStreak || 0) * 0.25;
+            const finalBonus = Math.round(st.bonus * streakMult);
+            state.score += finalBonus;
             state.goalStageIdx++;
-            sound.playCelebration(false);
+            state.goalStageStartMove = state.moves || 0;
+            // Stage Sweep: clear up to 2 clutter "2" tiles for exhilarating momentum
+            const N = state.boardSize || 4;
+            let swept = 0;
+            for (let r = 0; r < N && swept < 2; r++) {
+              for (let c = 0; c < N && swept < 2; c++) {
+                if (state.grid[r][c] && state.grid[r][c].value === 2) {
+                  state.grid[r][c] = null;
+                  spawnTileBurst(r, c, "gold", "CLEAR");
+                  swept++;
+                }
+              }
+            }
+            if (swept > 0) renderBoard();
+            sound.playCelebration(true);
             showMilestoneBanner(
               isEnUi()
-                ? `Goal Stage Cleared! Bonus +${st.bonus} pts`
-                : `${st.title}组合目标达成！奖励 +${st.bonus} 分`,
+                ? `Goal Cleared! +${finalBonus} pts${streakMult > 1 ? ` (Speed ×${streakMult.toFixed(2)})` : ""}${swept ? ` · Swept ${swept} clutter!` : ""}`
+                : `${st.title}达成！+${finalBonus} 分${streakMult > 1 ? `（速通 ×${streakMult.toFixed(2)}）` : ""}${swept ? ` · 自动清扫 ${swept} 杂块！` : ""}`,
               true
             );
-            updateScoresUI(st.bonus);
+            updateScoresUI(finalBonus);
           }
           renderModeHud();
         } else if (state.gameMode === "fibonacci") {
@@ -13825,8 +14240,34 @@
         } else if (state.gameMode === "fever") {
           const isEnF = isEnUi();
           if ((state.feverLeft || 0) > 0) {
+            if ((maxMerged >= 64 || comboMerges >= 2) && (state.feverExtends || 0) < 4) {
+              state.feverExtends = (state.feverExtends || 0) + 1;
+              state.feverLeft = Math.min(7, state.feverLeft + 1);
+              const prevTier = state.feverTier || 1;
+              state.feverTier = Math.min(3, prevTier + 1);
+              if (state.feverTier === 3 && prevTier < 3) {
+                const N = state.boardSize || 4;
+                let smallT = null;
+                for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+                  const t = state.grid[r][c];
+                  if (t && t.value > 0 && t.value <= 4 && (!smallT || t.value < smallT.value)) smallT = t;
+                }
+                if (smallT) {
+                  state.grid[smallT.r][smallT.c] = null;
+                  spawnTileBurst(smallT.r, smallT.c, "surge", "OVERDRIVE");
+                  renderBoard();
+                }
+              }
+              const fLabel = state.feverTier >= 3 ? "×3.0 OVERDRIVE" : "×2.5";
+              showMilestoneBanner(
+                isEnF ? `🔥 Fever Extended (+1m) → ${fLabel}!` : `🔥 狂热延寿 +1 步 → 升阶 ${fLabel}！`,
+                state.feverTier >= 3
+              );
+            }
             state.feverLeft--;
             if (state.feverLeft === 0) {
+              state.feverTier = 0;
+              state.feverExtends = 0;
               elBoardStage.classList.remove("fever-active");
               showMilestoneBanner(isEnF ? "Fever ended — keep merging to recharge!" : "狂热暴走结束，继续连消蓄能！", false);
             }
@@ -13836,9 +14277,11 @@
               if (state.feverCharge >= 100) {
                 state.feverCharge = 0;
                 state.feverLeft = 5;
+                state.feverTier = 1;
+                state.feverExtends = 0;
                 elBoardStage.classList.add("fever-active");
                 sound.playCelebration(true);
-                showMilestoneBanner(isEnF ? "🔥 FEVER TIME! Next 5 moves earn ×2.0 merge score!" : "🔥 狂热暴走开启！接下来 5 步合并得分 ×2.0 倍！", true);
+                showMilestoneBanner(isEnF ? "🔥 FEVER TIME! ×2.0 (Merge 64+ or Combo to extend to ×3.0 Overdrive!)" : "🔥 狂热暴走开启！×2.0（合 ≥64 或双连消可延寿并升至 ×3.0 过载！）", true);
               }
             } else {
               state.feverCharge = Math.max(0, (state.feverCharge || 0) - 20);
@@ -13846,6 +14289,16 @@
           }
           renderModeHud();
         } else if (state.gameMode === "mirror") {
+          if (state.mirrorInverted && gained > 0) {
+            state.mirrorMerges = (state.mirrorMerges || 0) + 1;
+            if (state.mirrorMerges >= 3) {
+              state.mirrorMerges = 0;
+              if ((state.mirrorAnchors || 0) < 2) {
+                state.mirrorAnchors = (state.mirrorAnchors || 0) + 1;
+                showMilestoneBanner(isEnUi() ? `⚓ Spatial Anchor +1 (${state.mirrorAnchors}/2) [X]!` : `⚓ 获得「空间锚定」充能 +1（${state.mirrorAnchors}/2）[X]！`, false);
+              }
+            }
+          }
           state.mirrorCountdown--;
           if (state.mirrorCountdown <= 0) {
             state.mirrorInverted = !state.mirrorInverted;
@@ -13854,7 +14307,7 @@
             sound.playSlide();
             showMilestoneBanner(
               state.mirrorInverted
-                ? (isEnUi() ? "🔮 Mirror Space Active! Controls are inverted!" : "🔮 镜像空间开启！方向键与滑动上下左右颠倒！")
+                ? (isEnUi() ? "🔮 Mirror Space Active! Controls inverted · All merges ×1.6 pts!" : "🔮 镜像空间开启！方向颠倒，但所有合并享 ×1.6 暴击分！")
                 : (isEnUi() ? "✨ Controls restored to normal!" : "✨ 空间恢复正常方向！"),
               false
             );
@@ -13915,8 +14368,34 @@
           if ((state.bhTurnsLeft || 0) > 0) {
             state.bhTurnsLeft--;
             if (state.bhTurnsLeft <= 0) {
+              let holePos = null;
               for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-                if (state.grid[r][c] && state.grid[r][c].value === -2) state.grid[r][c] = null;
+                if (state.grid[r][c] && state.grid[r][c].value === -2) {
+                  holePos = [r, c];
+                  state.grid[r][c] = null;
+                }
+              }
+              const mass = Number(state.bhMass || 0);
+              const cycCnt = Number(state.bhCycleCount || 0);
+              state.bhMass = 0;
+              state.bhCycleCount = 0;
+              if (holePos && cycCnt >= 2 && mass >= 8) {
+                let novaVal = 8;
+                while (novaVal * 2 <= Math.min(256, Math.max(8, Math.floor(mass / 2)))) novaVal *= 2;
+                const [hr, hc] = holePos;
+                state.grid[hr][hc] = { id: state.nextTileId++, value: novaVal, r: hr, c: hc, isNew: true, justMerged: true, frozenTurns: 0, fogRevealTurns: 2, goldenTurns: 0 };
+                if (novaVal > state.maxTile) state.maxTile = novaVal;
+                const novaBonus = Math.min(1024, mass);
+                state.score += novaBonus;
+                spawnTileBurst(hr, hc, "vortex", `NOVA ${novaVal}!`);
+                sound.playCelebration(novaVal >= 64);
+                updateScoresUI(novaBonus);
+                showMilestoneBanner(
+                  isEnUi()
+                    ? `💥 Singularity Supernova! Condensed ${cycCnt} tiles → ${novaVal} (+${novaBonus} pts)!`
+                    : `💥 奇点超新星爆发！吞噬 ${cycCnt} 块坍缩生成 ${novaVal}（+${novaBonus} 分）！`,
+                  novaVal >= 64
+                );
               }
               state.bhCountdown = 8;
               renderBoard();
@@ -13932,12 +14411,14 @@
                 const [br, bc] = empties[Math.floor(getRunRng()() * empties.length)];
                 state.grid[br][bc] = { id: state.nextTileId++, value: -2, r: br, c: bc, isNew: true, justMerged: false, frozenTurns: 0, fogRevealTurns: 0, goldenTurns: 0 };
                 state.bhTurnsLeft = 4;
+                state.bhMass = 0;
+                state.bhCycleCount = 0;
                 spawnTileBurst(br, bc, "vortex", "SINGULARITY");
                 sound.playSlide();
                 showMilestoneBanner(
                   isEnUi()
-                    ? "🕳 Black Hole opened! Slide clutter in for ×2 pts (King ≥64 protected)!"
-                    : "🕳 引力黑洞开启！滑入杂块清场获 ×2 奖励分（最大核心块≥64防误吞）！",
+                    ? "🕳 Black Hole opened! Feed ≥2 clutter tiles for a Singularity Supernova!"
+                    : "🕳 引力黑洞开启！滑入 ≥2 块杂块将在坍缩时引爆「奇点超新星」生成高阶块！",
                   false
                 );
                 renderBoard();
@@ -13976,9 +14457,9 @@
           }
           renderModeHud();
         } else if (state.gameMode === "goldenrush") {
-          state.goldCountdown = (state.goldCountdown || 9) - 1;
+          state.goldCountdown = (state.goldCountdown || 6) - 1;
           if (state.goldCountdown <= 0) {
-            state.goldCountdown = 9;
+            state.goldCountdown = 6;
             const N = state.boardSize || 4;
             const allCands = [];
             const midCands = [];
@@ -14399,10 +14880,15 @@
         } else if (m === "gravity") {
           const gDirEn = ["↑ Up", "↓ Down", "← Left", "→ Right"][state.gravityDir] || "";
           const gWarn = (state.gravityCountdown || 6) <= 1;
+          const gChg = Math.min(6, Number(state.gravityCharge || 0));
+          const gReady = gChg >= 6;
           elModeHudBar.innerHTML = `<div class="hud-row">
-            <span class="hud-chip">${isEn ? `Gravity: ${gDirEn}` : `当前重力：${DIR_LABELS[state.gravityDir]}`}</span>
-            <span class="hud-chip" style="${gWarn ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${gWarn ? (isEn ? "⚠️ Shifts on NEXT move!" : "⚠️ 下一步切换重力！") : (isEn ? `Shifts in ${state.gravityCountdown} moves` : `${state.gravityCountdown} 步后自动切换方向`)}</span>
+            <span class="hud-chip">${isEn ? `Gravity: ${gDirEn} (×1.25 tailwind)` : `当前重力：${DIR_LABELS[state.gravityDir]}（顺流×1.25）`}</span>
+            <span class="hud-chip" style="${gWarn ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${gWarn ? (isEn ? "⚠️ Shifts on NEXT move!" : "⚠️ 下一步切换重力！") : (isEn ? `Shifts in ${state.gravityCountdown}m` : `${state.gravityCountdown} 步后自动切换`)}</span>
+            <button class="item-btn" id="gravityFlipBtn" type="button" ${gReady ? "" : "disabled"}>${gReady ? (isEn ? "🌌 Flip Now [X]" : "🌌 立即转向 [X]") : (isEn ? `🌌 Flip ${gChg}/6` : `🌌 转向蓄能 ${gChg}/6`)}</button>
           </div>`;
+          const gfBtn = document.getElementById("gravityFlipBtn");
+          if (gfBtn) gfBtn.addEventListener("click", triggerGravityManualFlip);
         } else if (m === "goal") {
           const st = getCurrentGoalStage();
           const chips = st.reqs.map(req => {
@@ -14410,8 +14896,11 @@
             const ok = cur >= req.count;
             return `<span class="hud-chip${ok ? " done" : ""}">${req.val}: ${Math.min(cur, req.count)}/${req.count}${ok ? " ✓" : ""}</span>`;
           }).join("");
+          const spent = Math.max(0, (state.moves || 0) - (state.goalStageStartMove || 0));
+          const streak = state.goalStreak || 0;
           elModeHudBar.innerHTML = `<div class="hud-row">
-            <strong>${isEn ? `Stage Goal (+${st.bonus} pts)` : `${st.title}组合目标（+${st.bonus}分）`}</strong>
+            <strong>${isEn ? `Stage Goal (+${st.bonus}${streak ? ` · 🔥×${(1 + streak * 0.25).toFixed(2)}` : ""})` : `${st.title}（+${st.bonus}分${streak ? ` · 速通×${(1 + streak * 0.25).toFixed(2)}` : ""}）`}</strong>
+            <span class="hud-chip">${isEn ? `Par ${spent}/24m` : `速通 ${spent}/24步`}</span>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">${chips}</div>
           </div>`;
         } else if (m === "fibonacci") {
@@ -14429,24 +14918,29 @@
           }
         } else if (m === "fog") {
           elModeHudBar.innerHTML = `<div class="hud-row">
-            <span class="hud-chip">${isEn ? `Fog of War · ${state.fogRadarActive ? "Radar Active…" : "Hides after 2 idle moves"}` : `迷雾盲棋 · ${state.fogRadarActive ? "雷达透视中..." : "静置 2 步隐身"}`}</span>
+            <span class="hud-chip">${isEn ? `Fog of War · Blind Merge ×1.4 + Torchlight` : `迷雾盲棋 · 盲合 ×1.4 暴击 + 点亮四周`}</span>
             <button class="item-btn" id="fogRadarBtn" type="button" ${(state.fogRadarCharges || 0) <= 0 || state.fogRadarActive ? "disabled" : ""}>${isEn ? "Radar" : "透视雷达"} ×${state.fogRadarCharges || 0} [X]</button>
           </div>`;
           const rb = document.getElementById("fogRadarBtn");
           if (rb) rb.addEventListener("click", triggerFogRadar);
         } else if (m === "fever") {
           const active = (state.feverLeft || 0) > 0;
-          const pct = active ? Math.round((state.feverLeft / 5) * 100) : Math.round(state.feverCharge || 0);
+          const fMult = state.feverTier >= 3 ? "×3.0 OVERDRIVE" : (state.feverTier === 2 ? "×2.5" : "×2.0");
+          const pct = active ? Math.min(100, Math.round((state.feverLeft / 5) * 100)) : Math.round(state.feverCharge || 0);
           elModeHudBar.innerHTML = `<div class="hud-row" style="width:100%;">
-            <span class="hud-chip" style="${active ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${active ? (isEn ? `🔥 FEVER ×2.0 (${state.feverLeft} moves left)` : `🔥 狂热暴走 ×2.0（余 ${state.feverLeft} 步）`) : (isEn ? `Fever Charge ${pct}%` : `狂热能量 ${pct}%`)}</span>
+            <span class="hud-chip" style="${active ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${active ? (isEn ? `🔥 FEVER ${fMult} (${state.feverLeft}m · 64+ extends)` : `🔥 狂热暴走 ${fMult}（余 ${state.feverLeft} 步 · 合≥64延寿）`) : (isEn ? `Fever Charge ${pct}%` : `狂热能量 ${pct}%`)}</span>
             <div class="fever-bar-track"><div class="fever-bar-fill" style="width:${pct}%"></div></div>
           </div>`;
         } else if (m === "mirror") {
           const mWarn = (state.mirrorCountdown || 6) <= 1;
+          const mAnc = Number(state.mirrorAnchors || 0);
           elModeHudBar.innerHTML = `<div class="hud-row">
-            <span class="hud-chip" style="${state.mirrorInverted ? "background:rgba(168,85,247,0.18);color:#7e22ce;border-color:#a855f7;" : ""}">${state.mirrorInverted ? (isEn ? "🔮 MIRROR INVERTED (↑↔↓ ←↔→)" : "🔮 镜像颠倒中（↑↔↓ ←↔→）") : (isEn ? "Normal Controls" : "正常方向")}</span>
-            <span class="hud-chip" style="${mWarn ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${mWarn ? (isEn ? "⚠️ Flips on NEXT move!" : "⚠️ 下一步切换空间！") : (isEn ? `Flips in ${state.mirrorCountdown || 6} moves` : `${state.mirrorCountdown || 6} 步后切换空间`)}</span>
+            <span class="hud-chip" style="${state.mirrorInverted ? "background:rgba(168,85,247,0.18);color:#7e22ce;border-color:#a855f7;" : ""}">${state.mirrorInverted ? (isEn ? "🔮 MIRROR INVERTED · ×1.6" : "🔮 镜像颠倒 ×1.6 暴击分") : (isEn ? "Normal Controls" : "正常方向")}</span>
+            <span class="hud-chip" style="${mWarn ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${mWarn ? (isEn ? "⚠️ Flips on NEXT move!" : "⚠️ 下一步切换空间！") : (isEn ? `Flips in ${state.mirrorCountdown || 6}m` : `${state.mirrorCountdown || 6} 步后切换`)}</span>
+            <button class="item-btn" id="mirrorAnchorBtn" type="button" ${mAnc > 0 ? "" : "disabled"}>${isEn ? `⚓ Anchor ×${mAnc} [X]` : `⚓ 空间锚定 ×${mAnc} [X]`}</button>
           </div>`;
+          const maBtn = document.getElementById("mirrorAnchorBtn");
+          if (maBtn) maBtn.addEventListener("click", triggerMirrorAnchor);
         } else if (m === "icemelt") {
           const iced = state.grid.flat().filter(t => t && t.frozenTurns > 0).length;
           elModeHudBar.innerHTML = `<div class="hud-row">
@@ -14455,9 +14949,10 @@
           </div>`;
         } else if (m === "blackhole") {
           const active = (state.bhTurnsLeft || 0) > 0;
+          const cyc = Number(state.bhCycleCount || 0);
           elModeHudBar.innerHTML = `<div class="hud-row">
-            <span class="hud-chip" style="${active ? "background:rgba(124,58,237,0.18);color:#6d28d9;border-color:#8b5cf6;" : ""}">${active ? (isEn ? `🕳 Black Hole Active (${state.bhTurnsLeft}t · King≥64 safe)` : `🕳 黑洞开启中（余 ${state.bhTurnsLeft} 步 · ≥64防误吞）`) : (isEn ? `🕳 Opens in ${state.bhCountdown || 8} moves` : `🕳 ${state.bhCountdown || 8} 步后开启黑洞`)}</span>
-            <span class="hud-chip">${isEn ? `Absorbed: ${state.bhAbsorbed || 0} (×2 pts)` : `已吞噬：${state.bhAbsorbed || 0} 块（×2 分）`}</span>
+            <span class="hud-chip" style="${active ? "background:rgba(124,58,237,0.18);color:#6d28d9;border-color:#8b5cf6;" : ""}">${active ? (isEn ? `🕳 Black Hole (${state.bhTurnsLeft}t · Mass ${state.bhMass || 0}, ${cyc >= 2 ? "NOVA READY!" : `${cyc}/2 for Nova`})` : `🕳 黑洞（余 ${state.bhTurnsLeft} 步 · 质量 ${state.bhMass || 0}，${cyc >= 2 ? "💥超新星就绪" : `再吞${2 - cyc}块引爆`}）`) : (isEn ? `🕳 Opens in ${state.bhCountdown || 8} moves` : `🕳 ${state.bhCountdown || 8} 步后开启黑洞`)}</span>
+            <span class="hud-chip">${isEn ? `Absorbed: ${state.bhAbsorbed || 0}` : `累计吞噬：${state.bhAbsorbed || 0} 块`}</span>
           </div>`;
         } else if (m === "chainsurge") {
           const tiers = [1, 1.3, 1.6, 2.2, 3.0];
@@ -14469,9 +14964,10 @@
           </div>`;
         } else if (m === "goldenrush") {
           const golds = state.grid.flat().filter(t => t && (t.goldenTurns || 0) > 0);
+          const nextMult = Math.min(4.0, 2.5 + (state.goldStreak || 0) * 0.5).toFixed(1);
           elModeHudBar.innerHTML = `<div class="hud-row">
-            <span class="hud-chip" style="${golds.length ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${golds.length ? (isEn ? `✨ Golden Tile Active (${golds[0].goldenTurns}t · ×2.5)` : `✨ 幸运金块生效（余 ${golds[0].goldenTurns} 步 · ×2.5）`) : (isEn ? `Next Golden Tile in ${state.goldCountdown || 9}` : `${state.goldCountdown || 9} 步后点金 4~256`)}</span>
-            <span class="hud-chip">${isEn ? `×2.5 Jackpots: ${state.goldenHits || 0}` : `×2.5 黄金暴击：${state.goldenHits || 0} 次`}</span>
+            <span class="hud-chip" style="${golds.length ? "background:rgba(245,158,11,0.2);color:#b45309;border-color:#f59e0b;" : ""}">${golds.length ? (isEn ? `✨ Golden Tile (${golds[0].goldenTurns}t · ×${nextMult})` : `✨ 幸运金块生效（余 ${golds[0].goldenTurns} 步 · ×${nextMult}）`) : (isEn ? `Next Golden Tile in ${state.goldCountdown || 6}m` : `${state.goldCountdown || 6} 步后点金`)}</span>
+            <span class="hud-chip">${isEn ? `Chain ×${nextMult} · Jackpots: ${state.goldenHits || 0}` : `连击倍率 ×${nextMult} · 暴击 ${state.goldenHits || 0} 次`}</span>
           </div>`;
         } else if (m === "quantum") {
           elModeHudBar.innerHTML = `<div class="hud-row">
@@ -15023,10 +15519,10 @@
           state.aiItemCooldown = 3;
         } else if (state.gameMode === "gravity") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
-          state.gravityDir = 1; state.gravityCountdown = 6;
+          state.gravityDir = 1; state.gravityCountdown = 6; state.gravityCharge = 0; state.gravityCascades = 0;
         } else if (state.gameMode === "goal") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
-          state.goalStageIdx = 0;
+          state.goalStageIdx = 0; state.goalStreak = 0; state.goalStageStartMove = 0;
         } else if (state.gameMode === "fibonacci") {
           state.boardSize = 4;
         } else if (state.gameMode === "fog") {
@@ -15034,22 +15530,22 @@
           state.fogRadarCharges = 2; state.fogRadarActive = false;
         } else if (state.gameMode === "fever") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
-          state.feverCharge = 0; state.feverLeft = 0;
+          state.feverCharge = 0; state.feverLeft = 0; state.feverTier = 0; state.feverExtends = 0;
         } else if (state.gameMode === "mirror") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
-          state.mirrorInverted = false; state.mirrorCountdown = 6;
+          state.mirrorInverted = false; state.mirrorCountdown = 6; state.mirrorMerges = 0; state.mirrorAnchors = 1;
         } else if (state.gameMode === "icemelt") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
           state.iceCountdown = 7;
         } else if (state.gameMode === "blackhole") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
-          state.bhCountdown = 8; state.bhTurnsLeft = 0; state.bhAbsorbed = 0;
+          state.bhCountdown = 8; state.bhTurnsLeft = 0; state.bhAbsorbed = 0; state.bhMass = 0; state.bhCycleCount = 0;
         } else if (state.gameMode === "chainsurge") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
           state.surgeTier = 0; state.surgePulseCharge = 0;
         } else if (state.gameMode === "goldenrush") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
-          state.goldCountdown = 9; state.goldenHits = 0;
+          state.goldCountdown = 6; state.goldenHits = 0; state.goldStreak = 0; state.goldAuraNext = false;
         } else if (state.gameMode === "quantum") {
           state.boardSize = 4; state.spawn4Prob = 0.1;
           state.quantumCountdown = 10; state.quantumLeaps = 0;

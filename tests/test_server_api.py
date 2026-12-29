@@ -1125,6 +1125,43 @@ def run_tests():
                     d_tk2 = json.loads(b_tk2)
                     assert c_tk2 == 200 and d_tk2["room"]["status"] == "finished" and d_tk2["room"]["winner"] == "p1" and d_tk2["room"]["winReason"] == "higher_score", f"Double-KO higher score failed: {d_tk2}"
                     print("[PASS] 54. 1v1 Human PvP Fair Victory Algorithm (Wait-Reset, Anti-Stall Chase, Comeback, Server Deadlock & Double-KO Score) verified")
+
+                    # 55. Friends, Block/Unblock Profiles, DM Block State, Blocked-Friend Add Guard & Account Rename Block Migration
+                    srv_mod.API_RATE.clear()
+                    c_ba, _, b_ba = req("/api/sync", method="POST", body={"name": "BlockAlice", "pin": "Alice#2048", "authMode": "register"})
+                    c_bb, _, b_bb = req("/api/sync", method="POST", body={"name": "BlockBob", "pin": "Bob#2048", "authMode": "register"})
+                    assert c_ba == 200 and c_bb == 200
+                    tok_ba = json.loads(b_ba)["sessionToken"]
+                    tok_bb = json.loads(b_bb)["sessionToken"]
+                    # Alice blocks Bob -> blockedProfiles returns canonical name + avatar
+                    c_bk, _, b_bk = req("/api/user/block", method="POST", body={"action": "block", "target": "BlockBob"}, headers={"X-Session-Token": tok_ba})
+                    d_bk = json.loads(b_bk)
+                    assert c_bk == 200 and "blockbob" in d_bk["blockedUsers"] and any(p["name"] == "BlockBob" for p in d_bk.get("blockedProfiles", [])), f"Block profile payload mismatch: {d_bk}"
+                    # Alice cannot add currently blocked Bob as friend -> 409
+                    c_af409, _, _ = req("/api/friends", method="POST", body={"action": "add", "target": "BlockBob"}, headers={"X-Session-Token": tok_ba})
+                    assert c_af409 == 409, f"Adding blocked user as friend must return 409, got {c_af409}"
+                    # DM fetch exposes blockedByMe / blockedByPeer accurately
+                    c_dm1, _, b_dm1 = req("/api/friend_chat", method="POST", body={"action": "fetch", "peer": "BlockBob"}, headers={"X-Session-Token": tok_ba})
+                    d_dm1 = json.loads(b_dm1)
+                    assert c_dm1 == 200 and d_dm1.get("blockedByMe") is True and d_dm1.get("blockedByPeer") is False
+                    c_dm2, _, b_dm2 = req("/api/friend_chat", method="POST", body={"action": "fetch", "peer": "BlockAlice"}, headers={"X-Session-Token": tok_bb})
+                    d_dm2 = json.loads(b_dm2)
+                    assert c_dm2 == 200 and d_dm2.get("blockedByMe") is False and d_dm2.get("blockedByPeer") is True
+                    # Alice renames to BlockAliceV2 -> block relation MUST survive rename!
+                    c_rn, _, _ = req("/api/profile/rename", method="POST", body={"oldName": "BlockAlice", "pin": "Alice#2048", "newName": "BlockAliceV2"}, headers={"X-Session-Token": tok_ba})
+                    assert c_rn == 200
+                    c_bkl, _, b_bkl = req("/api/user/block", method="POST", body={"action": "list"}, headers={"X-Session-Token": tok_ba})
+                    assert c_bkl == 200 and "blockbob" in json.loads(b_bkl)["blockedUsers"], f"Rename wiped user_blocks: {b_bkl}"
+                    # Alice unblocks Bob -> friend add succeeds & enriched friend includes avatar/elo/isBlocked=False
+                    c_ub, _, b_ub = req("/api/user/block", method="POST", body={"action": "unblock", "target": "BlockBob"}, headers={"X-Session-Token": tok_ba})
+                    assert c_ub == 200 and "blockbob" not in json.loads(b_ub)["blockedUsers"]
+                    c_afok, _, b_afok = req("/api/friends", method="POST", body={"action": "add", "target": "BlockBob"}, headers={"X-Session-Token": tok_ba})
+                    d_afok = json.loads(b_afok)
+                    assert c_afok == 200 and any(f["name"] == "BlockBob" and "avatar" in f and f["isBlocked"] is False for f in d_afok.get("friends", [])), f"Enriched friend payload mismatch: {d_afok}"
+                    # Cleanup test accounts
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_ba})
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_bb})
+                    print("[PASS] 55. Friends/Account/Block Audit (Unblock Profiles, DM Block State, Blocked-Add 409, Rename Block Migration & Enriched Friends) verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

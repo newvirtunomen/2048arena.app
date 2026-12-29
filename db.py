@@ -387,6 +387,35 @@ class GameDatabase:
             with self._connect() as conn:
                 conn.execute("DELETE FROM user_blocks WHERE blocker_key = ? OR blocked_key = ?", (uk, uk))
 
+    def rename_user_blocks(self, old_key, new_key):
+        ok = str(old_key or "").strip().lower()[:32]
+        nk = str(new_key or "").strip().lower()[:32]
+        if not ok or not nk or ok == nk:
+            return
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows_out = conn.execute(
+                    "SELECT blocked_key, created_at FROM user_blocks WHERE blocker_key = ?", (ok,)
+                ).fetchall()
+                rows_in = conn.execute(
+                    "SELECT blocker_key, created_at FROM user_blocks WHERE blocked_key = ?", (ok,)
+                ).fetchall()
+                conn.execute("DELETE FROM user_blocks WHERE blocker_key = ? OR blocked_key = ?", (ok, ok))
+                for r in rows_out:
+                    tk = str(r["blocked_key"])
+                    if tk != nk:
+                        conn.execute(
+                            "INSERT OR IGNORE INTO user_blocks(blocker_key, blocked_key, created_at) VALUES(?,?,?)",
+                            (nk, tk, int(r["created_at"] or 0)),
+                        )
+                for r in rows_in:
+                    bk = str(r["blocker_key"])
+                    if bk != nk:
+                        conn.execute(
+                            "INSERT OR IGNORE INTO user_blocks(blocker_key, blocked_key, created_at) VALUES(?,?,?)",
+                            (bk, nk, int(r["created_at"] or 0)),
+                        )
+
     def record_client_error(self, message, source="", line_no=0, col_no=0, ua=""):
         now = int(time.time())
         msg = str(message or "").strip()[:400]
