@@ -64,14 +64,14 @@ def _load_version_manifest():
                 return d
     except Exception:
         pass
-    return {"version": "2.0.0", "tag": "v2.0.0", "codename": "Arena Evolution", "build": 200, "domain": "2048arena.app"}
+    return {"version": "4.0.0", "tag": "v4.0.0", "codename": "Strategic Horizons", "build": 400, "domain": "2048arena.app"}
 
 
 _VER = _load_version_manifest()
-APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '2.0.0')}")
-APP_VERSION_NAME = str(_VER.get("version") or "2.0.0")
-APP_VERSION_CODE = int(_VER.get("build") or 200)
-APP_CODENAME = str(_VER.get("codename") or "Arena Evolution")
+APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '4.0.0')}")
+APP_VERSION_NAME = str(_VER.get("version") or "4.0.0")
+APP_VERSION_CODE = int(_VER.get("build") or 400)
+APP_CODENAME = str(_VER.get("codename") or "Strategic Horizons")
 APP_BUILD_LABEL = f"{APP_VERSION} (Build {APP_VERSION_CODE})"
 APP_PRIMARY_ORIGIN = f"https://{_VER.get('domain', '2048arena.app')}"
 TRUSTED_WEB_HOSTS = {"2048arena.app", "www.2048arena.app", "2048.terrier-adder.ts.net"}
@@ -91,12 +91,12 @@ PVP_CHASE_IDLE_TIMEOUT = 20.0
 STARTED_AT = time.time()
 
 DEFAULT_APP_RELEASE_NOTES = {
-    "zh": "v1.1.0 Stable (Build 180) Google Play 正式发行候选版：启用官方独立域名 2048arena.app 与永久品牌包名 com.newvirtunom.arena2048，升级 Android 16 (API 36) 全面屏安全区/预测返回/专属品牌启动页，新增全模式确定性出块种子与 SEQ- 排种编排、云存档并发冲突保护、防 IP 伪造限流与 CSP 安全加固、Android 后台自动存档暂停与飞行模式离线法律文档阅读。",
-    "zh-TW": "v1.1.0 Stable (Build 180) Google Play 正式發行候選版：啟用官方獨立網域 2048arena.app 與永久包名 com.newvirtunom.arena2048，升級 Android 16 (API 36) 全面屏安全區與品牌啟動頁，新增全模式出塊種子與 SEQ- 排種編排、雲存檔衝突保護、安全標頭加固與離線韌性優化。",
-    "en": "v1.1.0 Stable (Build 180) Google Play Release Candidate: Official 2048arena.app domain & permanent package com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge & branded splash, universal deterministic spawn seeds + SEQ- composer, cloud-save conflict protection (HTTP 409), anti-spoof rate limiting & CSP hardening, background auto-pause/save, and full offline legal reader.",
-    "ja": "v1.1.0 Stable (Build 180) Google Play 正式リリース候補版：公式ドメイン 2048arena.app ＆永久パッケージ com.newvirtunom.arena2048、Android 16 (API 36) 対応、全モード出目シード＆SEQ-編成、クラウドセーブ競合保護、セキュリティ強化＆オフライン最適化。",
-    "ko": "v1.1.0 Stable (Build 180) Google Play 정식 출시 후보: 공식 도메인 2048arena.app 및 영구 패키지 com.newvirtunom.arena2048, Android 16 (API 36) 대응, 전 모드 시드 & SEQ- 순서 편성, 클라우드 세이브 충돌 보호, 보안 헤더 강화 및 오프라인 최적화.",
-    "es": "v1.1.0 Stable (Build 180) Candidato Google Play: Dominio oficial 2048arena.app y paquete permanente com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge, semillas deterministas en todos los modos + compositor SEQ-, protección de conflictos en la nube, seguridad CSP y modo sin conexión mejorado.",
+    "zh": "v4.0.0 Strategic Horizons (Build 400)：推出 Engine 4.0 通用策略引擎与增量 Delta Replay v4，新增 Nexus 多棋盘联动（6 类传送门/共享资源）、Dynamic Worlds（10 类地形/7 种变形）、Tactics 24 技能回合博弈（强制预告+反制）、Expedition 4.0 六职业/进化/无尽、6 区域 24 关战役、Puzzle Foundry（D4 去重+精确求解）、ARL 4.0 安全规则沙盒、AI Lab 4.0 训练与进化台、8 赛制赛事引擎、延迟观战及 Analytics 4.0 研究工作台。",
+    "zh-TW": "v4.0.0 Strategic Horizons (Build 400)：推出 Engine 4.0 通用策略引擎與增量 Delta Replay v4，新增 Nexus 多棋盤聯動、Dynamic Worlds（10 地形/7 變形）、Tactics 24 技能回合對抗、Expedition 4.0 六職業/進化/無盡、6 區域 24 關戰役、Puzzle Foundry、ARL 4.0 規則沙盒、AI Lab 4.0 訓練與進化台、8 賽制賽事引擎及 Analytics 4.0 研究工作台。",
+    "en": "v4.0.0 Strategic Horizons (Build 400): Universal Strategy Engine 4.0 & Delta Replay v4, Nexus multi-board linked strategy (6 portal types, shared energy), Dynamic Worlds (10 terrains, 7 board morphs), Tactics 24-skill turn-based duel (mandatory telegraphs + counters), Expedition 4.0 (6 roles, evolutions, endless), 6-region Campaign, Puzzle Foundry (D4 dedup + exact solvers), sandboxed ARL 4.0, AI Lab 4.0 Training/Registry/Evolution, 8-format Tournament Engine, Delayed Spectator & Analytics 4.0 Workbench.",
+    "ja": "v4.0.0 Strategic Horizons (Build 400)：汎用戦略エンジン4.0とDelta Replay v4、ネクサス多盤面連動、ダイナミック世界（10地形/7変形）、タクティクス24スキル対戦、遠征4.0（6職業/進化/無限）、6地域キャンペーン、パズル工房、ARL 4.0安全サンドボックス、AIラボ4.0学習・進化、8形式大会エンジン・遅延観戦・分析4.0を搭載。",
+    "ko": "v4.0.0 Strategic Horizons (Build 400): 전략 엔진 4.0 & Delta Replay v4, 넥서스 멀티보드, 다이내믹 월드(10 지형/7 변형), 택틱스 24스킬 턴제 대전, 원정대 4.0(6직업/진화/무한), 6지역 캠페인, 퍼즐 파운드리, ARL 4.0 안전 샌드박스, AI 연구소 4.0 학습/진화, 8형식 토너먼트, 지연 관전 및 분석 4.0 출시.",
+    "es": "v4.0.0 Strategic Horizons (Build 400): Motor Estratégico 4.0 y Replay v4, Nexus multi-tablero, Mundos Dinámicos (10 terrenos/7 morfosis), Tácticas (24 habilidades por turnos con avisos y contrajuego), Expedición 4.0 (6 roles/evoluciones/infinito), Campaña de 6 regiones, Forja de Puzzles, ARL 4.0 seguro, AI Lab 4.0, Torneos de 8 formatos y Analítica 4.0.",
 }
 
 

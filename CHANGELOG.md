@@ -3,6 +3,31 @@
 All notable changes follow the single-source version manifest (`version.json`):
 `v<Major>.<Minor>.<Patch> (Build <MonotonicVersionCode>)`
 
+## v4.0.0 — Strategic Horizons (Build 400) — 2026-12-29
+**Multi-Board Linked Strategy, Dynamic Terrains, Turn-Based 24-Skill Tactics, Expedition 4.0 Roles/Evolutions/Endless, Procedural Puzzle Foundry, Sandboxed ARL 4.0, AI Lab 4.0, 8-Format Tournaments & Research Analytics**
+
+### Phase 0 — Full v3.0 Audit & P0/P1 Remediation
+- Repaired `js/ai_lab_v3.js` wrong function bindings (`runBeamSearchMove`, `runMctsMove`, `runCustomDnaMove`), WASM `>= 32768` JS fallback, explicit `checkAgentCapability()`, and multi-topology `random`/`greedy`.
+- Auto-merged `X-Session-Token` in `ArenaBridge.apiFetch` (fixing 14+ authenticated v2/v3 calls), fixed Ranked Tactical Hint Lock, re-homed `#modPaneMe` into Account Center, fixed `js/coach.js` (`res.scores`), `js/workshop_v3.js` (`out.won/over`), `js/replay_studio.js` legacy `{m,s,d}` compatibility, and Expedition `boss_singularity` / shop reroll / vault single-trigger.
+- Hardened `db.py` & `server.py`: seeded `ev["sp"]` PRNG parity, excluded `__seed_benchmark__` AI ghost from human Glicko-2, full GDPR delete cascade, `list_directory` `403`, `Idempotency-Key` support, and rate limits across all v3/v4 POST routes.
+
+### Engine 4.0, Nexus, Dynamic Worlds & Tactics (`js/engine_v4.js`, `js/nexus.js`, `js/dynamic_worlds.js`, `js/tactics.js`)
+- Built Engine 4.0 (`RuleSchema 4.0`): Scoped 7-stream RNG Pool, 10-phase loop-guarded Turn Scheduler, Resource Conservation Ledger, 64-bit Dual-FNV state hash, Incremental Delta `ReplayV4` with branching & legacy upgrader, and IndexedDB v4 (24 stores).
+- Built **Nexus**: 4 multi-board presets, 6 constrained portal types, shared Energy/AP/Reserve/3 skills, atomic tile conservation (`0` violations), 4-step tutorial, 4 Nexus Endgames, Generalized Nexus AI.
+- Built **Dynamic Worlds**: 10 dynamic terrains (non-color-only badges/borders), 7 board morphs, 7 telegraphed event trigger classes, 4 world presets, Generalized World AI.
+- Built **Tactics**: 24 equally unlocked skills across 6 archetypes, 4-card deck builder, 8-phase deterministic FSM, mandatory 1-turn advance telegraphing + counterplay, balanced opening energy (`P1: 4 EN / P2: 5 EN` → `44.4%` P1 win rate, 95% CI `29.5%–60.4%`), Generalized Tactics AI, and REST async rooms (`HTTP 409` turn concurrency).
+
+### Expedition 4.0, Campaign 4.0, Puzzle Foundry & ARL 4.0 (`js/expedition_v4.js`, `js/campaign.js`, `js/puzzle_foundry.js`, `js/arl.js`)
+- Built **Expedition 4.0**: 6 distinct roles & active skills (with `BOARD_TOO_SPARSE` anti-wipe guard, `roleDominanceRatio = 1.29` across 36 paired-seed runs), 7-tier separated effect pipeline, consumables, relic Lv.2 upgrades, 6 conditional evolutions, 4 bounded cross-archetype sets, chained multi-act events unlocking hidden route & secret Final Boss (`boss_chronos_architect`), mechanical Endless loops, and Causal Build Analyzer with Wilson 95% CI & survival-bias warning.
+- Expanded **Campaign 4.0** to 6 Regions / 24 Stages preserving legacy `c1_1..c5_4` IDs.
+- Built **Puzzle Foundry**: 9 procedural archetypes, exact solvers (`BFS/DFS/IDA*/DP` → `exact_proof`) vs stochastic solvers (`Expectimax/MC` → `statistical_estimate`), D4 8-symmetry canonical hash dedup (`HTTP 409`), and replay-frame puzzle extraction.
+- Built **ARL 4.0**: Sandboxed visual DAG rule language (`24 KB` cap, 18 forbidden tokens, Kahn cycle rejection, `48-step / 25 ms` caps, step debugger, automated playability evaluator with human-fun disclaimer).
+
+### AI Lab 4.0, Arena 4.0, Analytics 4.0, UI 4.0 & Backend v9–v11
+- Built **AI Lab 4.0** (`js/ai_lab_v4.js`): Pause/Resume/Cancel N-Tuple Training Studio with instant RAM release, hash-verified zero-code Model Registry, Held-Out Evolution Lab (`GA / Random / Grid / Bayesian UCB`), Strategy Discovery, Generalized Multi-Mode AI Router, and reproducible Research Report exporter.
+- Built **Arena 4.0 & Analytics 4.0** (`js/arena_v4.js`, `js/analytics_v4.js`): 8-format recoverable Tournament Engine + audit digest, Delayed Non-Spoiling Spectator, Sample-Gated Fairness Research (`minSample = 30`), Personal Research Workbench (`CSV / JSON` export), SQLite migrations `v9–v11`, and 19 `/api/v4/*` endpoints.
+- Integrated via `js/horizons_ui.js` cleanly inside the canonical 6-tab IA with Adaptive Density (`Novice / Standard / Expert`), Play Hub hide-mode toggle, complete 6-language i18n (**868 × 6 = 5,208 strings, 0 missing**), verified across **58/58** engine tests, **21/21** v4 tests, **75/75** API tests, `120`-concurrency stress (`354–729 req/s`), Headless Chrome 3-viewport E2E (`0` errors, `0px` overflow), itch.io ZIP, and signed Android APK + Play AAB (Build 400).
+
 ## v3.0.0 — Mastery & Competition (Build 300) — 2026-12-29
 **Full Strategic Mastery & Competitive Platform: Classic 3.0, Flagship Expedition 3.0, Multi-Ruleset Arena 3.0, AI Lab 3.0, Replay 3.0, Academy 3.0, Workshop 3.0 & Growth 3.0**
 

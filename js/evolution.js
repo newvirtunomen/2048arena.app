@@ -256,6 +256,9 @@
     pane.querySelectorAll("[data-evo-launch]").forEach((btn) => {
       btn.onclick = () => launchModeById(btn.getAttribute("data-evo-launch"));
     });
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      try { window.dispatchEvent(new CustomEvent("arena:moduleRendered", { detail: { modId: "home" } })); } catch {}
+    }
   }
 
   // =========================================================================

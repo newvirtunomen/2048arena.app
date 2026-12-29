@@ -840,6 +840,15 @@
       window.__h4ModRenderBound = true;
       window.addEventListener("arena:moduleRendered", () => enhanceModulesWithV4());
     }
+    const scheduleAttach = () => {
+      enhanceModulesWithV4();
+      setTimeout(enhanceModulesWithV4, 50);
+    };
+    const langSel = document.getElementById("langToggleBtn");
+    if (langSel && !langSel.__h4LangBound) {
+      langSel.__h4LangBound = true;
+      langSel.addEventListener("change", scheduleAttach);
+    }
   }
 
   if (typeof document !== "undefined") {
