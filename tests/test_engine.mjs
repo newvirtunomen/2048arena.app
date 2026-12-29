@@ -509,7 +509,8 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.equal(i18nMod.isEnglishLike("zh-TW"), false);
   assert.equal(questsMod.getTitleName(questsMod.TITLE_MAP.legend_2048, "ja"), "2048 Eternal");
   assert.ok(avatarMod.renderAvatarHtml("panda", 28, "ko").includes('title="Panda"'), "Non-ZH avatar tooltip must fall back to EN");
-  assert.ok(html.includes('IS_CAPACITOR_APP') && html.includes('NATIVE_APP_VERSION_CODE = 180') && html.includes('function resolveApiUrl(') && html.includes('function resolveDownloadUrl(') && html.includes('async function checkForAppUpdate(') && html.includes('id="appUpdateBanner"') && html.includes('id="homeAppUpdateBtn"') && html.includes('id="homeTipBtn"') && html.includes('id="tipModal"') && html.includes('id="tipTabWechat"') && html.includes('id="tipTabKofi"') && html.includes('id="tipTabPaypal"') && html.includes('/wechat-tip.jpg') && html.includes('https://ko-fi.com/newvirtunom') && html.includes('https://paypal.me/newvirtunom') && html.includes('resolveApiUrl("/api/live/push")') && html.includes('resolveApiUrl("/api/telemetry/event")') && html.includes('function isEnUi()') && !html.includes('currentLang === "en"'), "v13.5-v1.1.0 Capacitor bridge, in-app update checker, WeChat+Ko-fi+PayPal tip modal & 6-lang isEnUi() guards must exist");
+  const verManifest = JSON.parse(fs.readFileSync(new URL("../version.json", import.meta.url), "utf8"));
+  assert.ok(html.includes('IS_CAPACITOR_APP') && html.includes(`NATIVE_APP_VERSION_CODE = ${verManifest.build}`) && html.includes('function resolveApiUrl(') && html.includes('function resolveDownloadUrl(') && html.includes('async function checkForAppUpdate(') && html.includes('id="appUpdateBanner"') && html.includes('id="homeAppUpdateBtn"') && html.includes('id="homeTipBtn"') && html.includes('id="tipModal"') && html.includes('id="tipTabWechat"') && html.includes('id="tipTabKofi"') && html.includes('id="tipTabPaypal"') && html.includes('/wechat-tip.jpg') && html.includes('https://ko-fi.com/newvirtunom') && html.includes('https://paypal.me/newvirtunom') && html.includes('resolveApiUrl("/api/live/push")') && html.includes('resolveApiUrl("/api/telemetry/event")') && html.includes('function isEnUi()') && !html.includes('currentLang === "en"'), "v13.5-v2.0.0 Capacitor bridge, in-app update checker, WeChat+Ko-fi+PayPal tip modal & 6-lang isEnUi() guards must exist");
   const projDir = path.dirname(htmlPath);
   assert.ok(fs.existsSync(path.join(projDir, "icon-192.png")) && fs.existsSync(path.join(projDir, "icon-512.png")) && fs.existsSync(path.join(projDir, "wechat-tip.jpg")) && fs.existsSync(path.join(projDir, "capacitor.config.json")), "v13.9 PNG app icons, WeChat tip QR & capacitor.config.json must exist");
   console.log(`[PASS] 23. v7.0-v13.9 Bug-Fix & Feature Guards + 6-Language i18n (${expectedLangs.join("/")} × ${baseKeys.length} keys, ${i18nAttrs.length} DOM bindings, 0 missing) + In-App Update & WeChat/Ko-fi/PayPal Tip`);
@@ -685,8 +686,8 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   const capCfg = JSON.parse(fs.readFileSync(path.join(projDir, "capacitor.config.json"), "utf8"));
   const pkgJson = JSON.parse(fs.readFileSync(path.join(projDir, "package.json"), "utf8"));
   assert.equal(capCfg.appId, "com.newvirtunom.arena2048", "Capacitor appId must match permanent package com.newvirtunom.arena2048");
-  assert.equal(pkgJson.version, "1.1.0", "package.json version must match 1.1.0");
-  assert.ok(appGradle.includes('applicationId "com.newvirtunom.arena2048"') && appGradle.includes("versionCode 180") && appGradle.includes('versionName "1.1.0"'), "build.gradle must match v1.1.0 / Build 180 / com.newvirtunom.arena2048");
+  assert.equal(pkgJson.version, verManifest.version, "package.json version must match version.json");
+  assert.ok(appGradle.includes(`applicationId "${verManifest.packageId}"`) && appGradle.includes(`versionCode ${verManifest.build}`) && appGradle.includes(`versionName "${verManifest.version}"`), "build.gradle must match version.json");
   assert.ok(mainActJava.includes("window.__onAndroidPause") && mainActJava.includes("setSupportZoom(false)"), "MainActivity must hook onPause auto-save & disable pinch zoom");
   assert.ok(html.includes('const NATIVE_API_ORIGIN = "https://2048arena.app"') && html.includes('window.__onAndroidPause') && html.includes('id="offlineStatusPill"') && html.includes('expectedUpdatedAt'), "index.html must wire 2048arena.app, lifecycle auto-pause, offline pill & cloud-save optimistic locking");
   assert.ok(baseKeys.length >= 670, `Expected 670+ 6-language i18n keys, got ${baseKeys.length}`);
@@ -959,6 +960,96 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(html.includes("cube3dOrbitStage") && html.includes("cube3dPivot") && html.includes("cubeSpreadSlider"), "Interactive 3D free-drag perspective cube markup must exist in index.html");
   assert.ok(appCss.includes(".cube3d-orbit-stage") && appCss.includes("preserve-3d"), "3D perspective CSS transforms must exist in css/app.css");
   console.log(`[PASS] 47. WebAssembly Bitboard + SIMD v128 Engine (init=${wInit.initElapsedMs}ms, nodes=${wBest.nodes}) & Interactive 3D Orbit Cube verified`);
+
+  // 48. v2.0.0 Single-Source Version Manifest Parity & Engine 2.0 State Hash + RNG Snapshot Restore
+  assert.equal(verManifest.version, "2.0.0");
+  assert.equal(verManifest.build, 200);
+  const extManifest = JSON.parse(fs.readFileSync(path.join(projDir, "chrome-extension", "manifest.json"), "utf8"));
+  assert.equal(extManifest.version, verManifest.version, "Chrome extension manifest version must match version.json");
+  assert.ok(swJs.includes(`v${verManifest.version}-b${verManifest.build}`), "sw.js cache version must match version.json");
+  assert.ok(Array.isArray(eng.RULE_EXECUTION_PIPELINE) && eng.RULE_EXECUTION_PIPELINE.length === 9);
+  const st48 = eng.createGameState({ mode: "normal", boardSize: 4 }, "SNAP-48");
+  eng.stepGameState(st48, 2);
+  const h48a = eng.computeBoardHash(st48.grid, { score: st48.score, moves: st48.moves });
+  const rngSnap = eng.exportRngSnapshot(st48);
+  const st48b = eng.createGameState({ mode: "normal", boardSize: 4 }, "OTHER");
+  eng.restoreRngSnapshot(st48b, rngSnap);
+  assert.equal(st48.rng(), st48b.rng(), "Restored RNG snapshot must produce bit-exact identical next draw");
+  assert.equal(h48a.length, 8, "Board state hash must be 8-hex FNV-1a");
+  console.log(`[PASS] 48. v2.0.0 Single-Source Version Manifest (${verManifest.tag} b${verManifest.build}), Engine Pipeline & RNG Snapshot verified`);
+
+  // 49. Replay Studio 2.0 (0.25x-8x, Score Curve SVG, AI Diff, Share Codec) & Offline Mutation Queue + Conflict Comparator
+  const rpStudio = require("../js/replay_studio.js");
+  assert.deepEqual(rpStudio.SPEEDS, [0.25, 0.5, 1, 2, 4, 8]);
+  const tl49 = rpStudio.buildTimeline(desc39);
+  assert.equal(tl49.ok, true);
+  assert.equal(tl49.verifiedLocal, true);
+  assert.ok(rpStudio.renderScoreCurveSvg(tl49.frames, 2).includes("<polyline"));
+  const shareCd = rpStudio.encodeShareCode(desc39);
+  const decoded49 = rpStudio.decodeShareCode(shareCd);
+  assert.equal(decoded49.seed, desc39.seed);
+  assert.equal(decoded49.events.length, desc39.events.length);
+  const offSync = require("../js/offline_sync.js");
+  const diff49 = offSync.compareSnapshots({ score: 9000, maxTile: 1024, moves: 400, updatedAt: 2000, matrix: sampleGrid }, { score: 4000, maxTile: 512, moves: 200, updatedAt: 1000, matrix: sampleGrid });
+  assert.equal(diff49.recommended, "local");
+  assert.equal(diff49.scoreDelta, 5000);
+  await offSync.enqueueMutation("/api/cloud_saves", { slots: [] }, { kind: "save" });
+  const flushRes = await offSync.flushQueue(async () => ({ status: 200 }));
+  assert.equal(flushRes.flushed, 1);
+  assert.equal(flushRes.remaining, 0);
+  console.log("[PASS] 49. Replay Studio 2.0 (0.25x-8x/Curve/Share Codec) & Offline Mutation Queue + Conflict Comparator verified");
+
+  // 50. Play Hub 7-Category Mode Registry (30+ Modes, Search, Compare, Local Recommender) & 5-Chapter 20-Stage Campaign
+  const regMod = require("../js/modes_registry.js");
+  assert.equal(regMod.CATEGORIES.length, 8, "Must have All + 7 Play categories");
+  assert.ok(regMod.MODES.length >= 30, `Expected 30+ registered modes, got ${regMod.MODES.length}`);
+  assert.ok(regMod.queryModes({ category: "puzzle" }).some((m) => m.id === "campaign"));
+  assert.ok(regMod.compareModes("normal", "threes").rows.length === 6);
+  assert.ok(regMod.recommendModesForPlayer([], []).length >= 3);
+  const campMod = require("../js/campaign.js");
+  assert.equal(campMod.CHAPTERS.length, 5);
+  assert.equal(campMod.ALL_LEVELS.length, 20);
+  assert.equal(campMod.isLevelUnlocked("c1_1", {}), true);
+  assert.equal(campMod.isLevelUnlocked("c1_2", {}), false);
+  const c1Clear = campMod.evaluateLevelClear(campMod.ALL_LEVELS[0], { maxTile: 64, moves: 28, score: 500, empties: 7, inCorner: true });
+  assert.equal(c1Clear.cleared, true);
+  assert.equal(c1Clear.stars, 3, "Under par + bonus must award 3 stars");
+  console.log(`[PASS] 50. Play Hub 7-Category Registry (${regMod.MODES.length} modes) & 5-Chapter 20-Stage Campaign Progression verified`);
+
+  // 51. AI Coach 2.0 (4 Performance Profiles, 4-Dir Analysis, Post-Game Report) & Data Center 2.0 SVG Analytics
+  const coachMod = require("../js/coach.js");
+  assert.deepEqual(Object.keys(coachMod.PERFORMANCE_PROFILES), ["eco", "balanced", "performance", "research"]);
+  const cRep = coachMod.analyzePositionForCoach(sampleGrid, { tier: "balanced" });
+  assert.ok(cRep && cRep.recommendedDir >= 0 && cRep.candidates.length === 4 && cRep.epistemicDisclaimer.en.length > 20);
+  const pgRep = coachMod.generatePostGameReport(tl49.frames, { cornerPct: 80, monoAvg: 75, maxTile: 128 });
+  assert.ok(["S", "A", "B", "C", "D"].includes(pgRep.grade));
+  const anMod = require("../js/analytics_charts.js");
+  const sampleRuns = [
+    { ts: 1000, mode: "normal", category: "ranked", assistUsed: false, score: 12000, maxTile: 1024, moves: 600, merges: 320, durationSec: 300, cornerPct: 90, monoAvg: 82 },
+    { ts: 2000, mode: "normal", category: "ranked", assistUsed: false, score: 26000, maxTile: 2048, moves: 1100, merges: 610, durationSec: 520, cornerPct: 94, monoAvg: 86 },
+    { ts: 3000, mode: "sandbox", category: "sandbox", assistUsed: true, score: 999999, maxTile: 16384, moves: 50, merges: 25, durationSec: 20 },
+  ];
+  const manDigest = anMod.computeFullDigest(sampleRuns, { category: "manual" });
+  assert.equal(manDigest.totalGames, 2, "Manual digest must strictly exclude sandbox runs");
+  assert.equal(manDigest.bestScore, 26000);
+  assert.ok(anMod.renderTimeSeriesSvg(manDigest.scoreSeries).includes("<svg") && anMod.renderHistogramSvg(manDigest.histogram).includes("<svg"));
+  assert.ok(anMod.exportRunsCsv(sampleRuns).includes("12000"));
+  console.log("[PASS] 51. AI Coach 2.0 (4 Perf Tiers/Live+Post-Game) & Data Center 2.0 SVG Charts (Sandbox Isolated) verified");
+
+  // 52. v2.0.0 Full 6-Language i18n Parity (HTML + ecosystem.js + evolution.js) & All 24 SW Precache Modules
+  const evoJs = fs.readFileSync(path.join(projDir, "js", "evolution.js"), "utf8");
+  const evoI18nAttrs = [...new Set([...evoJs.matchAll(/data-i18n(?:|-placeholder)="([^"]+)"/g)].map((m) => m[1]))];
+  assert.ok(evoI18nAttrs.length >= 30, `Expected 30+ evolution.js data-i18n keys, got ${evoI18nAttrs.length}`);
+  for (const lg of expectedLangs) {
+    const dict = i18nMod.I18N_MAP[lg];
+    const missEvo = evoI18nAttrs.filter((k) => !(k in dict) || !String(dict[k]).trim());
+    assert.equal(missEvo.length, 0, `Lang ${lg} missing evolution.js i18n keys: ${missEvo.join(",")}`);
+  }
+  for (const mf of ["js/offline_sync.js", "js/modes_registry.js", "js/coach.js", "js/campaign.js", "js/replay_studio.js", "js/analytics_charts.js", "js/evolution.js"]) {
+    new Function(fs.readFileSync(path.join(projDir, mf), "utf8"));
+    assert.ok(swJs.includes(`/${mf}`), `sw.js must precache /${mf}`);
+  }
+  console.log(`[PASS] 52. v2.0.0 Full 6-Lang i18n (${Object.keys(i18nMod.I18N_MAP.en).length}x6 keys, ${evoI18nAttrs.length} evolution DOM keys, 0 missing) & SW Precache verified`);
 }
 
 console.log("ALL_ENGINE_TESTS_PASSED");

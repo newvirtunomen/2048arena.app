@@ -5415,17 +5415,22 @@ body:not(.fx-lite):not(.anim-none) .tile-svg-blackhole {
   /* Desktop Home Lobby: Architectural Horizontal Hero + Spacious Bento */
   #homeView .home-hero {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding: 22px 26px;
-    gap: 24px;
+    padding: 20px 24px;
+    gap: 18px 22px;
   }
   #homeView .home-hero-top {
-    flex: 1 1 auto;
+    flex: 1 1 280px;
     min-width: 0;
   }
   #homeView .home-title {
-    white-space: nowrap;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    white-space: normal;
   }
   #homeView .home-stats-row {
     flex: 0 0 auto;
@@ -6412,4 +6417,58 @@ body.fx-lite .tile-svg-blackhole {
 .auth-id-badge.unverified {
   background: rgba(245, 158, 11, 0.14);
   color: #d97706;
+}
+
+/* v2.0.0 Arena Evolution — 6-Module IA & Responsive Design System */
+.home-account-bar {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.home-account-bar > div {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+#homeView .home-module-nav.evo-nav-6,
+.home-module-nav.evo-nav-6 {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 4px;
+  max-width: 100%;
+}
+.home-module-nav.evo-nav-6 .home-mod-tab {
+  min-width: 0;
+  padding: 7px 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 480px) {
+  .home-account-bar {
+    gap: 6px;
+    padding: 7px 9px;
+  }
+  .home-module-nav.evo-nav-6 .home-mod-tab {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10px;
+    padding: 6px 2px;
+  }
+}
+.evo-home-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.evo-card {
+  padding: 12px 13px;
+  border-radius: var(--radius-md, 14px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.evo-card-hero {
+  border-color: var(--btn-bg);
 }

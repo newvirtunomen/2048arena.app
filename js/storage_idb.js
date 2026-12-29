@@ -12,7 +12,7 @@
   "use strict";
 
   const DB_NAME = "Arena2048PlatformDB";
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORES = [
     "run_history",
     "saves",
@@ -21,6 +21,9 @@
     "ai_experiments",
     "workshop_drafts",
     "seed_bookmarks",
+    "offline_queue",
+    "campaign_progress",
+    "puzzle_rush_runs",
   ];
 
   // Fallback in-memory store for Node.js tests or restricted/private contexts without IndexedDB
@@ -71,6 +74,17 @@
           if (!db.objectStoreNames.contains("seed_bookmarks")) {
             const st = db.createObjectStore("seed_bookmarks", { keyPath: "id" });
             st.createIndex("updatedAt", "updatedAt", { unique: false });
+          }
+          if (!db.objectStoreNames.contains("offline_queue")) {
+            const st = db.createObjectStore("offline_queue", { keyPath: "id" });
+            st.createIndex("createdAt", "createdAt", { unique: false });
+          }
+          if (!db.objectStoreNames.contains("campaign_progress")) {
+            db.createObjectStore("campaign_progress", { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains("puzzle_rush_runs")) {
+            const st = db.createObjectStore("puzzle_rush_runs", { keyPath: "id" });
+            st.createIndex("ts", "ts", { unique: false });
           }
         };
         req.onsuccess = () => resolve(req.result);

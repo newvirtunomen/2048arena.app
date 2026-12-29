@@ -4,7 +4,7 @@
  */
 "use strict";
 
-importScripts("/js/core.js?v=192", "/js/engine.js?v=192", "/js/wasm_ai.js?v=192", "/js/ai.js?v=192", "/js/ntuple.js?v=192");
+importScripts("/js/core.js?v=200", "/js/engine.js?v=200", "/js/wasm_ai.js?v=200", "/js/ai.js?v=200", "/js/ntuple.js?v=200");
 
 const Core = self.Game2048Core;
 const Engine = self.Game2048Engine;

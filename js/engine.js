@@ -1205,10 +1205,70 @@
     wildcard: { id: "wildcard", size: 4, ranked: false, seedable: true, topology: "rect", mergeRule: "wildcard" },
   };
 
+  const RULE_EXECUTION_PIPELINE = Object.freeze([
+    "validate",
+    "move",
+    "merge",
+    "gravity",
+    "chain",
+    "special_events",
+    "spawn",
+    "score",
+    "win_lose_check",
+  ]);
+
+  function computeBoardHash(grid, extra = {}) {
+    const flat = [];
+    if (Array.isArray(grid)) {
+      for (let r = 0; r < grid.length; r++) {
+        const row = grid[r] || [];
+        for (let c = 0; c < row.length; c++) flat.push(Number(row[c] || 0));
+      }
+    }
+    const payload = JSON.stringify({
+      v: RULES_VERSION,
+      n: Array.isArray(grid) ? grid.length : 0,
+      g: flat,
+      sc: Number(extra.score || 0),
+      mv: Number(extra.moves || 0),
+    });
+    return fnv1aHex(payload);
+  }
+
+  function exportRngSnapshot(state) {
+    if (!state) return null;
+    const rng = state.rng;
+    return {
+      seed: String(state.seed || (rng && rng.getSeed ? rng.getSeed() : "2048")),
+      rngCalls: rng && typeof rng.getCalls === "function" ? rng.getCalls() : Number(state.rngCalls || 0),
+      spawnIndex: Number(state.spawnIndex || 0),
+      rulesVersion: RULES_VERSION,
+      engineVersion: ENGINE_VERSION,
+    };
+  }
+
+  function restoreRngSnapshot(state, snap) {
+    if (!state || !snap) return false;
+    const core = Core || root.Game2048Core || null;
+    const seedStr = String(snap.seed || "2048");
+    const calls = Math.max(0, Math.floor(Number(snap.rngCalls || 0)));
+    state.seed = seedStr;
+    state.spawnIndex = Math.max(0, Math.floor(Number(snap.spawnIndex || 0)));
+    state.rng = core && typeof core.createTrackedSeededRng === "function"
+      ? core.createTrackedSeededRng(seedStr, calls)
+      : (() => {
+          const r = createFallbackTrackedRng(seedStr);
+          for (let i = 0; i < calls; i++) r();
+          return r;
+        })();
+    return true;
+  }
+
   const api = {
     ENGINE_VERSION,
     RULES_VERSION,
     RUN_DESCRIPTOR_VERSION,
+    RULE_EXECUTION_PIPELINE,
     MAX_SAFE_TILE,
     HEX_DIRS,
     MODE_CATALOG,
@@ -1233,6 +1293,9 @@
     classifySeedType,
     createRunDescriptor,
     computeRunDigest,
+    computeBoardHash,
+    exportRngSnapshot,
+    restoreRngSnapshot,
     finalizeRunDescriptor,
     replayRunDescriptor,
     validateSnapshotIntegrity,

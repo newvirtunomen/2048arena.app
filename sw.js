@@ -1,4 +1,4 @@
-const CACHE_NAME = "game2048-static-v2.0.1-b192";
+const CACHE_NAME = "game2048-static-v2.0.0-b200";
 const STATIC_ASSETS = [
   "/",
   "/css/app.css",
@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   "/js/core.js",
   "/js/engine.js",
   "/js/storage_idb.js",
+  "/js/offline_sync.js",
   "/js/wasm_ai.js",
   "/wasm/arena_engine.wasm",
   "/wasm/arena_simd.wasm",
@@ -28,7 +29,13 @@ const STATIC_ASSETS = [
   "/js/quests.js",
   "/js/training.js",
   "/js/modes_ext.js",
-  "/js/ecosystem.js"
+  "/js/modes_registry.js",
+  "/js/coach.js",
+  "/js/campaign.js",
+  "/js/replay_studio.js",
+  "/js/analytics_charts.js",
+  "/js/ecosystem.js",
+  "/js/evolution.js"
 ];
 
 self.addEventListener("install", (event) => {
