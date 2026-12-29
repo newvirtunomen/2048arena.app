@@ -18,6 +18,7 @@ const Engine = require(path.join(ROOT, "js/engine.js"));
 const EngineV4 = require(path.join(ROOT, "js/engine_v4.js"));
 const Nexus = require(path.join(ROOT, "js/nexus.js"));
 const DynamicWorlds = require(path.join(ROOT, "js/dynamic_worlds.js"));
+const Tactics = require(path.join(ROOT, "js/tactics.js"));
 const Storage = require(path.join(ROOT, "js/storage_idb.js"));
 const AI = require(path.join(ROOT, "js/ai.js"));
 const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
@@ -348,6 +349,75 @@ test("Phase 3: All 7 Board Morphs, Event Scheduler Telegraphing & Generalized Wo
     assert.equal(DynamicWorlds.stepDynamicWorld(live, pick.action).ok, true);
   }
   assert.equal(DynamicWorlds.verifyDynamicWorldReplay(live.replay).verified, true);
+});
+
+// =========================================================================
+// PHASE 4: TACTICS TURN-BASED ADVERSARIAL DUEL
+// =========================================================================
+test("Phase 4: Tactics 24 Balanced Skills, Mandatory Telegraphing, Mirror Reversal Counterplay & FSM", () => {
+  assert.equal(Tactics.TACTICS_SKILLS.length, 24);
+  assert.equal(Tactics.SKILL_ARCHETYPES.length, 6);
+  for (const arch of Tactics.SKILL_ARCHETYPES) {
+    assert.equal(Tactics.TACTICS_SKILLS.filter((s) => s.archetype === arch).length, 4, `Archetype ${arch} must have 4 skills`);
+  }
+  // All offensive skills MUST be mandatorily telegraphed
+  for (const s of Tactics.TACTICS_SKILLS.filter((x) => x.archetype === "offense")) {
+    assert.equal(s.telegraphed, true, `${s.id} offense must be telegraphed!`);
+  }
+
+  // Telegraph + Counter Reflect flow
+  const m = Tactics.createTacticsMatch({
+    seed: "TAC-COUNTER-1",
+    p1Deck: ["off_stone_drop", "def_purge_stone", "eco_spawn_tune", "cnt_absorb"],
+    p2Deck: ["cnt_reflect", "def_aegis_zone", "off_tax_drain", "ht_catalyst"],
+  });
+  // P1 starts with 4 EN, P2 starts with 5 EN (first-mover compensation)
+  assert.equal(m.extra.players[0].energy, 4);
+  assert.equal(m.extra.players[1].energy, 5);
+
+  // P1 moves & casts telegraphed off_stone_drop -> queued for P2's NEXT turn (not instant!)
+  const p1Turn = Tactics.stepTactics(m, { type: "turn", player: 0, dir: 2, skillId: "off_stone_drop" });
+  assert.equal(p1Turn.ok, true);
+  assert.equal(m.adversarial.activePlayer, 1);
+  assert.equal(m.adversarial.telegraphed.length, 1);
+  assert.equal(m.adversarial.telegraphed[0].targetPlayer, 1);
+  assert.ok(!m.boards[1].grid.flat().includes(-1), "Telegraphed stone MUST NOT drop immediately before opponent counter window!");
+
+  // P2 uses Mirror Reversal (cnt_reflect) to bounce off_stone_drop back onto P1!
+  const p2Turn = Tactics.stepTactics(m, { type: "turn", player: 1, dir: 2, skillId: "cnt_reflect" });
+  assert.equal(p2Turn.ok, true);
+  assert.equal(p2Turn.skill.detail.reflected, "off_stone_drop");
+  assert.equal(m.extra.players[1].countersLanded, 1);
+  assert.equal(m.adversarial.telegraphed[0].targetPlayer, 0, "Reflected attack must now target P1!");
+  assert.equal(Tactics.verifyTacticsReplay(m.replay).verified, true);
+});
+
+test("Phase 4: Generalized Tactics AI Full Match Simulation, Non-Spoiling Spectator View & ReplayV4", () => {
+  const m = Tactics.createTacticsMatch({
+    seed: "TAC-AI-DUEL",
+    matchType: "vs_ai",
+    targetTile: 128,
+    maxTurnsPerPlayer: 12,
+    p1Deck: Tactics.STARTER_DECKS[0].skills,
+    p2Deck: Tactics.STARTER_DECKS[2].skills,
+  });
+  let steps = 0;
+  while (m.status === "active" && steps < 30) {
+    const pick = Tactics.chooseTacticsAiTurn(m);
+    assert.equal(pick.ok, true);
+    assert.equal(pick.backend, "generalized_tactics_ai");
+    const r = Tactics.stepTactics(m, pick.action);
+    assert.equal(r.ok, true);
+    steps++;
+  }
+  assert.ok(m.status !== "active", "Tactics AI match must terminate cleanly within maxTurnsPerPlayer");
+  assert.equal(Tactics.verifyTacticsReplay(m.replay).verified, true);
+
+  // Spectator view must not leak rngPool or secret future spawns
+  const spec = Tactics.buildPublicSpectatorView(m);
+  assert.equal(spec.boards.length, 2);
+  assert.equal(spec.rng, undefined);
+  assert.equal(spec.rngPool, undefined);
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);
