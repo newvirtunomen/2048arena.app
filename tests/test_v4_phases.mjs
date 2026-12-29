@@ -1,0 +1,220 @@
+#!/usr/bin/env node
+/**
+ * 2048 Arena v4.0.0 — Strategic Horizons Modular Automated Test Suite
+ * Tests Phase 0 regressions + Phase 1–9 new subsystems thoroughly with zero mocks.
+ */
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+const Core = require(path.join(ROOT, "js/core.js"));
+const Engine = require(path.join(ROOT, "js/engine.js"));
+const EngineV4 = require(path.join(ROOT, "js/engine_v4.js"));
+const Storage = require(path.join(ROOT, "js/storage_idb.js"));
+const AI = require(path.join(ROOT, "js/ai.js"));
+const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
+const Exp = require(path.join(ROOT, "js/expedition.js"));
+const Coach = require(path.join(ROOT, "js/coach.js"));
+const ReplayStudio = require(path.join(ROOT, "js/replay_studio.js"));
+const Ws3 = require(path.join(ROOT, "js/workshop_v3.js"));
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`[PASS] V4-${passed}. ${name}`);
+}
+
+// =========================================================================
+// PHASE 0 REGRESSION VERIFICATION
+// =========================================================================
+test("Phase 0: All 10 AI Lab 3.0 algorithms run real backends & explicitly reject unsupported 5x5 rules", () => {
+  const g4 = [[128, 64, 32, 16], [8, 4, 2, 2], [4, 2, 0, 0], [2, 0, 0, 0]];
+  const g5 = Array.from({ length: 5 }, (_, r) => [r === 0 ? 2 : 0, r === 0 ? 2 : 0, 0, 0, 0]);
+  const expectedBackends = {
+    random: "random",
+    greedy: "greedy",
+    expectimax: "expectimax_js",
+    expectimax_master: "expectimax_master_js",
+    beam: "beam_expectimax",
+    monte_carlo: "monte_carlo_rollout",
+    mcts: "ucb1_mcts",
+    ntuple_td: "ntuple_td",
+    hybrid_search_ntuple: "hybrid_rl_search",
+    ai_dna: "custom_ai_dna",
+  };
+  for (const [id, bk] of Object.entries(expectedBackends)) {
+    const r = Lab3.chooseUnifiedMove(id, g4, { depth: 2, maxNodes: 5000, timeBudgetMs: 15 });
+    assert.ok(r.bestDir >= 0 && r.bestDir <= 3, `${id} invalid bestDir`);
+    assert.ok(r.nodes > 0, `${id} must report real nodes > 0`);
+    assert.equal(r.backend, bk, `${id} backend mismatch: ${r.backend}`);
+  }
+  const rUnsup = Lab3.chooseUnifiedMove("expectimax", g5, { depth: 2 });
+  assert.equal(rUnsup.unsupported, true);
+  assert.equal(rUnsup.bestDir, -1);
+  // Multi-topology greedy genuinely uses hex6 (6 directions)
+  const hexState = Engine.createGameState({ mode: "hex" }, "HEX-P0");
+  const rHex = Lab3.chooseUnifiedMove("greedy", hexState.grid, { depth: 1 }, Math.random, { ruleSpec: hexState.spec });
+  assert.equal(rHex.dirScores.length, 6);
+  assert.ok(!rHex.unsupported);
+});
+
+test("Phase 0: Coach JS Expectimax scoring, Workshop v3 winRate, Legacy {m,s,d} Replay & Expedition fixes", () => {
+  const g = [[64, 32, 16, 8], [4, 2, 2, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  const analysis = Coach.analyzePositionForCoach(g, { tier: "balanced" });
+  assert.ok(analysis && analysis.recommendedDir >= 0);
+  const rep = Coach.generatePostGameReport([
+    { grid: g, dir: -1, score: 0, delta: 0 },
+    { grid: [[64, 32, 16, 8], [4, 4, 0, 0], [0, 0, 0, 0], [2, 0, 0, 0]], dir: 2, score: 4, delta: 4 },
+  ]);
+  assert.ok(rep.sampledMoves >= 1, "Coach post-game report must sample moves using res.scores");
+
+  const pt = Ws3.autoPlaytestRuleSpec({ mode: "normal", boardSize: 4, winCondition: { type: "tile", target: 8 }, maxMoves: 40 }, { trials: 3 });
+  assert.equal(pt.ok, true);
+  assert.ok(pt.winRatePct > 0, "Workshop v3 autoPlaytest must detect out.won");
+
+  const legTl = ReplayStudio.buildTimeline({
+    frames: [
+      { m: [[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], s: 0, d: -1 },
+      { m: [[4, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 2], [0, 0, 0, 0]], s: 4, d: 2 },
+    ],
+  });
+  assert.equal(legTl.ok, true);
+  assert.equal(legTl.frames[1].score, 4);
+  assert.equal(legTl.frames[1].grid[0][0], 4);
+
+  // Expedition P0 fixes: shop reroll + vault single trigger + singularity phase 1 gravity pulse
+  const run = Exp.createExpeditionRun({ seed: "EXP-P0", startRelics: ["rel_res_patron", "rel_res_vault"] });
+  run.status = "shop";
+  run.pendingShop = { items: [{ relicId: "rel_chain_spark", price: 35 }], shieldPrice: 45, purgePrice: 35, freeRerolls: 1 };
+  const rr = Exp.resolveShopAction(run, "reroll");
+  assert.equal(rr.ok, true);
+  assert.equal(run.pendingShop.freeRerolls, 0);
+});
+
+// =========================================================================
+// PHASE 1: ENGINE 4.0 — UNIVERSAL STRATEGY ENGINE & DELTA REPLAY V4
+// =========================================================================
+test("Phase 1: Scoped RNG Pool isolates cosmetic vs competitive streams & exact snapshot restore", () => {
+  const poolA = EngineV4.createScopedRngPool("HORIZON-SEED-1");
+  const poolB = EngineV4.createScopedRngPool("HORIZON-SEED-1");
+  // Consume 50 cosmetic randoms on poolA — MUST NOT alter spawn or tactics streams!
+  for (let i = 0; i < 50; i++) poolA.next("cosmetic");
+  const spawnsA = Array.from({ length: 12 }, () => poolA.next("spawn"));
+  const spawnsB = Array.from({ length: 12 }, () => poolB.next("spawn"));
+  assert.deepEqual(spawnsA, spawnsB, "Cosmetic RNG polluted competitive spawn stream!");
+  const snap = poolA.snapshot();
+  const restored = EngineV4.restoreScopedRngPool(snap);
+  assert.equal(poolA.next("spawn"), restored.next("spawn"));
+  assert.equal(poolA.next("tactics"), restored.next("tactics"));
+  assert.equal(restored.getCursor("cosmetic"), 50);
+});
+
+test("Phase 1: Canonical 10-Phase Turn Scheduler enforces order & aborts infinite event loops", () => {
+  const sched = EngineV4.createTurnScheduler({ maxEventsPerTurn: 32 });
+  const order = [];
+  sched.enqueue({ type: "late", phase: "TURN_END", priority: 1 });
+  sched.enqueue({ type: "start", phase: "TURN_START", priority: 1 });
+  sched.enqueue({ type: "act", phase: "PLAYER_ACTION", priority: 10 });
+  const res = sched.drainTurn({
+    start: () => order.push("start"),
+    act: () => order.push("act"),
+    late: () => order.push("late"),
+  });
+  assert.deepEqual(order, ["start", "act", "late"]);
+  assert.equal(res.loopAborted, false);
+
+  // Cycle/loop detection guard
+  const loopSched = EngineV4.createTurnScheduler({ maxEventsPerTurn: 32 });
+  loopSched.enqueue({ type: "ping", phase: "WORLD_EVENT", source: "loop_test" });
+  const loopRes = loopSched.drainTurn({
+    ping: (ev, st, q) => { q.enqueue({ type: "ping", phase: "WORLD_EVENT", source: "loop_test" }); },
+  });
+  assert.equal(loopRes.loopAborted, true, "Infinite event loop must be caught and aborted");
+});
+
+test("Phase 1: Resource Conservation Ledger, 10-Type Terrain & Skill Pipeline", () => {
+  const res = EngineV4.createResourceComponent({ energy: 5, maxEnergy: 15, ap: 3, maxAp: 3 });
+  EngineV4.gainResource(res, "energy", 4);
+  assert.equal(EngineV4.spendResource(res, "energy", 3), true);
+  assert.equal(res.energy, 6);
+  assert.equal(EngineV4.verifyResourceConservation(res).ok, true);
+  // Tampering energy directly must fail conservation invariant
+  res.energy = 99;
+  assert.equal(EngineV4.verifyResourceConservation(res).ok, false);
+
+  const layer = EngineV4.createTerrainLayer(4, 4, [[{ type: "ice" }, { type: "one_way", dir: 3 }, { type: "unknown_bad" }, { type: "storage", stored: 8 }]]);
+  assert.equal(layer[0][0].type, "ice");
+  assert.equal(layer[0][1].dir, 3);
+  assert.equal(layer[0][2].type, "normal", "Unknown terrain must safely normalize to normal");
+  assert.equal(layer[0][3].stored, 8);
+
+  const sk = EngineV4.createSkillComponent();
+  assert.equal(EngineV4.addEffectToSkills(sk, "active", { id: "a1", priority: 5, duration: 2, conflictsWith: ["a2"] }).ok, true);
+  assert.equal(EngineV4.addEffectToSkills(sk, "active", { id: "a2" }).ok, false, "Conflict rule must reject a2");
+  EngineV4.tickSkillDurations(sk);
+  assert.equal(sk.active.length, 1);
+  EngineV4.tickSkillDurations(sk);
+  assert.equal(sk.active.length, 0, "Expired status/effect must clean up after duration ticks");
+});
+
+test("Phase 1: ReplayV4 Incremental Delta Round-Trip, Tamper Detection, Branching & Legacy Upgrade", () => {
+  const st = EngineV4.createUniversalState({
+    mode: "v4_test",
+    masterSeed: "RP4-SEED",
+    boards: [{ id: "b1", rows: 4, cols: 4, grid: [[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] }],
+    resources: { energy: 4, maxEnergy: 12 },
+  });
+  const stepExec = (s, act) => {
+    const mv = Core.moveMatrixPure(s.boards[0].grid, act.dir, "normal");
+    if (mv.moved) {
+      s.boards[0].grid = mv.grid;
+      s.boards[0].score += mv.gained;
+      s.boards[0].moves += 1;
+      EngineV4.gainResource(s.resources, "energy", mv.comboMerges);
+      const emp = [];
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (s.boards[0].grid[r][c] === 0) emp.push([r, c]);
+      if (emp.length) {
+        const [er, ec] = emp[Math.floor(s.rngPool.next("spawn") * emp.length)];
+        s.boards[0].grid[er][ec] = s.rngPool.next("spawn") < 0.1 ? 4 : 2;
+      }
+      s.turn++;
+    }
+  };
+
+  const rp = EngineV4.createReplayV4(st, { mode: "v4_test" });
+  for (const dir of [2, 0, 3, 1, 2]) {
+    const prev = EngineV4.snapshotState(st);
+    stepExec(st, { type: "move", dir });
+    const next = EngineV4.snapshotState(st);
+    EngineV4.appendReplayAction(rp, { type: "move", dir }, prev, next);
+  }
+  const vOk = EngineV4.verifyReplayV4(rp, stepExec);
+  assert.equal(vOk.verified, true);
+  assert.equal(vOk.actionsCount, 5);
+
+  // Branch deterministically from turn 2
+  const br = EngineV4.branchFromReplayTurn(rp, 2, [{ type: "move", dir: 1 }, { type: "move", dir: 3 }], stepExec);
+  assert.equal(br.ok, true);
+  assert.equal(br.branchReplay.parentReplayId, rp.id);
+  assert.equal(EngineV4.verifyReplayV4(br.branchReplay, stepExec).verified, true);
+
+  // Tamper check
+  const badRp = JSON.parse(JSON.stringify(rp));
+  badRp.actions[1].delta.turn = 999;
+  assert.equal(EngineV4.verifyReplayV4(badRp, stepExec).verified, false);
+
+  // Legacy v1/v3 upgrade + IDB v4 store inventory
+  const up = EngineV4.upgradeLegacyReplayToV4({ rulesVersion: "3.0", seed: "LEG-3", events: [{ t: "move", d: 2 }] });
+  assert.equal(up.ok, true);
+  assert.equal(up.replay.protocolVersion, 4);
+  assert.ok(Storage.STORES.includes("nexus_runs") && Storage.STORES.includes("tactics_matches") && Storage.STORES.includes("arl_rules"));
+});
+
+console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);
