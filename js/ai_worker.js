@@ -4,10 +4,11 @@
  */
 "use strict";
 
-importScripts("/js/core.js?v=180", "/js/ai.js?v=180");
+importScripts("/js/core.js?v=180", "/js/ai.js?v=180", "/js/ntuple.js?v=180");
 
 const Core = self.Game2048Core;
 const AI = self.Game2048AI;
+const NTuple = self.Game2048NTuple;
 
 function medianOf(arr) {
   if (!arr.length) return 0;
@@ -67,6 +68,10 @@ function runArenaTask(msg) {
         if (algo.id === "expectimax_master") {
           const rM = solverInst.findBestMoveMaster(g);
           res = { bestDir: rM.bestDir, nodes: rM.nodes || 32 };
+        } else if (algo.id === "ntuple_td" && NTuple) {
+          const net = NTuple.getSharedNTupleNet(true);
+          const rN = net.findBestMove(g, depth >= 2);
+          res = { bestDir: rN.bestDir, nodes: rN.nodes || 32 };
         } else if (algo.id === "beam_search") {
           res = AI.runBeamSearchMove(g, 4, 3, solverInst);
         } else if (algo.id === "custom_dna") {
@@ -417,6 +422,7 @@ function runSeedAiTask(msg) {
     }
     let res;
     if (algo === "expectimax_master") res = solverInst.findBestMoveMaster(g);
+    else if (algo === "ntuple_td" && NTuple) res = NTuple.getSharedNTupleNet(true).findBestMove(g, true);
     else if (algo === "beam_search") res = AI.runBeamSearchMove(g, 5, 3, solverInst);
     else if (algo === "custom_dna") res = AI.runCustomDnaMove(g, customDna || AI.DEFAULT_AI_DNA, 1);
     else res = AI.evaluateDirectionsExpectimax(g, 2, solverInst);
@@ -442,6 +448,89 @@ function runSeedAiTask(msg) {
   });
 }
 
+function runTrainNTupleTask(msg) {
+  const { jobId, episodes = 250, alpha = 0.08, seed = "ntuple-v1", importWeights = null } = msg;
+  const tStart = performance.now();
+  const net = NTuple.getSharedNTupleNet(false);
+  if (importWeights) net.importSparseWeights(importWeights);
+  const res = net.trainEpisodes(episodes, alpha, seed, (pt, ep, total) => {
+    self.postMessage({ type: "progress", jobId, kind: "train_ntuple", point: pt, ep, total });
+  });
+  self.postMessage({
+    type: "done",
+    jobId,
+    kind: "train_ntuple",
+    episodes: res.episodes,
+    bestTrainScore: res.bestTrainScore,
+    bestTrainTile: res.bestTrainTile,
+    curve: res.curve,
+    history: net.history,
+    weights: net.exportSparseWeights(1800),
+    elapsedMs: Math.round(performance.now() - tStart),
+  });
+}
+
+function runAiDuelTask(msg) {
+  const { jobId, algoA = "expectimax_master", algoB = "ntuple_td", seed = "DUEL-2048", maxMoves = 900, customDna = null } = msg;
+  const tStart = performance.now();
+  const solverA = new AI.SolverEngine();
+  const solverB = new AI.SolverEngine();
+  const rngA = Core.createSeededRng(seed);
+  const rngB = Core.createSeededRng(seed);
+  const algoRngA = Core.createSeededRng(seed + "::A");
+  const algoRngB = Core.createSeededRng(seed + "::B");
+  const gA = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  const gB = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  AI.simSpawn4(gA, rngA); AI.simSpawn4(gA, rngA);
+  AI.simSpawn4(gB, rngB); AI.simSpawn4(gB, rngB);
+  let sA = 0, sB = 0, mA = 0, mB = 0, deadA = false, deadB = false;
+  const frames = [{ step: 0, gA: gA.map(r => r.slice()), gB: gB.map(r => r.slice()), sA: 0, sB: 0 }];
+
+  const stepOne = (g, algo, solver, aRng, bRng) => {
+    const res = AI.runSelectedAlgo(g, algo, true, solver, aRng, customDna);
+    if (!res || res.bestDir < 0) return { moved: false, gained: 0 };
+    const mv = AI.simMove4(g, res.bestDir);
+    if (!mv.moved) return { moved: false, gained: 0 };
+    for (let r = 0; r < 4; r++) g[r] = mv.grid[r];
+    AI.simSpawn4(g, bRng);
+    return { moved: true, gained: mv.gained };
+  };
+
+  for (let step = 1; step <= maxMoves && (!deadA || !deadB); step++) {
+    if (!deadA) {
+      const rA = stepOne(gA, algoA, solverA, algoRngA, rngA);
+      if (rA.moved) { sA += rA.gained; mA++; } else deadA = true;
+    }
+    if (!deadB) {
+      const rB = stepOne(gB, algoB, solverB, algoRngB, rngB);
+      if (rB.moved) { sB += rB.gained; mB++; } else deadB = true;
+    }
+    if (step % 4 === 0 || (deadA && deadB)) {
+      frames.push({ step, gA: gA.map(r => r.slice()), gB: gB.map(r => r.slice()), sA, sB });
+    }
+    if (step % 40 === 0) {
+      self.postMessage({ type: "progress", jobId, kind: "ai_duel", step, sA, sB, maxA: Math.max(...gA.flat()), maxB: Math.max(...gB.flat()) });
+    }
+  }
+  self.postMessage({
+    type: "done",
+    jobId,
+    kind: "ai_duel",
+    seed,
+    algoA,
+    algoB,
+    sA,
+    sB,
+    mA,
+    mB,
+    maxA: Math.max(...gA.flat()),
+    maxB: Math.max(...gB.flat()),
+    winner: sA > sB ? "A" : (sB > sA ? "B" : "draw"),
+    frames: frames.slice(0, 260),
+    elapsedMs: Math.round(performance.now() - tStart),
+  });
+}
+
 self.onmessage = (ev) => {
   const msg = ev.data || {};
   try {
@@ -450,6 +539,8 @@ self.onmessage = (ev) => {
     else if (msg.type === "replay_analyze") runReplayAnalyzeTask(msg);
     else if (msg.type === "evolve_dna") runEvolveDnaTask(msg);
     else if (msg.type === "seed_ai") runSeedAiTask(msg);
+    else if (msg.type === "train_ntuple") runTrainNTupleTask(msg);
+    else if (msg.type === "ai_duel") runAiDuelTask(msg);
   } catch (err) {
     self.postMessage({ type: "error", jobId: msg.jobId, error: String(err && err.message || err) });
   }

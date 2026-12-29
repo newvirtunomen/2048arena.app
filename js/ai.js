@@ -773,6 +773,12 @@
       return solverInst.findBestMoveGeneral(gridMatrix);
     }
     if (algo === "expectimax_master") return solverInst.findBestMoveMaster(gridMatrix);
+    if (algo === "ntuple_td" && root.Game2048NTuple && typeof root.Game2048NTuple.getSharedNTupleNet === "function") {
+      const net = root.Game2048NTuple.getSharedNTupleNet(true);
+      const t0 = nowMs();
+      const rN = net.findBestMove(gridMatrix, !fastArena);
+      return { bestDir: rN.bestDir, depth: fastArena ? 1 : 2, nodes: rN.nodes || 32, elapsedMs: Math.round((nowMs() - t0) * 10) / 10, episodes: rN.episodes };
+    }
     if (algo === "beam_search") return runBeamSearchMove(gridMatrix, fastArena ? 4 : 6, fastArena ? 3 : 4, solverInst);
     if (algo === "custom_dna") return runCustomDnaMove(gridMatrix, customDna || DEFAULT_AI_DNA, fastArena ? 1 : 2);
     if (algo === "mcts") return runMctsMove(gridMatrix, fastArena ? 8 : 16, fastArena ? 14 : 20, rng);

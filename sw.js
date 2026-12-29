@@ -10,14 +10,18 @@ const STATIC_ASSETS = [
   "/privacy",
   "/terms",
   "/license",
+  "/embed",
   "/js/core.js",
   "/js/ai.js",
+  "/js/ntuple.js",
   "/js/ai_worker.js",
   "/js/sound.js",
   "/js/i18n.js",
   "/js/art.js",
   "/js/avatar.js",
-  "/js/quests.js"
+  "/js/quests.js",
+  "/js/training.js",
+  "/js/ecosystem.js"
 ];
 
 self.addEventListener("install", (event) => {

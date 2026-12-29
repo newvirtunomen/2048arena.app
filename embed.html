@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>2048 Arena — Embed Widget</title>
+  <style>
+    :root { --bg:#161513; --panel:#22201d; --board:#2b2824; --cell:#3a3530; --ink:#f5efe6; --muted:#a89f93; --accent:#e2ab27; }
+    body.light { --bg:#faf8ef; --panel:#fff; --board:#bbada0; --cell:#cdc1b4; --ink:#3c3a32; --muted:#776e65; --accent:#8f7a66; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; background:var(--bg); color:var(--ink); display:flex; align-items:center; justify-content:center; min-height:100vh; padding:10px; touch-action:none; }
+    .wrap { width:min(390px, 100%); display:flex; flex-direction:column; gap:8px; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .brand { font-size:17px; font-weight:900; letter-spacing:0.3px; }
+    .scores { display:flex; gap:6px; }
+    .sc { background:var(--panel); border:1px solid rgba(255,255,255,0.08); border-radius:9px; padding:4px 10px; text-align:center; min-width:68px; }
+    .sc span { display:block; font-size:10px; color:var(--muted); }
+    .sc strong { font-size:14px; font-weight:800; }
+    .bar { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); }
+    .btn { background:var(--accent); color:#181614; border:none; border-radius:8px; padding:5px 10px; font-size:11.5px; font-weight:800; cursor:pointer; text-decoration:none; }
+    .btn-sec { background:var(--panel); color:var(--ink); border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:5px 9px; font-size:11.5px; font-weight:700; cursor:pointer; text-decoration:none; }
+    .board { background:var(--board); border-radius:12px; padding:8px; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; aspect-ratio:1; position:relative; }
+    .tile { border-radius:8px; background:var(--cell); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:24px; transition:transform 90ms ease; user-select:none; }
+    .v-2{background:#eee4da;color:#776e65}.v-4{background:#ede0c8;color:#776e65}.v-8{background:#f2b179;color:#fff}.v-16{background:#f59563;color:#fff}
+    .v-32{background:#f67c5f;color:#fff}.v-64{background:#f65e3b;color:#fff}.v-128{background:#edcf72;color:#fff;font-size:21px}.v-256{background:#edcc61;color:#fff;font-size:21px}
+    .v-512{background:#edc850;color:#fff;font-size:21px}.v-1024{background:#edc53f;color:#fff;font-size:17px}.v-2048{background:#e2ab27;color:#fff;font-size:17px}.v-hi{background:#2d2640;color:#f5c542;font-size:16px}
+    .foot { display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">2048 Arena <span id="modePill" style="font-size:11px;font-weight:700;color:var(--accent);"></span></div>
+      <div class="scores">
+        <div class="sc"><span>SCORE</span><strong id="scoreVal">0</strong></div>
+        <div class="sc"><span>BEST</span><strong id="bestVal">0</strong></div>
+      </div>
+    </div>
+    <div class="bar">
+      <span id="statusLine">WASD / Arrow / Swipe</span>
+      <div style="display:flex;gap:5px;">
+        <button class="btn-sec" id="hintBtn" type="button">💡 Hint</button>
+        <button class="btn" id="restartBtn" type="button">↻ New</button>
+      </div>
+    </div>
+    <div class="board" id="boardEl"></div>
+    <div class="foot">
+      <span id="seedTag"></span>
+      <a class="btn-sec" href="https://2048arena.app/" target="_blank" rel="noopener">Full 2048 Arena ↗</a>
+    </div>
+  </div>
+  <script src="/js/core.js?v=180"></script>
+  <script src="/js/ai.js?v=180"></script>
+  <script>
+    (() => {
+      "use strict";
+      const qs = new URLSearchParams(location.search);
+      if (qs.get("theme") === "light") document.body.classList.add("light");
+      const mode = (qs.get("mode") || "classic").toLowerCase();
+      const seedParam = qs.get("seed") || (mode === "daily" ? ("DAILY-" + window.Game2048Core.getTodayKey()) : "");
+      document.getElementById("modePill").textContent = mode === "daily" ? "Daily" : "Classic";
+      document.getElementById("seedTag").textContent = seedParam ? ("Seed: " + seedParam) : "Free Play";
+
+      let grid, score, best = Number(localStorage.getItem("arena_embed_best") || 0), rng;
+      const boardEl = document.getElementById("boardEl");
+      const scoreEl = document.getElementById("scoreVal");
+      const bestEl = document.getElementById("bestVal");
+      const statusEl = document.getElementById("statusLine");
+
+      function spawn() {
+        const emp = [];
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (grid[r][c] === 0) emp.push([r, c]);
+        if (!emp.length) return;
+        const [rr, cc] = emp[Math.floor(rng() * emp.length)];
+        grid[rr][cc] = rng() < 0.1 ? 4 : 2;
+      }
+      function render() {
+        boardEl.innerHTML = grid.flat().map(v => {
+          const cls = v === 0 ? "tile" : (v <= 2048 ? `tile v-${v}` : "tile v-hi");
+          return `<div class="${cls}">${v || ""}</div>`;
+        }).join("");
+        scoreEl.textContent = String(score);
+        if (score > best) { best = score; localStorage.setItem("arena_embed_best", String(best)); }
+        bestEl.textContent = String(best);
+      }
+      function reset() {
+        rng = seedParam ? window.Game2048Core.createSeededRng(seedParam) : Math.random;
+        grid = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+        score = 0;
+        spawn(); spawn();
+        statusEl.textContent = "WASD / Arrow / Swipe";
+        render();
+      }
+      function doMove(dir) {
+        const res = window.Game2048Core.moveMatrixPure(grid, dir, "normal");
+        if (!res.moved) return;
+        grid = res.grid;
+        score += res.gained;
+        spawn();
+        render();
+        if (![0,1,2,3].some(d => window.Game2048Core.moveMatrixPure(grid, d, "normal").moved)) {
+          statusEl.textContent = "Game Over · Score " + score;
+        }
+      }
+      window.addEventListener("keydown", (e) => {
+        const map = { ArrowUp:0, KeyW:0, ArrowDown:1, KeyS:1, ArrowLeft:2, KeyA:2, ArrowRight:3, KeyD:3 };
+        if (map[e.code] !== undefined) { e.preventDefault(); doMove(map[e.code]); }
+      });
+      let sx = 0, sy = 0;
+      boardEl.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; });
+      boardEl.addEventListener("pointerup", (e) => {
+        const dx = e.clientX - sx, dy = e.clientY - sy;
+        if (Math.hypot(dx, dy) < 22) return;
+        doMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 2) : (dy > 0 ? 1 : 0));
+      });
+      document.getElementById("restartBtn").onclick = reset;
+      document.getElementById("hintBtn").onclick = () => {
+        const ev = window.Game2048AI.evaluateDirectionsExpectimax(grid, 2);
+        const dirs = ["Up ↑", "Down ↓", "Left ←", "Right →"];
+        statusEl.textContent = ev.bestDir >= 0 ? ("AI Hint: " + dirs[ev.bestDir]) : "No moves left";
+      };
+      reset();
+    })();
+  </script>
+</body>
+</html>

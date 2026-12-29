@@ -186,6 +186,138 @@ class GameDatabase:
                         PRIMARY KEY (email, purpose)
                     );
                     CREATE INDEX IF NOT EXISTS idx_otp_exp ON auth_email_otps(expires_at);
+
+                    CREATE TABLE IF NOT EXISTS tournaments (
+                        id TEXT PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        format TEXT NOT NULL DEFAULT 'async_seed',
+                        mode_key TEXT NOT NULL DEFAULT 'normal',
+                        board_size INTEGER NOT NULL DEFAULT 4,
+                        seed TEXT NOT NULL,
+                        rules_json TEXT NOT NULL DEFAULT '{}',
+                        creator TEXT NOT NULL DEFAULT '2048 Arena',
+                        invite_code TEXT NOT NULL DEFAULT '',
+                        is_public INTEGER NOT NULL DEFAULT 1,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        start_at INTEGER NOT NULL,
+                        end_at INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_tourn_status ON tournaments(status, end_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS tournament_entries (
+                        tournament_id TEXT NOT NULL,
+                        player_key TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        avatar TEXT NOT NULL DEFAULT 'tile2048',
+                        score INTEGER NOT NULL DEFAULT 0,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        moves INTEGER NOT NULL DEFAULT 0,
+                        duration_sec INTEGER NOT NULL DEFAULT 0,
+                        attempts INTEGER NOT NULL DEFAULT 1,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY (tournament_id, player_key)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_te_rank ON tournament_entries(tournament_id, score DESC, max_tile DESC);
+
+                    CREATE TABLE IF NOT EXISTS world_records (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        mode_key TEXT NOT NULL,
+                        board_size INTEGER NOT NULL DEFAULT 4,
+                        player_name TEXT NOT NULL,
+                        player_key TEXT NOT NULL DEFAULT '',
+                        avatar TEXT NOT NULL DEFAULT 'tile2048',
+                        score INTEGER NOT NULL,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        moves INTEGER NOT NULL DEFAULT 0,
+                        seed TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_wr_mode ON world_records(mode_key, board_size, score DESC);
+
+                    CREATE TABLE IF NOT EXISTS mode_leaderboards (
+                        scope TEXT NOT NULL,
+                        mode_key TEXT NOT NULL,
+                        board_size INTEGER NOT NULL DEFAULT 4,
+                        player_key TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        avatar TEXT NOT NULL DEFAULT 'tile2048',
+                        score INTEGER NOT NULL,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        moves INTEGER NOT NULL DEFAULT 0,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY (scope, mode_key, board_size, player_key)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_mlb_rank ON mode_leaderboards(scope, mode_key, board_size, score DESC);
+
+                    CREATE TABLE IF NOT EXISTS season_archives (
+                        season_id TEXT PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        start_at INTEGER NOT NULL,
+                        end_at INTEGER NOT NULL,
+                        standings_json TEXT NOT NULL DEFAULT '[]',
+                        status TEXT NOT NULL DEFAULT 'active'
+                    );
+
+                    CREATE TABLE IF NOT EXISTS user_follows (
+                        follower_key TEXT NOT NULL,
+                        target_key TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY (follower_key, target_key)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_uf_target ON user_follows(target_key);
+
+                    CREATE TABLE IF NOT EXISTS clubs (
+                        id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        tag TEXT NOT NULL DEFAULT '',
+                        description TEXT NOT NULL DEFAULT '',
+                        owner_key TEXT NOT NULL,
+                        owner_name TEXT NOT NULL,
+                        invite_code TEXT NOT NULL DEFAULT '',
+                        weekly_seed TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS club_members (
+                        club_id TEXT NOT NULL,
+                        user_key TEXT NOT NULL,
+                        user_name TEXT NOT NULL,
+                        role TEXT NOT NULL DEFAULT 'member',
+                        weekly_score INTEGER NOT NULL DEFAULT 0,
+                        joined_at INTEGER NOT NULL,
+                        PRIMARY KEY (club_id, user_key)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_cm_user ON club_members(user_key);
+
+                    CREATE TABLE IF NOT EXISTS workshop_reviews (
+                        level_id TEXT NOT NULL,
+                        user_key TEXT NOT NULL,
+                        user_name TEXT NOT NULL,
+                        rating INTEGER NOT NULL,
+                        comment TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY (level_id, user_key)
+                    );
+
+                    CREATE TABLE IF NOT EXISTS workshop_bookmarks (
+                        user_key TEXT NOT NULL,
+                        level_id TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY (user_key, level_id)
+                    );
+
+                    CREATE TABLE IF NOT EXISTS ai_experiments (
+                        id TEXT PRIMARY KEY,
+                        author TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        seed TEXT NOT NULL,
+                        config_json TEXT NOT NULL,
+                        results_json TEXT NOT NULL,
+                        likes INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_aiexp_time ON ai_experiments(created_at DESC);
                     """
                 )
                 # Safe non-destructive migrations for existing databases
@@ -193,6 +325,14 @@ class GameDatabase:
                     "ALTER TABLE workshop_levels ADD COLUMN likes INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE telemetry_events ADD COLUMN env TEXT NOT NULL DEFAULT 'prod'",
                     "ALTER TABLE workshop_levels ADD COLUMN rules_json TEXT NOT NULL DEFAULT '{}'",
+                    "ALTER TABLE workshop_levels ADD COLUMN category TEXT NOT NULL DEFAULT 'puzzle'",
+                    "ALTER TABLE workshop_levels ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'",
+                    "ALTER TABLE workshop_levels ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE workshop_levels ADD COLUMN parent_id TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE workshop_levels ADD COLUMN rating_sum INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE workshop_levels ADD COLUMN rating_count INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE workshop_levels ADD COLUMN featured INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE workshop_levels ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0",
                 ):
                     try:
                         conn.execute(alter_sql)
@@ -659,18 +799,49 @@ class GameDatabase:
         if not isinstance(raw_rules, dict):
             return {}
         out = {}
-        for bk in ("fibonacci", "comboFreeSpawn", "gravity", "wildInterval", "mirror"):
+        for bk in ("fibonacci", "comboFreeSpawn", "gravity", "wildInterval", "mirror", "itemsEnabled"):
             if raw_rules.get(bk) is True:
                 out[bk] = True
+        mr = str(raw_rules.get("mergeRule") or "").strip().lower()
+        if mr in ("standard", "fibonacci", "powers3", "wildcard"):
+            out["mergeRule"] = mr
+            if mr == "fibonacci":
+                out["fibonacci"] = True
+        pe = str(raw_rules.get("periodicEvent") or "").strip().lower()
+        if pe in ("none", "gravity", "blackhole", "ice", "gold", "fever"):
+            out["periodicEvent"] = pe
+            if pe == "gravity":
+                out["gravity"] = True
+        try:
+            ei = int(raw_rules.get("eventInterval") or 0)
+            if 2 <= ei <= 20:
+                out["eventInterval"] = ei
+        except (TypeError, ValueError):
+            pass
+        try:
+            sm = float(raw_rules.get("scoreMult") or 0)
+            if 0.5 <= sm <= 3.0 and abs(sm - 1.0) > 1e-6:
+                out["scoreMult"] = round(sm, 2)
+        except (TypeError, ValueError):
+            pass
         try:
             mm = int(raw_rules.get("maxMoves") or 0)
-            if 10 <= mm <= 300:
+            if 10 <= mm <= 500:
                 out["maxMoves"] = mm
         except (TypeError, ValueError):
             pass
+        try:
+            tl = int(raw_rules.get("timeLimitSec") or 0)
+            if 30 <= tl <= 600:
+                out["timeLimitSec"] = tl
+        except (TypeError, ValueError):
+            pass
+        bm = raw_rules.get("boardMask")
+        if isinstance(bm, list) and 3 <= len(bm) <= 6 and all(isinstance(r, list) and len(r) == len(bm) for r in bm):
+            out["boardMask"] = [[1 if cell else 0 for cell in r] for r in bm]
         return out
 
-    def create_workshop_level(self, author, title, board_size, spawn4_prob, goal_tile, matrix, rules=None):
+    def create_workshop_level(self, author, title, board_size, spawn4_prob, goal_tile, matrix, rules=None, category="puzzle", tags=None, parent_id="", featured=0):
         lvl_id = "ws_" + uuid.uuid4().hex[:10]
         now = int(time.time())
         clean_author = str(author or "").strip()[:16] or "匿名创作者"
@@ -681,15 +852,27 @@ class GameDatabase:
         mat_json = json.dumps(matrix, separators=(",", ":"))
         clean_rules = self.sanitize_workshop_rules(rules)
         rules_json = json.dumps(clean_rules, separators=(",", ":"))
+        cat = str(category or "puzzle").strip().lower()[:20]
+        if cat not in ("puzzle", "ruleset", "speed", "endgame", "creative", "template"):
+            cat = "puzzle"
+        clean_tags = []
+        if isinstance(tags, list):
+            for t in tags[:6]:
+                ts = str(t or "").strip()[:14]
+                if ts and ts not in clean_tags:
+                    clean_tags.append(ts)
+        tags_json = json.dumps(clean_tags, ensure_ascii=False, separators=(",", ":"))
+        pid = str(parent_id or "").strip()[:32]
+        feat = 1 if featured else 0
         with DB_LOCK:
             with self._connect() as conn:
                 conn.execute(
                     """
                     INSERT INTO workshop_levels
-                    (id, author, title, board_size, spawn4_prob, goal_tile, matrix_json, rules_json, plays, clears, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+                    (id, author, title, board_size, spawn4_prob, goal_tile, matrix_json, rules_json, plays, clears, created_at, category, tags_json, version, parent_id, rating_sum, rating_count, featured, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, 1, ?, 0, 0, ?, ?)
                     """,
-                    (lvl_id, clean_author, clean_title, n, prob4, goal, mat_json, rules_json, now),
+                    (lvl_id, clean_author, clean_title, n, prob4, goal, mat_json, rules_json, now, cat, tags_json, pid, feat, now),
                 )
         return {
             "id": lvl_id,
@@ -700,23 +883,54 @@ class GameDatabase:
             "goalTile": goal,
             "matrix": matrix,
             "rules": clean_rules,
+            "category": cat,
+            "tags": clean_tags,
+            "version": 1,
+            "parentId": pid,
+            "avgRating": 0.0,
+            "ratingCount": 0,
+            "featured": bool(feat),
             "plays": 0,
             "clears": 0,
             "likes": 0,
             "createdAt": now,
+            "updatedAt": now,
         }
 
-    def list_workshop_levels(self, limit=40, sort="new"):
+    def list_workshop_levels(self, limit=40, sort="new", category="", tag="", author="", bookmarked_by=""):
         lim = max(1, min(100, int(limit or 40)))
-        order_sql = "likes DESC, plays DESC, created_at DESC" if sort == "hot" else "created_at DESC"
+        where = []
+        params = []
+        if category and category not in ("all", ""):
+            where.append("w.category = ?")
+            params.append(str(category).strip().lower()[:20])
+        if author:
+            where.append("LOWER(w.author) = ?")
+            params.append(str(author).strip().lower()[:24])
+        if sort == "featured":
+            where.append("w.featured = 1")
+        join_sql = ""
+        if bookmarked_by:
+            join_sql = "INNER JOIN workshop_bookmarks b ON b.level_id = w.id AND b.user_key = ?"
+            params.insert(0, str(bookmarked_by).strip().lower()[:32])
+        where_sql = ("WHERE " + " AND ".join(where)) if where else ""
+        if sort == "hot":
+            order_sql = "w.likes DESC, w.plays DESC, w.created_at DESC"
+        elif sort == "top_rated":
+            order_sql = "(CASE WHEN w.rating_count > 0 THEN CAST(w.rating_sum AS REAL)/w.rating_count ELSE 0 END) DESC, w.rating_count DESC, w.likes DESC"
+        else:
+            order_sql = "w.created_at DESC"
         with DB_LOCK:
             with self._connect() as conn:
                 rows = conn.execute(
-                    f"SELECT id, author, title, board_size, spawn4_prob, goal_tile, matrix_json, rules_json, plays, clears, likes, created_at "
-                    f"FROM workshop_levels ORDER BY {order_sql} LIMIT ?",
-                    (lim,),
+                    f"SELECT w.id, w.author, w.title, w.board_size, w.spawn4_prob, w.goal_tile, w.matrix_json, w.rules_json, "
+                    f"w.plays, w.clears, w.likes, w.created_at, w.category, w.tags_json, w.version, w.parent_id, "
+                    f"w.rating_sum, w.rating_count, w.featured, w.updated_at "
+                    f"FROM workshop_levels w {join_sql} {where_sql} ORDER BY {order_sql} LIMIT ?",
+                    tuple(params) + (lim,),
                 ).fetchall()
         out = []
+        tag_filter = str(tag or "").strip().lower()
         for r in rows:
             try:
                 mat = json.loads(r["matrix_json"])
@@ -726,6 +940,16 @@ class GameDatabase:
                 rules_raw = json.loads(r["rules_json"] or "{}")
             except Exception:
                 rules_raw = {}
+            try:
+                tags_list = json.loads(r["tags_json"] or "[]")
+                if not isinstance(tags_list, list):
+                    tags_list = []
+            except Exception:
+                tags_list = []
+            if tag_filter and not any(str(t).lower() == tag_filter for t in tags_list):
+                continue
+            rc = int(r["rating_count"] or 0)
+            rs = int(r["rating_sum"] or 0)
             out.append({
                 "id": r["id"],
                 "author": r["author"],
@@ -735,12 +959,125 @@ class GameDatabase:
                 "goalTile": r["goal_tile"],
                 "matrix": mat,
                 "rules": self.sanitize_workshop_rules(rules_raw),
+                "category": str(r["category"] or "puzzle"),
+                "tags": tags_list,
+                "version": int(r["version"] or 1),
+                "parentId": str(r["parent_id"] or ""),
+                "avgRating": round(rs / rc, 1) if rc > 0 else 0.0,
+                "ratingCount": rc,
+                "featured": bool(r["featured"]),
                 "plays": r["plays"],
                 "clears": r["clears"],
                 "likes": r["likes"],
                 "createdAt": r["created_at"],
+                "updatedAt": int(r["updated_at"] or r["created_at"] or 0),
             })
         return out
+
+    def update_workshop_level(self, level_id, author_key, title=None, matrix=None, rules=None, spawn4_prob=None, goal_tile=None, category=None, tags=None):
+        lid = str(level_id or "").strip()[:32]
+        ak = str(author_key or "").strip().lower()[:32]
+        if not lid or not ak:
+            return False, "参数无效"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                row = conn.execute("SELECT author, version FROM workshop_levels WHERE id = ?", (lid,)).fetchone()
+                if not row:
+                    return False, "关卡不存在"
+                if str(row["author"] or "").strip().lower() != ak:
+                    return False, "仅原作者可更新版本"
+                sets = ["version = version + 1", "updated_at = ?"]
+                vals = [now]
+                if title is not None and str(title).strip():
+                    sets.append("title = ?")
+                    vals.append(str(title).strip()[:28])
+                if matrix is not None:
+                    sets.append("matrix_json = ?")
+                    vals.append(json.dumps(matrix, separators=(",", ":")))
+                    sets.append("board_size = ?")
+                    vals.append(max(3, min(6, len(matrix))))
+                if rules is not None:
+                    sets.append("rules_json = ?")
+                    vals.append(json.dumps(self.sanitize_workshop_rules(rules), separators=(",", ":")))
+                if spawn4_prob is not None:
+                    sets.append("spawn4_prob = ?")
+                    vals.append(max(0.0, min(0.5, float(spawn4_prob))))
+                if goal_tile is not None:
+                    sets.append("goal_tile = ?")
+                    vals.append(max(16, min(65536, int(goal_tile))))
+                if category is not None:
+                    sets.append("category = ?")
+                    vals.append(str(category).strip().lower()[:20] or "puzzle")
+                if isinstance(tags, list):
+                    clean_tags = [str(t).strip()[:14] for t in tags[:6] if str(t).strip()]
+                    sets.append("tags_json = ?")
+                    vals.append(json.dumps(clean_tags, ensure_ascii=False, separators=(",", ":")))
+                vals.append(lid)
+                conn.execute(f"UPDATE workshop_levels SET {', '.join(sets)} WHERE id = ?", tuple(vals))
+                new_ver = int(row["version"] or 1) + 1
+        return True, new_ver
+
+    def rate_workshop_level(self, level_id, user_key, user_name, rating, comment=""):
+        lid = str(level_id or "").strip()[:32]
+        uk = str(user_key or "").strip().lower()[:32]
+        un = str(user_name or "").strip()[:24] or uk
+        rt = max(1, min(5, int(rating or 5)))
+        cm = str(comment or "").strip()[:200]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                if not conn.execute("SELECT 1 FROM workshop_levels WHERE id = ?", (lid,)).fetchone():
+                    return False, "关卡不存在", {}
+                conn.execute(
+                    "INSERT INTO workshop_reviews (level_id, user_key, user_name, rating, comment, created_at) VALUES (?,?,?,?,?,?) "
+                    "ON CONFLICT(level_id, user_key) DO UPDATE SET rating=excluded.rating, comment=excluded.comment, user_name=excluded.user_name, created_at=excluded.created_at",
+                    (lid, uk, un, rt, cm, now),
+                )
+                agg = conn.execute("SELECT COALESCE(SUM(rating),0) AS s, COUNT(*) AS c FROM workshop_reviews WHERE level_id = ?", (lid,)).fetchone()
+                rs, rc = int(agg["s"] or 0), int(agg["c"] or 0)
+                conn.execute("UPDATE workshop_levels SET rating_sum = ?, rating_count = ? WHERE id = ?", (rs, rc, lid))
+                reviews = conn.execute(
+                    "SELECT user_name, rating, comment, created_at FROM workshop_reviews WHERE level_id = ? ORDER BY created_at DESC LIMIT 20",
+                    (lid,),
+                ).fetchall()
+        return True, "", {
+            "avgRating": round(rs / rc, 1) if rc > 0 else 0.0,
+            "ratingCount": rc,
+            "reviews": [{"user": str(r["user_name"]), "rating": int(r["rating"]), "comment": str(r["comment"]), "createdAt": int(r["created_at"])} for r in reviews],
+        }
+
+    def list_workshop_reviews(self, level_id, limit=20):
+        lid = str(level_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT user_name, rating, comment, created_at FROM workshop_reviews WHERE level_id = ? ORDER BY created_at DESC LIMIT ?",
+                    (lid, max(1, min(50, int(limit or 20)))),
+                ).fetchall()
+        return [{"user": str(r["user_name"]), "rating": int(r["rating"]), "comment": str(r["comment"]), "createdAt": int(r["created_at"])} for r in rows]
+
+    def toggle_workshop_bookmark(self, user_key, level_id):
+        uk = str(user_key or "").strip().lower()[:32]
+        lid = str(level_id or "").strip()[:32]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                exists = conn.execute("SELECT 1 FROM workshop_bookmarks WHERE user_key = ? AND level_id = ?", (uk, lid)).fetchone()
+                if exists:
+                    conn.execute("DELETE FROM workshop_bookmarks WHERE user_key = ? AND level_id = ?", (uk, lid))
+                    return False
+                conn.execute("INSERT OR IGNORE INTO workshop_bookmarks (user_key, level_id, created_at) VALUES (?,?,?)", (uk, lid, now))
+                return True
+
+    def list_user_bookmark_ids(self, user_key):
+        uk = str(user_key or "").strip().lower()[:32]
+        if not uk:
+            return []
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT level_id FROM workshop_bookmarks WHERE user_key = ?", (uk,)).fetchall()
+        return [str(r["level_id"]) for r in rows]
 
     def like_workshop_level(self, level_id):
         lid = str(level_id or "").strip()[:32]
@@ -1415,3 +1752,471 @@ class GameDatabase:
                 lines.append(f"- [ ] **#{it['code']}** ({it['source']} · {it['reporter']} · {it['createdStr']}): {it['message']}{diag_part}")
             lines.append("")
         return "\n".join(lines)
+
+    # =========================================================
+    # TOURNAMENTS, ASYNC SEED ARENA, WORLD RECORDS, MODE BOARDS,
+    # SOCIAL FOLLOWS, CLUBS & SHAREABLE AI EXPERIMENTS
+    # =========================================================
+    def ensure_recurring_tournaments(self):
+        now = int(time.time())
+        iso = time.gmtime(now)
+        week_tag = time.strftime("%Y-W%W", iso)
+        day_tag = time.strftime("%Y-%m-%d", iso)
+        month_tag = time.strftime("%Y-%m", iso)
+        recurring = [
+            (
+                f"pub_wk_{week_tag}",
+                f"每周公开同种积分赛 · {week_tag}",
+                "points_cup",
+                "normal",
+                4,
+                f"CUP-WK-{week_tag}",
+                {},
+                now - 3600,
+                now + 7 * 86400,
+            ),
+            (
+                f"pub_day_{day_tag}",
+                f"每日极速淘汰赛（60s）· {day_tag}",
+                "knockout",
+                "blitz",
+                4,
+                f"KO-DAY-{day_tag}",
+                {"timeLimitSec": 60},
+                now - 3600,
+                now + 86400,
+            ),
+            (
+                f"pub_mo_{month_tag}",
+                f"月度大师 5×5 公开锦标赛 · {month_tag}",
+                "championship",
+                "master5",
+                5,
+                f"CHAMP-5X5-{month_tag}",
+                {},
+                now - 3600,
+                now + 30 * 86400,
+            ),
+        ]
+        with DB_LOCK:
+            with self._connect() as conn:
+                for tid, title, fmt, mk, bsz, seed, rules, st, en in recurring:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO tournaments "
+                        "(id, title, format, mode_key, board_size, seed, rules_json, creator, invite_code, is_public, status, start_at, end_at, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, '2048 Arena', '', 1, 'active', ?, ?, ?)",
+                        (tid, title, fmt, mk, bsz, seed, json.dumps(rules), st, en, now),
+                    )
+                conn.execute("UPDATE tournaments SET status = 'finished' WHERE status = 'active' AND end_at < ?", (now,))
+
+    def create_tournament(self, title, creator, fmt="async_seed", mode_key="normal", board_size=4, seed="", rules=None, is_public=True, duration_hours=72):
+        tid = "trn_" + uuid.uuid4().hex[:8]
+        now = int(time.time())
+        clean_title = str(title or "").strip()[:36] or "自定义同种锦标赛"
+        clean_fmt = fmt if fmt in ("async_seed", "points_cup", "knockout", "championship") else "async_seed"
+        clean_mode = str(mode_key or "normal").strip()[:24]
+        n = max(3, min(6, int(board_size or 4)))
+        clean_seed = str(seed or "").strip()[:40] or f"TRN-{uuid.uuid4().hex[:6].upper()}"
+        inv = "" if is_public else uuid.uuid4().hex[:6].upper()
+        hrs = max(1, min(720, int(duration_hours or 72)))
+        clean_rules = self.sanitize_workshop_rules(rules or {})
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO tournaments "
+                    "(id, title, format, mode_key, board_size, seed, rules_json, creator, invite_code, is_public, status, start_at, end_at, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)",
+                    (tid, clean_title, clean_fmt, clean_mode, n, clean_seed, json.dumps(clean_rules), str(creator or "Player")[:16], inv, 1 if is_public else 0, now, now + hrs * 3600, now),
+                )
+        return self.get_tournament(tid)
+
+    def _hydrate_tournament_row(self, conn, r):
+        entries = conn.execute(
+            "SELECT player_key, player_name, avatar, score, max_tile, moves, duration_sec, attempts, updated_at "
+            "FROM tournament_entries WHERE tournament_id = ? ORDER BY score DESC, max_tile DESC, moves ASC LIMIT 50",
+            (r["id"],),
+        ).fetchall()
+        try:
+            rules = json.loads(r["rules_json"] or "{}")
+        except Exception:
+            rules = {}
+        return {
+            "id": str(r["id"]),
+            "title": str(r["title"]),
+            "format": str(r["format"]),
+            "modeKey": str(r["mode_key"]),
+            "boardSize": int(r["board_size"] or 4),
+            "seed": str(r["seed"]),
+            "rules": rules,
+            "creator": str(r["creator"]),
+            "inviteCode": str(r["invite_code"] or ""),
+            "isPublic": bool(r["is_public"]),
+            "status": str(r["status"]),
+            "startAt": int(r["start_at"] or 0),
+            "endAt": int(r["end_at"] or 0),
+            "entryCount": len(entries),
+            "standings": [
+                {
+                    "rank": idx + 1,
+                    "name": str(e["player_name"]),
+                    "avatar": str(e["avatar"] or "tile2048"),
+                    "score": int(e["score"] or 0),
+                    "maxTile": int(e["max_tile"] or 2),
+                    "moves": int(e["moves"] or 0),
+                    "durationSec": int(e["duration_sec"] or 0),
+                    "attempts": int(e["attempts"] or 1),
+                    "updatedAt": int(e["updated_at"] or 0),
+                }
+                for idx, e in enumerate(entries)
+            ],
+        }
+
+    def get_tournament(self, tournament_id="", invite_code=""):
+        self.ensure_recurring_tournaments()
+        with DB_LOCK:
+            with self._connect() as conn:
+                if invite_code:
+                    row = conn.execute("SELECT * FROM tournaments WHERE UPPER(invite_code) = ?", (str(invite_code).strip().upper(),)).fetchone()
+                else:
+                    row = conn.execute("SELECT * FROM tournaments WHERE id = ?", (str(tournament_id).strip()[:32],)).fetchone()
+                if not row:
+                    return None
+                return self._hydrate_tournament_row(conn, row)
+
+    def list_tournaments(self, limit=24):
+        self.ensure_recurring_tournaments()
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT * FROM tournaments WHERE is_public = 1 ORDER BY (status = 'active') DESC, end_at ASC LIMIT ?",
+                    (max(1, min(50, int(limit or 24))),),
+                ).fetchall()
+                return [self._hydrate_tournament_row(conn, r) for r in rows]
+
+    def submit_tournament_score(self, tournament_id, player_key, player_name, avatar, score, max_tile, moves, duration_sec=0):
+        tid = str(tournament_id or "").strip()[:32]
+        pk = str(player_key or "").strip().lower()[:32]
+        pn = str(player_name or "").strip()[:16] or pk
+        now = int(time.time())
+        sc = max(0, int(score or 0))
+        mt = max(2, int(max_tile or 2))
+        mv = max(0, int(moves or 0))
+        dur = max(0, int(duration_sec or 0))
+        with DB_LOCK:
+            with self._connect() as conn:
+                trow = conn.execute("SELECT * FROM tournaments WHERE id = ?", (tid,)).fetchone()
+                if not trow:
+                    return False, "赛事不存在", None
+                if trow["status"] != "active" or int(trow["end_at"] or 0) < now:
+                    return False, "该赛事已结束结算", None
+                prev = conn.execute(
+                    "SELECT score, max_tile, attempts FROM tournament_entries WHERE tournament_id = ? AND player_key = ?",
+                    (tid, pk),
+                ).fetchone()
+                if prev:
+                    new_att = int(prev["attempts"] or 1) + 1
+                    if sc > int(prev["score"] or 0) or (sc == int(prev["score"] or 0) and mt > int(prev["max_tile"] or 2)):
+                        conn.execute(
+                            "UPDATE tournament_entries SET player_name=?, avatar=?, score=?, max_tile=?, moves=?, duration_sec=?, attempts=?, updated_at=? "
+                            "WHERE tournament_id=? AND player_key=?",
+                            (pn, str(avatar or "tile2048"), sc, mt, mv, dur, new_att, now, tid, pk),
+                        )
+                    else:
+                        conn.execute(
+                            "UPDATE tournament_entries SET attempts=?, updated_at=? WHERE tournament_id=? AND player_key=?",
+                            (new_att, now, tid, pk),
+                        )
+                else:
+                    conn.execute(
+                        "INSERT INTO tournament_entries (tournament_id, player_key, player_name, avatar, score, max_tile, moves, duration_sec, attempts, updated_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,1,?)",
+                        (tid, pk, pn, str(avatar or "tile2048"), sc, mt, mv, dur, now),
+                    )
+                hydrated = self._hydrate_tournament_row(conn, trow)
+        return True, "", hydrated
+
+    def record_mode_score_and_world_record(self, mode_key, board_size, player_name, avatar, score, max_tile, moves, seed=""):
+        mk = str(mode_key or "normal").strip().lower()[:24]
+        bsz = max(3, min(6, int(board_size or 4)))
+        pn = str(player_name or "").strip()[:16] or "Guest"
+        pk = pn.lower()
+        av = str(avatar or "tile2048")[:128]
+        sc = max(0, int(score or 0))
+        mt = max(2, int(max_tile or 2))
+        mv = max(0, int(moves or 0))
+        now = int(time.time())
+        month_scope = time.strftime("monthly:%Y-%m", time.localtime(now))
+        scopes = ("alltime", month_scope)
+        new_wr = False
+        with DB_LOCK:
+            with self._connect() as conn:
+                for sc_key in scopes:
+                    prev = conn.execute(
+                        "SELECT score FROM mode_leaderboards WHERE scope=? AND mode_key=? AND board_size=? AND player_key=?",
+                        (sc_key, mk, bsz, pk),
+                    ).fetchone()
+                    if not prev or sc > int(prev["score"] or 0):
+                        conn.execute(
+                            "INSERT OR REPLACE INTO mode_leaderboards (scope, mode_key, board_size, player_key, player_name, avatar, score, max_tile, moves, updated_at) "
+                            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                            (sc_key, mk, bsz, pk, pn, av, sc, mt, mv, now),
+                        )
+                top_wr = conn.execute(
+                    "SELECT score FROM world_records WHERE mode_key=? AND board_size=? ORDER BY score DESC LIMIT 1",
+                    (mk, bsz),
+                ).fetchone()
+                if sc > 0 and (not top_wr or sc > int(top_wr["score"] or 0)):
+                    conn.execute(
+                        "INSERT INTO world_records (mode_key, board_size, player_name, player_key, avatar, score, max_tile, moves, seed, created_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (mk, bsz, pn, pk, av, sc, mt, mv, str(seed or "")[:64], now),
+                    )
+                    new_wr = True
+        return new_wr
+
+    def get_mode_leaderboard(self, scope="alltime", mode_key="normal", board_size=4, limit=50):
+        sc = str(scope or "alltime").strip()[:24]
+        mk = str(mode_key or "normal").strip().lower()[:24]
+        bsz = max(3, min(6, int(board_size or 4)))
+        lim = max(1, min(100, int(limit or 50)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT player_name, avatar, score, max_tile, moves, updated_at "
+                    "FROM mode_leaderboards WHERE scope=? AND mode_key=? AND board_size=? ORDER BY score DESC, max_tile DESC LIMIT ?",
+                    (sc, mk, bsz, lim),
+                ).fetchall()
+        return [
+            {
+                "name": str(r["player_name"]),
+                "avatar": str(r["avatar"] or "tile2048"),
+                "score": int(r["score"] or 0),
+                "maxTile": int(r["max_tile"] or 2),
+                "moves": int(r["moves"] or 0),
+                "date": time.strftime("%Y-%m-%d %H:%M", time.localtime(int(r["updated_at"] or 0))),
+            }
+            for r in rows
+        ]
+
+    def get_world_records(self, mode_key="", board_size=0):
+        with DB_LOCK:
+            with self._connect() as conn:
+                if mode_key:
+                    mk = str(mode_key).strip().lower()[:24]
+                    if board_size:
+                        rows = conn.execute(
+                            "SELECT * FROM world_records WHERE mode_key=? AND board_size=? ORDER BY created_at DESC LIMIT 30",
+                            (mk, int(board_size)),
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            "SELECT * FROM world_records WHERE mode_key=? ORDER BY created_at DESC LIMIT 30",
+                            (mk,),
+                        ).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM world_records ORDER BY score DESC, created_at DESC LIMIT 60").fetchall()
+        by_key = {}
+        history = []
+        for r in rows:
+            item = {
+                "id": int(r["id"]),
+                "modeKey": str(r["mode_key"]),
+                "boardSize": int(r["board_size"]),
+                "name": str(r["player_name"]),
+                "avatar": str(r["avatar"] or "tile2048"),
+                "score": int(r["score"]),
+                "maxTile": int(r["max_tile"]),
+                "moves": int(r["moves"]),
+                "seed": str(r["seed"] or ""),
+                "createdAt": int(r["created_at"]),
+                "date": time.strftime("%Y-%m-%d %H:%M", time.localtime(int(r["created_at"] or 0))),
+            }
+            history.append(item)
+            k = f"{item['modeKey']}:{item['boardSize']}"
+            if k not in by_key or item["score"] > by_key[k]["score"]:
+                by_key[k] = item
+        return {"current": sorted(by_key.values(), key=lambda x: -x["score"]), "history": history[:40]}
+
+    def toggle_follow(self, follower_key, target_key):
+        fk = str(follower_key or "").strip().lower()[:32]
+        tk = str(target_key or "").strip().lower()[:32]
+        if not fk or not tk or fk == tk:
+            return False, "不能关注自己"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                ex = conn.execute("SELECT 1 FROM user_follows WHERE follower_key=? AND target_key=?", (fk, tk)).fetchone()
+                if ex:
+                    conn.execute("DELETE FROM user_follows WHERE follower_key=? AND target_key=?", (fk, tk))
+                    following = False
+                else:
+                    conn.execute("INSERT INTO user_follows (follower_key, target_key, created_at) VALUES (?,?,?)", (fk, tk, now))
+                    following = True
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM user_follows WHERE target_key=?", (tk,)).fetchone()["c"]
+        return True, {"following": following, "followersCount": int(cnt or 0)}
+
+    def get_follow_stats(self, user_key, viewer_key=""):
+        uk = str(user_key or "").strip().lower()[:32]
+        vk = str(viewer_key or "").strip().lower()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                followers = conn.execute("SELECT COUNT(*) AS c FROM user_follows WHERE target_key=?", (uk,)).fetchone()["c"]
+                following_rows = conn.execute("SELECT target_key FROM user_follows WHERE follower_key=? ORDER BY created_at DESC LIMIT 80", (uk,)).fetchall()
+                is_f = False
+                if vk and vk != uk:
+                    is_f = conn.execute("SELECT 1 FROM user_follows WHERE follower_key=? AND target_key=?", (vk, uk)).fetchone() is not None
+        return {
+            "followersCount": int(followers or 0),
+            "following": [str(r["target_key"]) for r in following_rows],
+            "followingCount": len(following_rows),
+            "isFollowing": is_f,
+        }
+
+    def create_club(self, name, tag, desc, owner_key, owner_name):
+        cid = "clb_" + uuid.uuid4().hex[:8]
+        now = int(time.time())
+        nm = str(name or "").strip()[:24]
+        tg = str(tag or "").strip().upper()[:6]
+        ds = str(desc or "").strip()[:140]
+        if len(nm) < 2:
+            return False, "俱乐部名称需 2~24 字", None
+        inv = uuid.uuid4().hex[:6].upper()
+        wk_seed = f"CLUB-{cid[-4:].upper()}-{time.strftime('%YW%W', time.gmtime(now))}"
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO clubs (id, name, tag, description, owner_key, owner_name, invite_code, weekly_seed, created_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                    (cid, nm, tg, ds, owner_key.lower(), owner_name[:16], inv, wk_seed, now),
+                )
+                conn.execute(
+                    "INSERT INTO club_members (club_id, user_key, user_name, role, weekly_score, joined_at) VALUES (?,?,?,'owner',0,?)",
+                    (cid, owner_key.lower(), owner_name[:16], now),
+                )
+        return True, "", self.get_club(cid)
+
+    def _hydrate_club_row(self, conn, r):
+        mems = conn.execute(
+            "SELECT user_key, user_name, role, weekly_score, joined_at FROM club_members WHERE club_id=? ORDER BY weekly_score DESC, joined_at ASC LIMIT 80",
+            (r["id"],),
+        ).fetchall()
+        return {
+            "id": str(r["id"]),
+            "name": str(r["name"]),
+            "tag": str(r["tag"]),
+            "description": str(r["description"]),
+            "ownerName": str(r["owner_name"]),
+            "inviteCode": str(r["invite_code"]),
+            "weeklySeed": str(r["weekly_seed"]),
+            "memberCount": len(mems),
+            "totalWeeklyScore": sum(int(m["weekly_score"] or 0) for m in mems),
+            "members": [
+                {"key": str(m["user_key"]), "name": str(m["user_name"]), "role": str(m["role"]), "weeklyScore": int(m["weekly_score"] or 0)}
+                for m in mems
+            ],
+        }
+
+    def get_club(self, club_id="", invite_code=""):
+        with DB_LOCK:
+            with self._connect() as conn:
+                if invite_code:
+                    r = conn.execute("SELECT * FROM clubs WHERE UPPER(invite_code)=?", (str(invite_code).strip().upper(),)).fetchone()
+                else:
+                    r = conn.execute("SELECT * FROM clubs WHERE id=?", (str(club_id).strip()[:32],)).fetchone()
+                if not r:
+                    return None
+                return self._hydrate_club_row(conn, r)
+
+    def list_clubs(self, user_key="", limit=30):
+        uk = str(user_key or "").strip().lower()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM clubs ORDER BY created_at DESC LIMIT ?", (max(1, min(60, int(limit or 30))),)).fetchall()
+                my_ids = set()
+                if uk:
+                    for mr in conn.execute("SELECT club_id FROM club_members WHERE user_key=?", (uk,)).fetchall():
+                        my_ids.add(str(mr["club_id"]))
+                out = []
+                for r in rows:
+                    c = self._hydrate_club_row(conn, r)
+                    c["joined"] = c["id"] in my_ids
+                    out.append(c)
+        out.sort(key=lambda x: (not x.get("joined"), -x["totalWeeklyScore"], -x["memberCount"]))
+        return out
+
+    def join_or_leave_club(self, club_id, user_key, user_name, action="join", weekly_score=None):
+        cid = str(club_id or "").strip()[:32]
+        uk = str(user_key or "").strip().lower()[:32]
+        un = str(user_name or "").strip()[:16] or uk
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT id, owner_key FROM clubs WHERE id=?", (cid,)).fetchone()
+                if not r:
+                    return False, "俱乐部不存在", None
+                if action == "leave":
+                    conn.execute("DELETE FROM club_members WHERE club_id=? AND user_key=?", (cid, uk))
+                elif action == "score" and weekly_score is not None:
+                    sc = max(0, int(weekly_score or 0))
+                    conn.execute(
+                        "UPDATE club_members SET weekly_score = MAX(weekly_score, ?), user_name = ? WHERE club_id=? AND user_key=?",
+                        (sc, un, cid, uk),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO club_members (club_id, user_key, user_name, role, weekly_score, joined_at) VALUES (?,?,?,'member',0,?)",
+                        (cid, uk, un, now),
+                    )
+        return True, "", self.get_club(cid)
+
+    def save_ai_experiment(self, author, title, seed, config_obj, results_obj):
+        eid = "exp_" + uuid.uuid4().hex[:8]
+        now = int(time.time())
+        au = str(author or "Researcher").strip()[:16]
+        ti = str(title or "AI Benchmark").strip()[:48]
+        sd = str(seed or "arena-v14").strip()[:40]
+        cj = json.dumps(config_obj if isinstance(config_obj, dict) else {}, ensure_ascii=False)[:4000]
+        rj = json.dumps(results_obj if isinstance(results_obj, (list, dict)) else [], ensure_ascii=False)[:16000]
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO ai_experiments (id, author, title, seed, config_json, results_json, likes, created_at) VALUES (?,?,?,?,?,?,0,?)",
+                    (eid, au, ti, sd, cj, rj, now),
+                )
+        return self.get_ai_experiment(eid)
+
+    def get_ai_experiment(self, exp_id):
+        eid = str(exp_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM ai_experiments WHERE id=?", (eid,)).fetchone()
+        if not r:
+            return None
+        return {
+            "id": str(r["id"]),
+            "author": str(r["author"]),
+            "title": str(r["title"]),
+            "seed": str(r["seed"]),
+            "config": json.loads(r["config_json"] or "{}"),
+            "results": json.loads(r["results_json"] or "[]"),
+            "likes": int(r["likes"] or 0),
+            "createdAt": int(r["created_at"] or 0),
+        }
+
+    def list_ai_experiments(self, limit=25):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM ai_experiments ORDER BY created_at DESC LIMIT ?", (max(1, min(60, int(limit or 25))),)).fetchall()
+        out = []
+        for r in rows:
+            out.append({
+                "id": str(r["id"]),
+                "author": str(r["author"]),
+                "title": str(r["title"]),
+                "seed": str(r["seed"]),
+                "config": json.loads(r["config_json"] or "{}"),
+                "results": json.loads(r["results_json"] or "[]"),
+                "likes": int(r["likes"] or 0),
+                "createdAt": int(r["created_at"] or 0),
+            })
+        return out

@@ -1115,7 +1115,7 @@ def normalize_and_validate_email(raw_email):
 
 def get_email_auth_config():
     file_cfg = load_env_config()
-    resend_key = (os.environ.get("RESEND_API_KEY") or file_cfg.get("RESEND_API_KEY") or "").strip()
+    resend_key = (os.environ["RESEND_API_KEY"] if "RESEND_API_KEY" in os.environ else (file_cfg.get("RESEND_API_KEY") or "")).strip()
     email_from = (os.environ.get("EMAIL_FROM") or file_cfg.get("EMAIL_FROM") or "2048 Arena <noreply@2048arena.app>").strip()
     smtp_host = (os.environ.get("SMTP_HOST") or file_cfg.get("SMTP_HOST") or "").strip()
     smtp_port_raw = (os.environ.get("SMTP_PORT") or file_cfg.get("SMTP_PORT") or "587").strip()
@@ -1184,6 +1184,15 @@ def build_otp_email_content(code, purpose="login"):
 
 def send_transactional_email(to_email, subject, html_body, text_body):
     cfg = get_email_auth_config()
+    if cfg["devOutbox"]:
+        try:
+            rec = {"to": to_email, "subject": subject, "text": text_body, "ts": int(time.time())}
+            with open(cfg["devOutbox"], "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            return True, ""
+        except OSError as e:
+            return False, f"Outbox write error: {e}"
+
     if cfg["resendKey"]:
         body = json.dumps({
             "from": cfg["emailFrom"],
@@ -1590,10 +1599,13 @@ class GameHandler(SimpleHTTPRequestHandler):
         return ""
 
     def end_headers(self):
+        is_embed = self.path.split("?", 1)[0] in ("/embed", "/embed.html")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        if not is_embed:
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        fa_rule = "frame-ancestors *" if is_embed else "frame-ancestors 'self'"
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; "
@@ -1601,7 +1613,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             "img-src 'self' data: blob: https://lh3.googleusercontent.com; worker-src 'self'; "
             "frame-src 'self' https://accounts.google.com/gsi/; "
             "connect-src 'self' https://2048arena.app https://www.2048arena.app https://2048.terrier-adder.ts.net https://accounts.google.com/gsi/; "
-            "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+            f"{fa_rule}; object-src 'none'; base-uri 'self'",
         )
         if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or (self.headers.get("CF-Visitor") or ""):
             self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -1859,6 +1871,11 @@ class GameHandler(SimpleHTTPRequestHandler):
         if parsed.path in ("/", "/index.html"):
             self.send_gzip_html(os.path.join(BASE_DIR, "index.html"), head_only=head_only)
             return True
+        if parsed.path in ("/embed", "/embed.html"):
+            emb_path = os.path.join(BASE_DIR, "embed.html")
+            if os.path.isfile(emb_path):
+                self.send_gzip_html(emb_path, head_only=head_only)
+                return True
         if parsed.path in ("/admin", "/admin.html"):
             admin_path = os.path.join(BASE_DIR, "admin.html")
             if os.path.exists(admin_path):
@@ -2039,6 +2056,31 @@ class GameHandler(SimpleHTTPRequestHandler):
                     "entries": entries,
                 })
                 return
+            if board == "monthly":
+                cur_month = datetime.datetime.now().strftime("%Y-%m")
+                req_month = (qs.get("month", [""])[0] or "").strip()[:7]
+                m_key = req_month if re.fullmatch(r"\d{4}-\d{2}", req_month) else cur_month
+                mk = (qs.get("modeKey", ["normal"])[0] or "normal").strip().lower()[:24]
+                try:
+                    bsz = max(3, min(6, int((qs.get("size", ["4"])[0] or "4"))))
+                except ValueError:
+                    bsz = 4
+                entries = DB.get_mode_leaderboard(scope=f"monthly:{m_key}", mode_key=mk, board_size=bsz, limit=50)
+                self.send_json(200, {
+                    "ok": True, "mode": "online", "board": "monthly", "monthKey": m_key, "modeKey": mk, "boardSize": bsz, "entries": entries
+                })
+                return
+            if board == "mode":
+                mk = (qs.get("modeKey", ["normal"])[0] or "normal").strip().lower()[:24]
+                try:
+                    bsz = max(3, min(6, int((qs.get("size", ["4"])[0] or "4"))))
+                except ValueError:
+                    bsz = 4
+                entries = DB.get_mode_leaderboard(scope="alltime", mode_key=mk, board_size=bsz, limit=50)
+                self.send_json(200, {
+                    "ok": True, "mode": "online", "board": "mode", "modeKey": mk, "boardSize": bsz, "entries": entries
+                })
+                return
             target_file = LB_SPEEDDEATH_FILE if board == "speeddeath" else (LB_BLITZ_FILE if board == "blitz" else LB_FILE)
             with LOCK:
                 entries = load_json(target_file, [])
@@ -2083,7 +2125,92 @@ class GameHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/workshop":
             qs = parse_qs(parsed.query)
             sort_by = (qs.get("sort", ["new"])[0] or "new").strip().lower()
-            self.send_json(200, {"ok": True, "levels": DB.list_workshop_levels(40, sort=sort_by)})
+            cat = (qs.get("category", [""])[0] or "").strip().lower()
+            tag = (qs.get("tag", [""])[0] or "").strip()
+            author = (qs.get("author", [""])[0] or "").strip()
+            bm_only = (qs.get("bookmarked", ["0"])[0] or "0").strip() in ("1", "true")
+            lvl_id = (qs.get("id", [""])[0] or "").strip()[:32]
+            raw_tok = self._get_request_session_token()
+            viewer_key = DB.lookup_session(hash_session_token(raw_tok)) if raw_tok else ""
+            bm_ids = DB.list_user_bookmark_ids(viewer_key) if viewer_key else []
+            levels = DB.list_workshop_levels(
+                60, sort=sort_by, category=cat, tag=tag, author=author,
+                bookmarked_by=(viewer_key if bm_only and viewer_key else ""),
+            )
+            extra = {"ok": True, "levels": levels, "bookmarkedIds": bm_ids}
+            if lvl_id:
+                extra["reviews"] = DB.list_workshop_reviews(lvl_id)
+            self.send_json(200, extra)
+            return
+
+        if parsed.path == "/api/records":
+            qs = parse_qs(parsed.query)
+            mk = (qs.get("modeKey", [""])[0] or "").strip().lower()[:24]
+            try:
+                bsz = int((qs.get("size", ["0"])[0] or "0"))
+            except ValueError:
+                bsz = 0
+            self.send_json(200, {"ok": True, **DB.get_world_records(mode_key=mk, board_size=bsz)})
+            return
+
+        if parsed.path == "/api/seasons":
+            self.handle_seasons_get()
+            return
+
+        if parsed.path == "/api/tournaments":
+            qs = parse_qs(parsed.query)
+            tid = (qs.get("id", [""])[0] or "").strip()[:32]
+            code = (qs.get("code", [""])[0] or "").strip()[:16]
+            if tid or code:
+                t = DB.get_tournament(tournament_id=tid, invite_code=code)
+                if not t:
+                    self.send_json(404, {"ok": False, "error": "未找到对应赛事或邀请码无效"})
+                    return
+                self.send_json(200, {"ok": True, "tournament": t})
+            else:
+                self.send_json(200, {"ok": True, "tournaments": DB.list_tournaments(24)})
+            return
+
+        if parsed.path == "/api/clubs":
+            qs = parse_qs(parsed.query)
+            cid = (qs.get("id", [""])[0] or "").strip()[:32]
+            code = (qs.get("code", [""])[0] or "").strip()[:16]
+            raw_tok = self._get_request_session_token()
+            viewer_key = DB.lookup_session(hash_session_token(raw_tok)) if raw_tok else ""
+            if cid or code:
+                c = DB.get_club(club_id=cid, invite_code=code)
+                if not c:
+                    self.send_json(404, {"ok": False, "error": "未找到对应俱乐部"})
+                    return
+                self.send_json(200, {"ok": True, "club": c})
+            else:
+                self.send_json(200, {"ok": True, "clubs": DB.list_clubs(user_key=viewer_key, limit=30)})
+            return
+
+        if parsed.path == "/api/social/creator":
+            qs = parse_qs(parsed.query)
+            req_name = (qs.get("name", [""])[0] or "").strip()[:16]
+            self.handle_creator_profile_get(req_name)
+            return
+
+        if parsed.path == "/api/profile/compare":
+            qs = parse_qs(parsed.query)
+            a_name = (qs.get("a", [""])[0] or "").strip()[:16]
+            b_name = (qs.get("b", [""])[0] or "").strip()[:16]
+            self.handle_profile_compare_get(a_name, b_name)
+            return
+
+        if parsed.path == "/api/ai/experiments":
+            qs = parse_qs(parsed.query)
+            eid = (qs.get("id", [""])[0] or "").strip()[:32]
+            if eid:
+                exp = DB.get_ai_experiment(eid)
+                if not exp:
+                    self.send_json(404, {"ok": False, "error": "实验记录不存在"})
+                    return
+                self.send_json(200, {"ok": True, "experiment": exp})
+            else:
+                self.send_json(200, {"ok": True, "experiments": DB.list_ai_experiments(25)})
             return
 
         if parsed.path == "/api/plaza":
@@ -2308,6 +2435,51 @@ class GameHandler(SimpleHTTPRequestHandler):
                 self.send_json(429, {"ok": False, "error": "点赞过于频繁，请稍后再试"})
                 return
             self.handle_workshop_like_post()
+        elif path == "/api/workshop/update":
+            if not self.check_rate_limit("ws_upd", 12):
+                self.send_json(429, {"ok": False, "error": "更新过于频繁，请稍后再试"})
+                return
+            self.handle_workshop_update_post()
+        elif path == "/api/workshop/rate":
+            if not self.check_rate_limit("ws_rate", 20):
+                self.send_json(429, {"ok": False, "error": "评分过于频繁，请稍后再试"})
+                return
+            self.handle_workshop_rate_post()
+        elif path == "/api/workshop/bookmark":
+            if not self.check_rate_limit("ws_bm", 40):
+                self.send_json(429, {"ok": False, "error": "操作过于频繁，请稍后再试"})
+                return
+            self.handle_workshop_bookmark_post()
+        elif path == "/api/tournaments/create":
+            if not self.check_rate_limit("trn_create", 8):
+                self.send_json(429, {"ok": False, "error": "创建赛事过于频繁，请稍后再试"})
+                return
+            self.handle_tournament_create_post()
+        elif path == "/api/tournaments/submit":
+            if not self.check_rate_limit("trn_sub", 30):
+                self.send_json(429, {"ok": False, "error": "提交成绩过于频繁，请稍后再试"})
+                return
+            self.handle_tournament_submit_post()
+        elif path == "/api/social/follow":
+            if not self.check_rate_limit("follow", 40):
+                self.send_json(429, {"ok": False, "error": "操作过于频繁，请稍后再试"})
+                return
+            self.handle_social_follow_post()
+        elif path == "/api/clubs/create":
+            if not self.check_rate_limit("club_create", 6):
+                self.send_json(429, {"ok": False, "error": "创建俱乐部过于频繁，请稍后再试"})
+                return
+            self.handle_club_create_post()
+        elif path == "/api/clubs/action":
+            if not self.check_rate_limit("club_act", 30):
+                self.send_json(429, {"ok": False, "error": "操作过于频繁，请稍后再试"})
+                return
+            self.handle_club_action_post()
+        elif path == "/api/ai/experiments/save":
+            if not self.check_rate_limit("ai_exp", 12):
+                self.send_json(429, {"ok": False, "error": "保存实验过于频繁，请稍后再试"})
+                return
+            self.handle_ai_experiment_save_post()
         elif path == "/api/plaza":
             if not self.check_rate_limit("plaza", 12):
                 self.send_json(429, {"ok": False, "error": "发言过于频繁，请稍后再试"})
@@ -2485,12 +2657,31 @@ class GameHandler(SimpleHTTPRequestHandler):
         today_key = datetime.datetime.now().strftime("%Y-%m-%d")
         iso_now = datetime.datetime.now().isocalendar()
         week_key = f"{iso_now[0]}-W{iso_now[1]:02d}"
+        mode_key_rec = str(payload.get("modeKey") or board or "normal").strip().lower()[:24]
+        try:
+            board_size_rec = max(3, min(6, int(payload.get("boardSize") or 4)))
+        except (TypeError, ValueError):
+            board_size_rec = 4
+        seed_rec = str(payload.get("seed") or "").strip()[:64]
+        new_wr = DB.record_mode_score_and_world_record(
+            mode_key_rec, board_size_rec, entry["name"], entry.get("avatar", "tile2048"),
+            entry["score"], entry["maxTile"], entry["moves"], seed=seed_rec
+        )
+
+        if board == "mode":
+            m_entries = DB.get_mode_leaderboard("alltime", mode_key_rec, board_size_rec, 50)
+            m_rank = next((i + 1 for i, e in enumerate(m_entries) if e["name"].lower() == entry["name"].lower()), None)
+            self.send_json(200, {
+                "ok": True, "mode": "online", "board": "mode", "modeKey": mode_key_rec, "boardSize": board_size_rec,
+                "rank": m_rank, "newWorldRecord": new_wr, "entry": entry, "entries": m_entries
+            })
+            return
 
         if is_daily:
             with LOCK:
                 entries, rank, saved_entry = _upsert_daily_locked(today_key, entry)
                 _upsert_weekly_locked(week_key, dict(entry))
-            self.send_json(200, {"ok": True, "mode": "online", "board": "daily", "dayKey": today_key, "rank": rank, "entry": saved_entry, "entries": entries})
+            self.send_json(200, {"ok": True, "mode": "online", "board": "daily", "dayKey": today_key, "rank": rank, "newWorldRecord": new_wr, "entry": saved_entry, "entries": entries})
             return
 
         if is_weekly:
@@ -4653,7 +4844,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                     iv = int(v)
                 except (TypeError, ValueError):
                     iv = 0
-                if iv < -3 or iv > 131072:
+                if iv < -9 or iv > 131072:
                     iv = 0
                 clean_row.append(iv)
             clean_mat.append(clean_row)
@@ -4671,8 +4862,356 @@ class GameHandler(SimpleHTTPRequestHandler):
             payload.get("goalTile", 2048),
             clean_mat,
             rules=payload.get("rules"),
+            category=payload.get("category", "puzzle"),
+            tags=payload.get("tags"),
+            parent_id=payload.get("parentId", ""),
         )
         self.send_json(200, {"ok": True, "level": lvl})
+
+    def handle_workshop_update_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "author")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+        ok_u, res_u = DB.update_workshop_level(
+            payload.get("id", ""),
+            prof.get("name", key),
+            title=payload.get("title"),
+            matrix=payload.get("matrix"),
+            rules=payload.get("rules"),
+            spawn4_prob=payload.get("spawn4Prob"),
+            goal_tile=payload.get("goalTile"),
+            category=payload.get("category"),
+            tags=payload.get("tags"),
+        )
+        if not ok_u:
+            self.send_json(403, {"ok": False, "error": str(res_u)})
+            return
+        self.send_json(200, {"ok": True, "version": res_u})
+
+    def handle_workshop_rate_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+        comment = str(payload.get("comment") or "").strip()[:200]
+        if comment:
+            ok_c, err_c = moderation.check_text(comment)
+            if not ok_c:
+                self.send_json(400, {"ok": False, "error": "评论内容" + err_c})
+                return
+        ok_r, err_r, res = DB.rate_workshop_level(
+            payload.get("id", ""), key, prof.get("name", key), payload.get("rating", 5), comment=comment
+        )
+        if not ok_r:
+            self.send_json(404, {"ok": False, "error": err_r})
+            return
+        self.send_json(200, {"ok": True, **res})
+
+    def handle_workshop_bookmark_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+        bookmarked = DB.toggle_workshop_bookmark(key, payload.get("id", ""))
+        self.send_json(200, {"ok": True, "bookmarked": bookmarked, "bookmarkedIds": DB.list_user_bookmark_ids(key)})
+
+    def handle_seasons_get(self):
+        def _elo_tier(elo):
+            e = int(elo or 1200)
+            if e >= 1800: return {"id": "grandmaster", "zh": "传奇宗师", "en": "Grandmaster", "min": 1800}
+            if e >= 1600: return {"id": "diamond", "zh": "钻石大师", "en": "Diamond", "min": 1600}
+            if e >= 1400: return {"id": "platinum", "zh": "铂金高手", "en": "Platinum", "min": 1400}
+            if e >= 1250: return {"id": "gold", "zh": "黄金棋手", "en": "Gold", "min": 1250}
+            if e >= 1100: return {"id": "silver", "zh": "白银新锐", "en": "Silver", "min": 1100}
+            return {"id": "bronze", "zh": "青铜启航", "en": "Bronze", "min": 0}
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            rows = []
+            for p in profiles.values():
+                if not isinstance(p, dict) or not str(p.get("name", "")).strip():
+                    continue
+                wins, losses, draws = int(p.get("pvpWins", 0)), int(p.get("pvpLosses", 0)), int(p.get("pvpDraws", 0))
+                elo = int(p.get("elo", 1200))
+                if wins + losses + draws <= 0 and elo == 1200:
+                    continue
+                rows.append({
+                    "name": str(p["name"]), "avatar": p.get("avatar") or "tile2048", "title": p.get("title") or "",
+                    "elo": elo, "tier": _elo_tier(elo), "wins": wins, "losses": losses, "draws": draws,
+                    "winRate": round(wins / max(1, wins + losses + draws) * 100, 1),
+                })
+        rows.sort(key=lambda r: (-r["elo"], -r["wins"]))
+        now_dt = datetime.datetime.now(datetime.timezone.utc)
+        q = (now_dt.month - 1) // 3 + 1
+        season_id = f"S{now_dt.year}Q{q}"
+        self.send_json(200, {
+            "ok": True,
+            "currentSeason": {
+                "id": season_id,
+                "title": f"{now_dt.year} Q{q} 排位赛季 · 几何荣耀",
+                "titleEn": f"{now_dt.year} Q{q} Ranked Season · Geometric Glory",
+                "tiers": [
+                    {"id": "bronze", "zh": "青铜启航", "en": "Bronze", "min": 0},
+                    {"id": "silver", "zh": "白银新锐", "en": "Silver", "min": 1100},
+                    {"id": "gold", "zh": "黄金棋手", "en": "Gold", "min": 1250},
+                    {"id": "platinum", "zh": "铂金高手", "en": "Platinum", "min": 1400},
+                    {"id": "diamond", "zh": "钻石大师", "en": "Diamond", "min": 1600},
+                    {"id": "grandmaster", "zh": "传奇宗师", "en": "Grandmaster", "min": 1800},
+                ],
+                "standings": rows[:30],
+            },
+            "pastSeasons": [
+                {"id": "S2026Q3", "title": "2026 Q3 先锋试炼赛季", "champion": rows[0]["name"] if rows else "ArenaBot-Master", "topElo": rows[0]["elo"] if rows else 1680, "participants": max(12, len(rows))}
+            ],
+        })
+
+    def handle_tournament_create_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        title = str(payload.get("title") or "").strip() or "玩家自定义同种赛"
+        creator = str(payload.get("creator") or "Player").strip()[:16]
+        ok_t, err_t = moderation.check_text(title + " " + creator)
+        if not ok_t:
+            self.send_json(400, {"ok": False, "error": "赛事标题" + err_t})
+            return
+        t = DB.create_tournament(
+            title=title,
+            creator=creator,
+            fmt=str(payload.get("format") or "async_seed"),
+            mode_key=str(payload.get("modeKey") or "normal"),
+            board_size=payload.get("boardSize", 4),
+            seed=str(payload.get("seed") or ""),
+            rules=payload.get("rules"),
+            is_public=bool(payload.get("isPublic", True)),
+            duration_hours=payload.get("durationHours", 72),
+        )
+        self.send_json(200, {"ok": True, "tournament": t})
+
+    def handle_tournament_submit_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        tid = str(payload.get("tournamentId") or "").strip()[:32]
+        name = str(payload.get("name") or "").strip()[:16]
+        ok_n, clean_name, err_n = moderation.validate_nickname(name)
+        if not ok_n:
+            self.send_json(400, {"ok": False, "error": err_n})
+            return
+        try:
+            score = max(0, int(payload.get("score") or 0))
+            max_tile = max(2, int(payload.get("maxTile") or 2))
+            moves = max(0, int(payload.get("moves") or 0))
+            dur = max(0, int(payload.get("durationSec") or 0))
+        except (TypeError, ValueError):
+            self.send_json(400, {"ok": False, "error": "成绩格式无效"})
+            return
+        if score > 2500000 or (score > 400 and moves <= 0) or (moves > 0 and score > moves * 1200 + max_tile * 16):
+            self.send_json(400, {"ok": False, "error": "成绩校验异常"})
+            return
+        ok_s, err_s, trn = DB.submit_tournament_score(
+            tid, clean_name.lower(), clean_name, str(payload.get("avatar") or "tile2048"), score, max_tile, moves, dur
+        )
+        if not ok_s:
+            self.send_json(400, {"ok": False, "error": err_s})
+            return
+        self.send_json(200, {"ok": True, "tournament": trn})
+
+    def handle_social_follow_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        target = str(payload.get("target") or "").strip()[:16]
+        if not target:
+            self.send_json(400, {"ok": False, "error": "缺少关注目标"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            ok_a, code_a, err_a, key, _ = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+        ok_f, res_f = DB.toggle_follow(key, target)
+        if not ok_f:
+            self.send_json(400, {"ok": False, "error": str(res_f)})
+            return
+        self.send_json(200, {"ok": True, **res_f})
+
+    def handle_creator_profile_get(self, req_name):
+        if not req_name:
+            self.send_json(400, {"ok": False, "error": "缺少玩家名称"})
+            return
+        key = req_name.lower()
+        raw_tok = self._get_request_session_token()
+        viewer = DB.lookup_session(hash_session_token(raw_tok)) if raw_tok else ""
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            prof = profiles.get(key) if isinstance(profiles, dict) else None
+        levels = DB.list_workshop_levels(40, sort="hot", author=req_name)
+        fstats = DB.get_follow_stats(key, viewer_key=viewer)
+        wrs = [w for w in DB.get_world_records()["current"] if w["name"].lower() == key]
+        p_data = (prof or {}).get("data", {}) if isinstance(prof, dict) else {}
+        self.send_json(200, {
+            "ok": True,
+            "creator": {
+                "name": (prof or {}).get("name", req_name) if isinstance(prof, dict) else req_name,
+                "avatar": (prof or {}).get("avatar", "tile2048") if isinstance(prof, dict) else "tile2048",
+                "title": (prof or {}).get("title", "") if isinstance(prof, dict) else "",
+                "elo": int((prof or {}).get("elo", 1200)) if isinstance(prof, dict) else 1200,
+                "bestScore": int(p_data.get("bestScore", 0)),
+                "bestTile": int(p_data.get("bestTile", 2)),
+                "games": int((p_data.get("analytics") or {}).get("games", 0)),
+                "followersCount": fstats["followersCount"],
+                "followingCount": fstats["followingCount"],
+                "isFollowing": fstats["isFollowing"],
+                "totalPlays": sum(int(l.get("plays", 0)) for l in levels),
+                "totalLikes": sum(int(l.get("likes", 0)) for l in levels),
+                "worldRecords": wrs,
+                "levels": levels,
+            },
+        })
+
+    def handle_profile_compare_get(self, a_name, b_name):
+        if not a_name or not b_name:
+            self.send_json(400, {"ok": False, "error": "请提供两位对比玩家昵称"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            if not isinstance(profiles, dict):
+                profiles = {}
+            def _pack(nm):
+                p = profiles.get(nm.lower())
+                if not isinstance(p, dict):
+                    return {"name": nm, "exists": False, "avatar": "tile2048", "elo": 1200, "bestScore": 0, "bestTile": 2, "games": 0, "avgScore": 0, "pvpWins": 0, "pvpLosses": 0, "milestones": {}}
+                d = p.get("data", {}) if isinstance(p.get("data"), dict) else {}
+                an = d.get("analytics", {}) if isinstance(d.get("analytics"), dict) else {}
+                g = int(an.get("games", 0))
+                ts = int(an.get("totalScore", 0))
+                return {
+                    "name": p.get("name", nm), "exists": True, "avatar": p.get("avatar", "tile2048"),
+                    "title": p.get("title", ""), "elo": int(p.get("elo", 1200)),
+                    "bestScore": int(d.get("bestScore", 0)), "bestTile": int(d.get("bestTile", 2)),
+                    "games": g, "avgScore": round(ts / g) if g > 0 else 0,
+                    "totalMoves": int(an.get("totalMoves", 0)),
+                    "pvpWins": int(p.get("pvpWins", 0)), "pvpLosses": int(p.get("pvpLosses", 0)),
+                    "milestones": an.get("milestones", {}),
+                }
+            pa, pb = _pack(a_name), _pack(b_name)
+        self.send_json(200, {"ok": True, "playerA": pa, "playerB": pb})
+
+    def handle_club_create_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+        nm = str(payload.get("clubName") or payload.get("title") or "").strip()
+        tag = str(payload.get("tag") or "").strip()
+        desc = str(payload.get("description") or "").strip()
+        ok_m, err_m = moderation.check_text(nm + " " + tag + " " + desc)
+        if not ok_m:
+            self.send_json(400, {"ok": False, "error": "俱乐部信息" + err_m})
+            return
+        ok_c, err_c, club = DB.create_club(nm, tag, desc, key, prof.get("name", key))
+        if not ok_c:
+            self.send_json(400, {"ok": False, "error": err_c})
+            return
+        self.send_json(200, {"ok": True, "club": club})
+
+    def handle_club_action_post(self):
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
+                return
+        cid = str(payload.get("clubId") or "").strip()[:32]
+        code = str(payload.get("inviteCode") or "").strip()[:16]
+        if not cid and code:
+            found = DB.get_club(invite_code=code)
+            if not found:
+                self.send_json(404, {"ok": False, "error": "邀请码无效"})
+                return
+            cid = found["id"]
+        act = str(payload.get("action") or "join").strip().lower()
+        ok_j, err_j, club = DB.join_or_leave_club(cid, key, prof.get("name", key), action=act, weekly_score=payload.get("weeklyScore"))
+        if not ok_j:
+            self.send_json(404, {"ok": False, "error": err_j})
+            return
+        self.send_json(200, {"ok": True, "club": club})
+
+    def handle_ai_experiment_save_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=65536)
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        title = str(payload.get("title") or "AI League Experiment").strip()[:48]
+        author = str(payload.get("author") or "AI Researcher").strip()[:16]
+        ok_m, err_m = moderation.check_text(title + " " + author)
+        if not ok_m:
+            self.send_json(400, {"ok": False, "error": "实验标题" + err_m})
+            return
+        exp = DB.save_ai_experiment(author, title, str(payload.get("seed") or "arena-v14"), payload.get("config"), payload.get("results"))
+        self.send_json(200, {"ok": True, "experiment": exp})
 
     def handle_workshop_stat_post(self):
         try:
@@ -4701,7 +5240,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         with LOCK:
             if dedupe_key in LIKE_DEDUPE:
                 # Idempotent: return current likes without incrementing again
-                lvls = DB.list_workshop_levels(sort_by="new", limit=200)
+                lvls = DB.list_workshop_levels(sort="new", limit=100)
                 cur = next((int(x.get("likes", 0)) for x in lvls if str(x.get("id", "")) == lid), 0)
                 self.send_json(200, {"ok": True, "alreadyLiked": True, "likes": cur})
                 return

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>2048 Arena Extension</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { width:340px; padding:12px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:#161513; color:#f5efe6; }
+    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    .brand { font-size:16px; font-weight:900; color:#f5c542; }
+    .scores { display:flex; gap:6px; font-size:12px; }
+    .box { background:#22201d; border-radius:8px; padding:4px 9px; text-align:center; }
+    .box span { display:block; font-size:9.5px; color:#a89f93; }
+    .row { display:flex; gap:6px; margin-bottom:8px; align-items:center; justify-content:space-between; }
+    button, a.btn { background:#2b2824; color:#f5efe6; border:1px solid #3c3731; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:700; cursor:pointer; text-decoration:none; }
+    button.primary { background:#e2ab27; color:#161513; border-color:#e2ab27; }
+    .board { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; background:#2b2824; padding:7px; border-radius:11px; aspect-ratio:1; }
+    .tile { border-radius:7px; background:#3a3530; display:flex; align-items:center; justify-content:center; font-size:21px; font-weight:900; }
+    .v-2{background:#eee4da;color:#776e65}.v-4{background:#ede0c8;color:#776e65}.v-8{background:#f2b179;color:#fff}.v-16{background:#f59563;color:#fff}
+    .v-32{background:#f67c5f;color:#fff}.v-64{background:#f65e3b;color:#fff}.v-128{background:#edcf72;color:#fff;font-size:18px}.v-256{background:#edcc61;color:#fff;font-size:18px}
+    .v-512{background:#edc850;color:#fff;font-size:18px}.v-1024{background:#edc53f;color:#fff;font-size:15px}.v-2048{background:#e2ab27;color:#fff;font-size:15px}.v-hi{background:#312548;color:#f5c542;font-size:14px}
+    .status { font-size:11px; color:#b5aca2; margin-top:7px; display:flex; justify-content:space-between; align-items:center; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">2048 Arena</div>
+    <div class="scores">
+      <div class="box"><span>SCORE</span><strong id="sc">0</strong></div>
+      <div class="box"><span>BEST</span><strong id="bs">0</strong></div>
+    </div>
+  </div>
+  <div class="row">
+    <div style="display:flex;gap:5px;">
+      <button id="modeClassicBtn" class="primary" type="button">Classic</button>
+      <button id="modeDailyBtn" type="button">Daily Seed</button>
+    </div>
+    <div style="display:flex;gap:5px;">
+      <button id="hintBtn" type="button">💡 Hint</button>
+      <button id="resetBtn" type="button">↻</button>
+    </div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="status">
+    <span id="msg">Arrow / WASD · Offline Ready</span>
+    <a class="btn" href="https://2048arena.app/" target="_blank" rel="noopener">Full Web ↗</a>
+  </div>
+  <script src="core.js"></script>
+  <script src="ai.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

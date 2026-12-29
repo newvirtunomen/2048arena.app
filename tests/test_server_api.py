@@ -1277,6 +1277,79 @@ def run_tests():
                             else:
                                 os.environ[k] = v
                     print("[PASS] 56. Multi-Provider Auth (Email+Password, 6-Digit OTP Cooldown/Replay, Google Sign-In, Anti-Takeover, Anti-Lockout, Rename & Delete) verified")
+
+                    # 57. Ecosystem APIs: Embed Headers, Seasons, Async Tournaments, Monthly/Mode Boards, World Records, Clubs, Follows, Workshop Ratings/Bookmarks/Versioning, Compare & AI Experiments
+                    srv_mod.API_RATE.clear()
+                    # 57a. /embed allows cross-origin framing while / stays SAMEORIGIN
+                    c_emb, h_emb, b_emb = req("/embed")
+                    assert c_emb == 200 and "2048 Arena" in b_emb and "frame-ancestors *" in h_emb.get("Content-Security-Policy", "") and "X-Frame-Options" not in h_emb, f"/embed framing headers invalid: {c_emb} {h_emb}"
+
+                    # 57b. Seasons & Recurring/Custom Async Seed Tournaments
+                    c_sea, _, b_sea = req("/api/seasons")
+                    assert c_sea == 200 and len(json.loads(b_sea)["currentSeason"]["tiers"]) == 6
+                    c_tl, _, b_tl = req("/api/tournaments")
+                    assert c_tl == 200 and len(json.loads(b_tl)["tournaments"]) >= 3
+                    c_tc, _, b_tc = req("/api/tournaments/create", method="POST", body={"title": "Private Cup", "creator": "EcoHost", "format": "async_seed", "modeKey": "normal", "boardSize": 4, "seed": "CUP-TEST-99", "isPublic": False})
+                    d_tc = json.loads(b_tc)
+                    assert c_tc == 200 and d_tc["tournament"]["inviteCode"]
+                    t_id = d_tc["tournament"]["id"]
+                    t_code = d_tc["tournament"]["inviteCode"]
+                    c_tf, _, b_tf = req(f"/api/tournaments?code={t_code}")
+                    assert c_tf == 200 and json.loads(b_tf)["tournament"]["id"] == t_id
+                    c_ts, _, b_ts = req("/api/tournaments/submit", method="POST", body={"tournamentId": t_id, "name": "EcoHost", "score": 12400, "maxTile": 1024, "moves": 420, "durationSec": 180})
+                    assert c_ts == 200 and json.loads(b_ts)["tournament"]["standings"][0]["score"] == 12400
+
+                    # 57c. Monthly / Per-Mode Leaderboard & World Record History
+                    c_m1, _, b_m1 = req("/api/leaderboard", method="POST", body={"manual": True, "board": "mode", "modeKey": "master5", "boardSize": 5, "name": "EcoHost", "score": 28600, "maxTile": 2048, "moves": 610, "seed": "WR-5X5", "runNonce": "nonce-wr-1"})
+                    assert c_m1 == 200 and json.loads(b_m1).get("newWorldRecord") is True
+                    c_mo, _, b_mo = req("/api/leaderboard?board=monthly&modeKey=master5&size=5")
+                    assert c_mo == 200 and len(json.loads(b_mo)["entries"]) >= 1
+                    c_wr, _, b_wr = req("/api/records?modeKey=master5&size=5")
+                    d_wr = json.loads(b_wr)
+                    assert c_wr == 200 and any(w["score"] == 28600 for w in d_wr["current"]) and len(d_wr["history"]) >= 1
+
+                    # 57d. Clubs, Follow, Creator Profile, Player Compare, Workshop Ratings/Bookmarks/Update & Shareable AI Experiments
+                    c_u1, _, b_u1 = req("/api/sync", method="POST", body={"name": "EcoAlpha", "pin": "Alpha#2048", "authMode": "register", "bestScore": 15000, "bestTile": 2048})
+                    c_u2, _, b_u2 = req("/api/sync", method="POST", body={"name": "EcoBeta", "pin": "Beta#2048", "authMode": "register", "bestScore": 9000, "bestTile": 1024})
+                    tok1, tok2 = json.loads(b_u1)["sessionToken"], json.loads(b_u2)["sessionToken"]
+                    c_cl, _, b_cl = req("/api/clubs/create", method="POST", body={"clubName": "Snake Masters", "tag": "SNK", "description": "Pure 2048 tactics"}, headers={"X-Session-Token": tok1})
+                    assert c_cl == 200
+                    cid = json.loads(b_cl)["club"]["id"]
+                    c_cj, _, b_cj = req("/api/clubs/action", method="POST", body={"clubId": cid, "action": "join"}, headers={"X-Session-Token": tok2})
+                    assert c_cj == 200 and json.loads(b_cj)["club"]["memberCount"] == 2
+                    c_cs, _, b_cs = req("/api/clubs/action", method="POST", body={"clubId": cid, "action": "score", "weeklyScore": 8800}, headers={"X-Session-Token": tok2})
+                    assert c_cs == 200 and json.loads(b_cs)["club"]["totalWeeklyScore"] == 8800
+                    c_cll, _, b_cll = req("/api/clubs", headers={"X-Session-Token": tok1})
+                    assert c_cll == 200 and any(x["id"] == cid and x["joined"] for x in json.loads(b_cll)["clubs"])
+                    c_fl, _, b_fl = req("/api/social/follow", method="POST", body={"target": "EcoAlpha"}, headers={"X-Session-Token": tok2})
+                    assert c_fl == 200 and json.loads(b_fl)["following"] is True and json.loads(b_fl)["followersCount"] == 1
+                    c_cmp, _, b_cmp = req("/api/profile/compare?a=EcoAlpha&b=EcoBeta")
+                    d_cmp = json.loads(b_cmp)
+                    assert c_cmp == 200 and d_cmp["playerA"]["bestScore"] == 15000 and d_cmp["playerB"]["bestScore"] == 9000
+
+                    # Workshop create -> rate -> bookmark -> version update -> creator profile
+                    c_wc, _, b_wc = req("/api/workshop", method="POST", body={"author": "EcoAlpha", "title": "Cross Gravity", "matrix": [[-1,0,0,-1],[0,2,4,0],[0,4,2,0],[-1,0,0,-1]], "category": "ruleset", "tags": ["gravity","cross"], "rules": {"periodicEvent": "gravity", "scoreMult": 1.5}})
+                    assert c_wc == 200
+                    wid = json.loads(b_wc)["level"]["id"]
+                    c_wrt, _, b_wrt = req("/api/workshop/rate", method="POST", body={"id": wid, "rating": 5, "comment": "Super creative layout!"}, headers={"X-Session-Token": tok2})
+                    assert c_wrt == 200 and json.loads(b_wrt)["avgRating"] == 5.0
+                    c_wbm, _, b_wbm = req("/api/workshop/bookmark", method="POST", body={"id": wid}, headers={"X-Session-Token": tok2})
+                    assert c_wbm == 200 and json.loads(b_wbm)["bookmarked"] is True
+                    c_wup, _, b_wup = req("/api/workshop/update", method="POST", body={"id": wid, "title": "Cross Gravity v2"}, headers={"X-Session-Token": tok1})
+                    assert c_wup == 200 and json.loads(b_wup)["version"] == 2
+                    c_cr, _, b_cr = req("/api/social/creator?name=EcoAlpha", headers={"X-Session-Token": tok2})
+                    d_cr = json.loads(b_cr)["creator"]
+                    assert c_cr == 200 and d_cr["isFollowing"] is True and any(l["id"] == wid for l in d_cr["levels"])
+
+                    # Public AI Experiment save & fetch
+                    c_ex1, _, b_ex1 = req("/api/ai/experiments/save", method="POST", body={"author": "EcoAlpha", "title": "NTuple vs Master", "seed": "EXP-2048", "config": {"depth": 2}, "results": [{"id": "ntuple_td", "avg": 9200}]})
+                    assert c_ex1 == 200
+                    eid = json.loads(b_ex1)["experiment"]["id"]
+                    c_ex2, _, b_ex2 = req(f"/api/ai/experiments?id={eid}")
+                    assert c_ex2 == 200 and json.loads(b_ex2)["experiment"]["title"] == "NTuple vs Master"
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok1})
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok2})
+                    print("[PASS] 57. Ecosystem APIs (Embed CSP, Seasons, Async Tournaments, Monthly/Mode Boards, World Records, Clubs, Follows, Workshop Ratings/Bookmarks/v2, Compare & AI Experiments) verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

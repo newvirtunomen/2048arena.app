@@ -2124,6 +2124,7 @@
         <div class="spec-meta-bar" style="flex-wrap:wrap;gap:8px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;">
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkMaster" /> Master (Depth 3-5)</label>
+            <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkNTuple" checked /> N-Tuple TD</label>
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkBeam" /> Beam-Expectimax</label>
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkCustomDna" /> Custom DNA</label>
             <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="arenaChkExpectimax" checked /> Expectimax</label>
@@ -2443,11 +2444,14 @@
 
   <script src="/js/core.js?v=180"></script>
   <script src="/js/ai.js?v=180"></script>
+  <script src="/js/ntuple.js?v=180"></script>
   <script src="/js/sound.js?v=180"></script>
   <script src="/js/i18n.js?v=180"></script>
   <script src="/js/art.js?v=180"></script>
   <script src="/js/avatar.js?v=180"></script>
   <script src="/js/quests.js?v=180"></script>
+  <script src="/js/training.js?v=180"></script>
+  <script src="/js/ecosystem.js?v=180"></script>
   <script>
     (() => {
       "use strict";
@@ -5024,6 +5028,13 @@
         if (typeof pushDailyQuestProgress === "function") {
           pushDailyQuestProgress({ addMoves: 1, addMerges: comboMerges, maxTile: state.maxTile, score: state.score });
         }
+        if (window.Game2048Ecosystem && typeof window.Game2048Ecosystem.onPlayerMoved === "function" && preMoveSnap && Array.isArray(preMoveSnap.matrix)) {
+          try {
+            window.Game2048Ecosystem.onPlayerMoved(preMoveSnap.matrix, dir, getShareDisplayMatrix(), {
+              moves: state.moves, score: state.score, maxTile: state.maxTile, mode: state.gameMode
+            });
+          } catch {}
+        }
         if (isStandardRecordMode() && state.score > state.bestScore) {
           state.bestScore = state.score;
           localStorage.setItem(STORAGE_BEST, String(state.bestScore));
@@ -5217,6 +5228,19 @@
           insightsRow.innerHTML = isEn
             ? `<span class="over-insight-pill">⚡ ${ptsPerMove} pts/move</span><span class="over-insight-pill">🎯 Merge ${mergePct}%</span><span class="over-insight-pill">⏱ ${mm}:${ss}</span><span class="over-insight-pill">🔥 ${pace}/min</span>${topDirPill}`
             : `<span class="over-insight-pill">⚡ ${ptsPerMove} 分/步</span><span class="over-insight-pill">🎯 合块率 ${mergePct}%</span><span class="over-insight-pill">⏱ ${mm}:${ss}</span><span class="over-insight-pill">🔥 ${pace} 步/分</span>${topDirPill}`;
+        }
+        if (window.Game2048Ecosystem && typeof window.Game2048Ecosystem.onRunFinished === "function") {
+          try {
+            window.Game2048Ecosystem.onRunFinished({
+              mode: state.gameMode,
+              boardSize: state.boardSize || 4,
+              score: state.score,
+              maxTile: state.maxTile,
+              moves: state.moves,
+              durationSec: Math.max(1, Math.round((Date.now() - (state.runStartedAt || Date.now())) / 1000)),
+              seed: state.runSeed || state.duelSeed || "",
+            });
+          } catch {}
         }
 
         const overSubmitRow = document.getElementById("overSubmitRow");
@@ -7951,48 +7975,33 @@
         if (starEl) starEl.textContent = `⭐ ${questState.stars}`;
         const ciBox = document.getElementById("checkInBox");
         const isEn = isEnUi();
-        if (ciBox && window.Game2048Quests && window.Game2048Quests.CHECKIN_REWARDS) {
-          const checkedToday = questState.lastCheckInDay === dk;
-          const streak = Number(questState.checkInStreak || 0);
-          const dayIdx = checkedToday ? ((streak - 1) % 7) : (streak % 7);
-          const rewards = window.Game2048Quests.CHECKIN_REWARDS;
-          ciBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span style="font-size:12.5px;font-weight:800;">${isEn ? "7-Day Check-In Streak" : "七日连签礼盒"} <span style="font-weight:500;color:var(--text-muted);">${isEn ? `(${streak}d streak)` : `（已连签 ${streak} 天）`}</span></span>
-            <button type="button" class="btn" id="claimCheckInBtn" style="padding:4px 10px;font-size:11.5px;" ${checkedToday ? "disabled" : ""}>${checkedToday ? (isEn ? "Checked ✓" : "今日已签 ✓") : (isEn ? `Claim +${rewards[dayIdx]}⭐` : `签到 +${rewards[dayIdx]}⭐`)}</button>
+        if (ciBox) {
+          const bestTile = Number(state.bestTile || 2);
+          const bestScore = Number(state.bestScore || 0);
+          let egClears = 0;
+          try { egClears = Object.keys(JSON.parse(localStorage.getItem("game2048_tiered_endgame_clears_v1") || "{}")).length; } catch {}
+          const modeBests = loadArcadeBests ? Object.keys(loadArcadeBests()).length : 0;
+          ciBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;font-weight:800;">${isEn ? "Organic Skill & Exploration Mastery" : "实力里程碑与探索进度（无强制签到）"}</span>
+            <span class="lb-mode-tag">${isEn ? `Best ${bestTile}` : `最高块 ${bestTile}`}</span>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:10.5px;">
-            ${rewards.map((rw, i) => {
-              const done = checkedToday ? i <= dayIdx : i < dayIdx;
-              const isCur = !checkedToday && i === dayIdx;
-              const bg = done ? "rgba(16,185,129,0.18)" : (isCur ? "rgba(245,158,11,0.18)" : "var(--card-bg)");
-              const bd = done ? "#10b981" : (isCur ? "#f59e0b" : "var(--border-subtle)");
-              return `<div style="padding:4px 2px;border-radius:7px;background:${bg};border:1px solid ${bd};">
-                <div style="color:var(--text-muted);">D${i + 1}</div>
-                <div style="font-weight:800;">+${rw}</div>
-              </div>`;
-            }).join("")}
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:11px;">
+            <div style="padding:6px 4px;border-radius:8px;background:var(--card-bg);border:1px solid var(--border-subtle);">
+              <div style="color:var(--text-muted);">${isEn ? "Career Best" : "生涯最高分"}</div>
+              <div style="font-weight:800;font-size:13px;">${bestScore.toLocaleString()}</div>
+            </div>
+            <div style="padding:6px 4px;border-radius:8px;background:var(--card-bg);border:1px solid var(--border-subtle);">
+              <div style="color:var(--text-muted);">${isEn ? "Endgames" : "分级残局通关"}</div>
+              <div style="font-weight:800;font-size:13px;">${egClears} / 16</div>
+            </div>
+            <div style="padding:6px 4px;border-radius:8px;background:var(--card-bg);border:1px solid var(--border-subtle);">
+              <div style="color:var(--text-muted);">${isEn ? "Modes Explored" : "已探索玩法"}</div>
+              <div style="font-weight:800;font-size:13px;">${modeBests}</div>
+            </div>
           </div>`;
-          const ciBtn = document.getElementById("claimCheckInBtn");
-          if (ciBtn && !checkedToday) {
-            ciBtn.addEventListener("click", () => {
-              const res = window.Game2048Quests.claimDailyCheckIn(questState, dk);
-              if (res.ok) {
-                questState = res.state;
-                saveQuestState();
-                sound.playCelebration(res.streak % 7 === 0);
-                showMilestoneBanner(
-                  isEn
-                    ? `Checked in! Day ${res.streak} streak — earned +${res.reward} ⭐!`
-                    : `签到成功！连续第 ${res.streak} 天，获得 +${res.reward} ⭐ 星辉！`,
-                  res.streak % 7 === 0
-                );
-                renderQuestsModal();
-              }
-            });
-          }
         }
         if (hintEl) hintEl.textContent = isEn
-          ? `Daily Bounties (${dk}) · Resets at midnight; real games track progress automatically.`
+          ? `Skill Challenges (${dk}) · Optional exploration milestones driven by genuine gameplay.`
           : `今日悬赏（${dk}）· 零点自动刷新，真实游玩自动累计进度与发放星辉。`;
         if (listEl) {
           const quests = window.Game2048Quests.getDailyQuestsForDay(dk);
@@ -17097,6 +17106,7 @@
       document.getElementById("arenaStartBtn").addEventListener("click", async () => {
         const algos = [];
         if (document.getElementById("arenaChkMaster") && document.getElementById("arenaChkMaster").checked) algos.push({ id: "expectimax_master", name: "Expectimax Master" });
+        if (document.getElementById("arenaChkNTuple") && document.getElementById("arenaChkNTuple").checked) algos.push({ id: "ntuple_td", name: "N-Tuple TD" });
         if (document.getElementById("arenaChkBeam") && document.getElementById("arenaChkBeam").checked) algos.push({ id: "beam_search", name: "Beam-Expectimax" });
         if (document.getElementById("arenaChkCustomDna") && document.getElementById("arenaChkCustomDna").checked) algos.push({ id: "custom_dna", name: "Custom DNA" });
         if (document.getElementById("arenaChkExpectimax").checked) algos.push({ id: "expectimax", name: "Expectimax" });
@@ -19137,6 +19147,92 @@
           const pm = document.getElementById("pvpModal");
           if (pm) { pm.classList.add("open"); loadPvpEloRankings(); }
         });
+      }
+
+      // Expose clean decoupled Platform Bridge for js/ecosystem.js & js/training.js
+      let ecoWorker = null;
+      let ecoJobSeq = 0;
+      window.ArenaBridge = {
+        getGrid: () => getShareDisplayMatrix(),
+        getAuth: () => loadSyncCreds(),
+        getAuthHeaders: (extra) => getAuthHeaders(extra),
+        getMyAvatar: () => getMyAvatar(),
+        apiFetch: (url, init, opts) => apiFetch(url, init, opts),
+        showBanner: (msg, gold) => showMilestoneBanner(msg, Boolean(gold)),
+        isEnUi: () => isEnUi(),
+        openModal: (id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.add("open");
+        },
+        closeModal: (id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.remove("open");
+        },
+        loadBoardIntoGame: (matrix, opts = {}) => {
+          sound.unlock();
+          showView("game");
+          loadCustomMatrix(matrix, {
+            mode: "custom",
+            spawn4Prob: opts.spawn4Prob !== undefined ? opts.spawn4Prob : 0.1,
+            rules: opts.rules || {},
+            goalTile: opts.goalTile || 2048,
+          });
+        },
+        startModeWithSeed: (modeKey, boardSize, seedStr) => {
+          sound.unlock();
+          const m = String(modeKey || "normal");
+          state.gameMode = m;
+          state.boardSize = Math.max(3, Math.min(6, Number(boardSize || (m === "master5" ? 5 : m === "master3" ? 3 : m === "master6" ? 6 : 4))));
+          state.assistEnabledForRun = false;
+          state.isCustomEndgame = false;
+          state.duelSeed = String(seedStr || "");
+          showView("game");
+          resetGame();
+        },
+        enterPureClassic: () => {
+          sound.unlock();
+          state.gameMode = "normal";
+          state.boardSize = 4;
+          state.assistEnabledForRun = false;
+          state.isCustomEndgame = false;
+          state.duelSeed = "";
+          showView("game");
+          resetGame();
+          toggleZenMode(true);
+          if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+          showMilestoneBanner(isEnUi() ? "Pure Classic Immersive Mode · Press F or Esc to toggle" : "已进入纯粹经典沉浸模式 · 按 F 或 Esc 随时切换", false);
+        },
+        getEditorMatrix: () => editorMatrix.map((r) => r.slice()),
+        setEditorMatrix: (mat) => {
+          if (!Array.isArray(mat) || mat.length < 3 || mat.length > 6) return;
+          editorSize = mat.length;
+          editorMatrix = mat.map((r) => r.slice());
+          document.querySelectorAll("[data-ed-size]").forEach((b) => b.classList.toggle("active", Number(b.getAttribute("data-ed-size")) === editorSize));
+          renderEditorBoard();
+        },
+        runWorkerJob: (payload, onProg, onDone, onErr) => {
+          const jobId = ++ecoJobSeq;
+          try {
+            if (ecoWorker) { try { ecoWorker.terminate(); } catch {} }
+            ecoWorker = new Worker("/js/ai_worker.js?v=180");
+            ecoWorker.onmessage = (ev) => {
+              const m = ev.data || {};
+              if (m.jobId !== jobId) return;
+              if (m.type === "progress" && onProg) onProg(m);
+              else if (m.type === "done") { if (onDone) onDone(m); }
+              else if (m.type === "error") { if (onErr) onErr(m.error || "Worker error"); }
+            };
+            ecoWorker.onerror = (e) => { if (onErr) onErr(e.message || "Worker crash"); };
+            ecoWorker.postMessage(Object.assign({ jobId }, payload));
+          } catch (e) {
+            if (onErr) onErr(String(e));
+          }
+        },
+      };
+      if (window.Game2048Ecosystem && typeof window.Game2048Ecosystem.init === "function") {
+        window.Game2048Ecosystem.init();
       }
 
       refreshHomeOverview();
