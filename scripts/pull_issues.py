@@ -38,6 +38,7 @@ def api_request(base_url, path, token, method="GET", body=None):
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
     headers = {
         "Accept": "application/json",
+        "User-Agent": "Arena2048-IssueTriageCLI/1.1.0",
         "X-Admin-Token": token,
     }
     if data is not None:
