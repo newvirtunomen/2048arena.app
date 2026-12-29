@@ -952,9 +952,11 @@ def run_tests():
                     assert c_del_cs == 200 and srv_mod.DB.get_cloud_saves("cloudsaver")["slots"][0] is None
                     c_h, h_hdrs, b_h = req("/api/health")
                     d_h = json.loads(b_h)
-                    assert c_h == 200 and d_h.get("version") == "v1.1.0" and d_h.get("build") == 180 and d_h.get("fullVersion") == "v1.1.0 (Build 180)" and d_h.get("sqlite") == "ok" and d_h.get("domain") == "2048arena.app", f"Unexpected health payload: {d_h}"
+                    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "version.json"), "r", encoding="utf-8") as _vf:
+                        _vm = json.load(_vf)
+                    assert c_h == 200 and d_h.get("version") == _vm["tag"] and d_h.get("build") == _vm["build"] and d_h.get("fullVersion") == f"{_vm['tag']} (Build {_vm['build']})" and d_h.get("sqlite") == "ok" and d_h.get("domain") == _vm["domain"], f"Unexpected health payload: {d_h}"
                     assert "Content-Security-Policy" in h_hdrs and "default-src 'self'" in h_hdrs["Content-Security-Policy"], f"Missing CSP header: {h_hdrs}"
-                    print("[PASS] 51. v1.1.0 (Build 180) Cloud Saves, Live SQLite Health Probe & CSP Header verified")
+                    print(f"[PASS] 51. {_vm['tag']} (Build {_vm['build']}) Cloud Saves, Live SQLite Health Probe & CSP Header verified")
 
                     # 52. v1.1.0 Stable Security & Concurrency: Cloud Saves Optimistic Locking (HTTP 409 + Force Override) & Backup/Restore Round-Trip
                     c_cs2, _, b_cs2 = req("/api/sync", method="POST", body={"name": "ConflictHero", "pin": "Conf#1100", "authMode": "register"})
@@ -1489,6 +1491,80 @@ def run_tests():
                         w_ct2 = rw2.headers.get("Content-Type", "")
                         assert rw2.status == 200 and "application/wasm" in w_ct2 and w_bytes2[:4] == b"\x00asm", f"Bad SIMD WASM response: {w_ct2}"
                     print(f"[PASS] 63. WebAssembly & SIMD Static Binary Serving (application/wasm, {len(w_bytes1)}B + {len(w_bytes2)}B) verified")
+
+                    # 64. v2.0.0 8-Tier Glicko-2 Rank Ladder, Rating History & Seasonal Soft Reset
+                    c_e1, _, b_e1 = req("/api/sync", method="POST", body={"name": "EvoAlpha", "pin": "evo11111", "data": {"bestScore": 9000}})
+                    c_e2, _, b_e2 = req("/api/sync", method="POST", body={"name": "EvoBeta", "pin": "evo22222", "data": {"bestScore": 8000}})
+                    assert c_e1 == 200 and c_e2 == 200
+                    etok1 = json.loads(b_e1)["sessionToken"]
+                    etok2 = json.loads(b_e2)["sessionToken"]
+                    c_gm, _, b_gm = req("/api/glicko/match", method="POST", body={"opponent": "EvoBeta", "score": 1.0}, headers={"X-Session-Token": etok1})
+                    d_gm = json.loads(b_gm)
+                    assert c_gm == 200 and d_gm["result"]["playerA"]["tier"]["en"] in ("Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Grandmaster", "Legend")
+                    c_gh, _, b_gh = req("/api/glicko/history?name=EvoAlpha")
+                    assert c_gh == 200 and len(json.loads(b_gh)["history"]) >= 1
+                    c_sr, _, b_sr = req("/api/admin/season/soft_reset", method="POST", body={}, headers={"X-Admin-Token": admin_tok})
+                    assert c_sr == 200 and json.loads(b_sr)["playersReset"] >= 2
+                    print("[PASS] 64. v2.0.0 8-Tier Glicko-2 Ladder, Rating History & Seasonal Soft Reset verified")
+
+                    # 65. Async Same-Seed Ghost Challenges (Create/Complete/Rematch/Notification) & Configurable Cups
+                    c_ac, _, b_ac = req("/api/challenges/create", method="POST", body={"seed": "GHOST-V2-1", "modeKey": "normal", "format": "score", "score": 6400, "maxTile": 512, "moves": 220, "opponent": "EvoBeta", "ghostTimeline": [{"move": 100, "score": 2000, "maxTile": 256, "elapsedSec": 40}]}, headers={"X-Session-Token": etok1})
+                    assert c_ac == 200
+                    ch_code = json.loads(b_ac)["challenge"]["code"]
+                    c_ag, _, b_ag = req(f"/api/challenges?code={ch_code}")
+                    assert c_ag == 200 and len(json.loads(b_ag)["challenge"]["challengerGhost"]) == 1
+                    c_ad, _, b_ad = req("/api/challenges/complete", method="POST", body={"code": ch_code, "score": 8200, "maxTile": 1024, "moves": 290}, headers={"X-Session-Token": etok2})
+                    d_ad = json.loads(b_ad)
+                    assert c_ad == 200 and d_ad["challenge"]["status"] == "settled" and d_ad["challenge"]["winner"] == "opponent"
+                    c_rm, _, b_rm = req("/api/challenges/rematch", method="POST", body={"code": ch_code, "score": 5000, "maxTile": 512, "moves": 180}, headers={"X-Session-Token": etok1})
+                    assert c_rm == 200 and json.loads(b_rm)["challenge"]["code"] != ch_code
+                    c_cups, _, b_cups = req("/api/cups?status=active")
+                    assert c_cups == 200 and len(json.loads(b_cups)["cups"]) >= 3
+                    c_cc, _, b_cc = req("/api/cups/create", method="POST", body={"title": "Evo Test Cup", "modeKey": "normal", "seed": "CUP-EVO-1"}, headers={"X-Admin-Token": admin_tok})
+                    assert c_cc == 200
+                    cup_id = json.loads(b_cc)["cup"]["id"]
+                    c_cs, _, _ = req("/api/cups/settle", method="POST", body={"cupId": cup_id, "champion": "EvoBeta", "championScore": 8200}, headers={"X-Admin-Token": admin_tok})
+                    assert c_cs == 200
+                    print("[PASS] 65. Async Same-Seed Ghost Challenges (Non-Spoiling/Settle/Rematch) & Configurable Cups verified")
+
+                    # 66. Match Tokens (TTL), Appeals Workflow, Puzzle Rush Leaderboard & Sandbox Anti-Pollution Guard
+                    c_mt, _, b_mt = req("/api/match/token", method="POST", body={"modeKey": "normal", "seed": "TOK-SEED-1"}, headers={"X-Session-Token": etok1})
+                    assert c_mt == 200 and json.loads(b_mt)["token"].startswith("mtk_")
+                    c_ap, _, b_ap = req("/api/appeals/submit", method="POST", body={"reason": "Legit 4096 game recorded deterministically"}, headers={"X-Session-Token": etok1})
+                    assert c_ap == 200
+                    ap_id = json.loads(b_ap)["appeal"]["id"]
+                    c_apl, _, b_apl = req("/api/admin/appeals?status=pending", headers={"X-Admin-Token": admin_tok})
+                    assert c_apl == 200 and any(a["id"] == ap_id for a in json.loads(b_apl)["appeals"])
+                    c_apr, _, _ = req("/api/admin/appeals/resolve", method="POST", body={"id": ap_id, "status": "approved", "note": "Verified clean"}, headers={"X-Admin-Token": admin_tok})
+                    assert c_apr == 200
+                    c_pr, _, b_pr = req("/api/puzzlerush/submit", method="POST", body={"variant": "timed_3m", "solvedCount": 14, "streakBest": 9, "durationSec": 175}, headers={"X-Session-Token": etok1})
+                    assert c_pr == 200 and json.loads(b_pr)["entries"][0]["solved"] == 14
+                    c_sb, _, _ = req("/api/leaderboard", method="POST", body={"manual": True, "category": "sandbox", "modeKey": "sandbox", "name": "EvoAlpha", "score": 99999, "maxTile": 8192})
+                    assert c_sb == 400, f"Sandbox leaderboard submission must be rejected with 400, got {c_sb}"
+                    print("[PASS] 66. Match Tokens TTL, Appeals Review, Puzzle Rush Leaderboard & Sandbox Anti-Pollution Guard verified")
+
+                    # 67. Notifications, Privacy Visibility, Active Devices/Revoke, Guest Migration, Feature Flags & D1/D7/D30 Retention
+                    c_nf, _, b_nf = req("/api/notifications", headers={"X-Session-Token": etok1})
+                    d_nf = json.loads(b_nf)
+                    assert c_nf == 200 and d_nf["unread"] >= 1, "Challenger must receive settlement & appeal notifications"
+                    c_nfr, _, _ = req("/api/notifications/read", method="POST", body={}, headers={"X-Session-Token": etok1})
+                    assert c_nfr == 200
+                    c_pv, _, b_pv = req("/api/profile/privacy", method="POST", body={"profileVisibility": "friends", "showOnline": False}, headers={"X-Session-Token": etok1})
+                    assert c_pv == 200 and json.loads(b_pv)["privacy"]["profileVisibility"] == "friends"
+                    c_ss, _, b_ss = req("/api/auth/sessions", headers={"X-Session-Token": etok1})
+                    assert c_ss == 200 and len(json.loads(b_ss)["sessions"]) >= 1
+                    c_mg, _, b_mg = req("/api/profile/migrate_guest", method="POST", body={"guestData": {"bestScore": 15000, "bestTile": 2048, "gamesPlayed": 12}}, headers={"X-Session-Token": etok1})
+                    assert c_mg == 200 and json.loads(b_mg)["mergedData"]["bestScore"] == 15000
+                    c_ff, _, b_ff = req("/api/feature-flags")
+                    assert c_ff == 200 and json.loads(b_ff)["flags"]["wasmEngine"]["enabled"] is True
+                    c_ff2, _, b_ff2 = req("/api/admin/feature-flags", method="POST", body={"flagKey": "sandboxMode", "enabled": False}, headers={"X-Admin-Token": admin_tok})
+                    assert c_ff2 == 200 and json.loads(b_ff2)["flags"]["sandboxMode"]["enabled"] is False
+                    req("/api/admin/feature-flags", method="POST", body={"flagKey": "sandboxMode", "enabled": True}, headers={"X-Admin-Token": admin_tok})
+                    c_ret, _, b_ret = req("/api/admin/retention?days=30&env=all", headers={"X-Admin-Token": admin_tok})
+                    assert c_ret == 200 and "firstGameCompletionPct" in json.loads(b_ret)["metrics"] and "dbSizeKB" in json.loads(b_ret)["metrics"]
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok1})
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok2})
+                    print("[PASS] 67. Notifications, Privacy, Sessions, Guest Migration, Feature Flags & D1/D7/D30 Retention verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

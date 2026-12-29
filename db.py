@@ -5,6 +5,8 @@ import contextlib
 import json
 import math
 import os
+import re
+import secrets
 import sqlite3
 import threading
 import time
@@ -489,12 +491,147 @@ class GameDatabase:
                         PRIMARY KEY (board, bucket, player_key)
                     );
                     CREATE INDEX IF NOT EXISTS idx_miglb_rank ON migrated_leaderboard_entries(board, bucket, score DESC);
+
+                    -- Migration v5: Arena 2.0 (8-Tier Glicko History, Async Ghost Challenges, Configurable Cups, Match Tokens, Appeals, Puzzle Rush)
+                    CREATE TABLE IF NOT EXISTS glicko_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_key TEXT NOT NULL,
+                        rating REAL NOT NULL,
+                        rd REAL NOT NULL,
+                        delta REAL NOT NULL DEFAULT 0,
+                        opponent_name TEXT NOT NULL DEFAULT '',
+                        result TEXT NOT NULL DEFAULT 'draw',
+                        season_id TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_glicko_hist_user ON glicko_history(user_key, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS async_challenges (
+                        id TEXT PRIMARY KEY,
+                        code TEXT NOT NULL UNIQUE,
+                        challenger_key TEXT NOT NULL,
+                        challenger_name TEXT NOT NULL,
+                        opponent_key TEXT NOT NULL DEFAULT '',
+                        opponent_name TEXT NOT NULL DEFAULT '',
+                        mode_key TEXT NOT NULL DEFAULT 'normal',
+                        rule_version TEXT NOT NULL DEFAULT '2.0',
+                        format TEXT NOT NULL DEFAULT 'score',
+                        seed TEXT NOT NULL,
+                        target_tile INTEGER NOT NULL DEFAULT 2048,
+                        move_limit INTEGER NOT NULL DEFAULT 0,
+                        time_limit_sec INTEGER NOT NULL DEFAULT 0,
+                        challenger_score INTEGER NOT NULL DEFAULT 0,
+                        challenger_tile INTEGER NOT NULL DEFAULT 2,
+                        challenger_moves INTEGER NOT NULL DEFAULT 0,
+                        challenger_ghost_json TEXT NOT NULL DEFAULT '[]',
+                        challenger_replay_id TEXT NOT NULL DEFAULT '',
+                        opponent_score INTEGER NOT NULL DEFAULT 0,
+                        opponent_tile INTEGER NOT NULL DEFAULT 2,
+                        opponent_moves INTEGER NOT NULL DEFAULT 0,
+                        opponent_ghost_json TEXT NOT NULL DEFAULT '[]',
+                        opponent_replay_id TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'open',
+                        winner TEXT NOT NULL DEFAULT '',
+                        expires_at INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        settled_at INTEGER NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_async_ch_code ON async_challenges(code);
+                    CREATE INDEX IF NOT EXISTS idx_async_ch_users ON async_challenges(challenger_key, opponent_key, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS cup_configs (
+                        id TEXT PRIMARY KEY,
+                        cup_type TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        mode_key TEXT NOT NULL DEFAULT 'normal',
+                        rule_version TEXT NOT NULL DEFAULT '2.0',
+                        format TEXT NOT NULL DEFAULT 'points',
+                        seed TEXT NOT NULL,
+                        config_json TEXT NOT NULL DEFAULT '{}',
+                        status TEXT NOT NULL DEFAULT 'active',
+                        champion_name TEXT NOT NULL DEFAULT '',
+                        champion_score INTEGER NOT NULL DEFAULT 0,
+                        starts_at INTEGER NOT NULL,
+                        ends_at INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_cups_status ON cup_configs(status, ends_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS match_tokens (
+                        token TEXT PRIMARY KEY,
+                        user_key TEXT NOT NULL,
+                        mode_key TEXT NOT NULL,
+                        rule_version TEXT NOT NULL DEFAULT '2.0',
+                        seed TEXT NOT NULL,
+                        context_id TEXT NOT NULL DEFAULT '',
+                        used INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        expires_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_mtok_exp ON match_tokens(expires_at);
+
+                    CREATE TABLE IF NOT EXISTS appeals (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_key TEXT NOT NULL,
+                        user_name TEXT NOT NULL,
+                        anomaly_id INTEGER NOT NULL DEFAULT 0,
+                        replay_id TEXT NOT NULL DEFAULT '',
+                        reason TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        reviewer_note TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL,
+                        resolved_at INTEGER NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_appeals_status ON appeals(status, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS puzzle_rush_scores (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        variant TEXT NOT NULL DEFAULT 'timed_3m',
+                        player_key TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        avatar TEXT NOT NULL DEFAULT '',
+                        solved_count INTEGER NOT NULL DEFAULT 0,
+                        streak_best INTEGER NOT NULL DEFAULT 0,
+                        duration_sec INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_prush_rank ON puzzle_rush_scores(variant, solved_count DESC, duration_sec ASC);
+
+                    -- Migration v6: Notifications, Privacy Visibility & Live Feature Flags
+                    CREATE TABLE IF NOT EXISTS notifications (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_key TEXT NOT NULL,
+                        kind TEXT NOT NULL DEFAULT 'system',
+                        title TEXT NOT NULL,
+                        body TEXT NOT NULL DEFAULT '',
+                        link TEXT NOT NULL DEFAULT '',
+                        is_read INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_key, is_read, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS user_privacy (
+                        user_key TEXT PRIMARY KEY,
+                        profile_visibility TEXT NOT NULL DEFAULT 'public',
+                        show_online INTEGER NOT NULL DEFAULT 1,
+                        allow_challenges INTEGER NOT NULL DEFAULT 1,
+                        updated_at INTEGER NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS feature_flags (
+                        flag_key TEXT PRIMARY KEY,
+                        enabled INTEGER NOT NULL DEFAULT 1,
+                        description TEXT NOT NULL DEFAULT '',
+                        updated_at INTEGER NOT NULL
+                    );
                     """
                 )
                 # Safe non-destructive migrations for existing databases
                 for alter_sql in (
                     "ALTER TABLE workshop_levels ADD COLUMN likes INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE telemetry_events ADD COLUMN env TEXT NOT NULL DEFAULT 'prod'",
+                    "ALTER TABLE telemetry_events ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE auth_sessions ADD COLUMN device_label TEXT NOT NULL DEFAULT 'Web Browser'",
                     "ALTER TABLE workshop_levels ADD COLUMN rules_json TEXT NOT NULL DEFAULT '{}'",
                     "ALTER TABLE workshop_levels ADD COLUMN category TEXT NOT NULL DEFAULT 'puzzle'",
                     "ALTER TABLE workshop_levels ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'",
@@ -525,10 +662,27 @@ class GameDatabase:
                     (2, "ecosystem_tournaments_clubs_workshop_v2"),
                     (3, "platform_v2_glicko2_verified_replays_anomalies_series"),
                     (4, "platform_v2_community_hub_seed_lb_club_governance_json_mirror"),
+                    (5, "evolution_v2_8tier_glicko_async_ghost_cups_tokens_appeals_puzzlerush"),
+                    (6, "evolution_v2_notifications_privacy_devices_feature_flags_retention"),
                 ):
                     conn.execute(
                         "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at, checksum) VALUES (?,?,?,?)",
                         (ver, mname, now_ts, f"v{ver}_{len(mname)}"),
+                    )
+                # Seed default v2.0.0 feature flags (idempotent)
+                for fk, fdef, fdesc in (
+                    ("wasmEngine", 1, "Enable WebAssembly + SIMD v128 AI acceleration"),
+                    ("proNTuple120k", 1, "Enable 120k-episode lossless Pro-5Tuple model download"),
+                    ("campaignMode", 1, "Enable 5-Chapter 20-Stage Single-Player Campaign"),
+                    ("puzzleRush", 1, "Enable Timed/Survival Puzzle Rush & leaderboard"),
+                    ("asyncChallenges", 1, "Enable Async Same-Seed Ghost Challenges"),
+                    ("roguelike2", 1, "Enable Roguelike 2.0 branching Boss map"),
+                    ("sandboxMode", 1, "Enable Unranked Advanced Sandbox"),
+                    ("aiCoach", 1, "Enable Real-Time AI Coach & Post-Game Analysis"),
+                ):
+                    conn.execute(
+                        "INSERT OR IGNORE INTO feature_flags (flag_key, enabled, description, updated_at) VALUES (?,?,?,?)",
+                        (fk, fdef, fdesc, now_ts),
                     )
 
     def prune_old_records(self, retention_days=90):
@@ -2840,6 +2994,25 @@ class GameDatabase:
         new_rd = max(35.0, min(350.0, scale * new_phi))
         return round(new_rating, 1), round(new_rd, 1), round(new_vol, 5)
 
+    RANK_TIERS_8 = (
+        (2150, "Legend", "传奇", "#f59e0b"),
+        (2000, "Grandmaster", "宗师", "#dc2626"),
+        (1850, "Master", "大师", "#9333ea"),
+        (1700, "Diamond", "钻石", "#2563eb"),
+        (1550, "Platinum", "铂金", "#0891b2"),
+        (1400, "Gold", "黄金", "#ca8a04"),
+        (1250, "Silver", "白银", "#64748b"),
+        (0, "Bronze", "青铜", "#92400e"),
+    )
+
+    @classmethod
+    def get_rank_tier(cls, rating, placement_done=True):
+        r = float(rating or 1500.0)
+        for thr, en, zh, color in cls.RANK_TIERS_8:
+            if r >= thr:
+                return {"id": en.lower(), "en": en, "zh": zh, "color": color, "provisional": not bool(placement_done)}
+        return {"id": "bronze", "en": "Bronze", "zh": "青铜", "color": "#92400e", "provisional": not bool(placement_done)}
+
     def get_glicko_rating(self, user_key, user_name=""):
         uk = str(user_key or "").strip().lower()[:32]
         with DB_LOCK:
@@ -2858,24 +3031,28 @@ class GameDatabase:
                 "draws": 0,
                 "placementDone": False,
                 "placementRemaining": 5,
+                "tier": self.get_rank_tier(1500.0, False),
             }
         mp = int(r["matches_played"] or 0)
+        pd = bool(r["placement_done"] or mp >= 5)
+        rt = float(r["rating"])
         return {
             "userKey": str(r["user_key"]),
             "name": str(r["user_name"] or uk),
-            "rating": float(r["rating"]),
+            "rating": rt,
             "rd": float(r["rd"]),
             "volatility": float(r["volatility"]),
             "matchesPlayed": mp,
             "wins": int(r["wins"] or 0),
             "losses": int(r["losses"] or 0),
             "draws": int(r["draws"] or 0),
-            "placementDone": bool(r["placement_done"] or mp >= 5),
+            "placementDone": pd,
             "placementRemaining": max(0, 5 - mp),
+            "tier": self.get_rank_tier(rt, pd),
         }
 
     def update_glicko2_match(self, key_a, name_a, key_b, name_b, score_a):
-        """Record a ranked match result (score_a in {1.0, 0.5, 0.0}) and update both players' Glicko-2 ratings."""
+        """Record a ranked match result (score_a in {1.0, 0.5, 0.0}) and update both players' Glicko-2 ratings + history."""
         ka = str(key_a or "").strip().lower()[:32]
         kb = str(key_b or "").strip().lower()[:32]
         if not ka or not kb or ka == kb:
@@ -2883,6 +3060,7 @@ class GameDatabase:
         sa = 1.0 if score_a > 0.75 else (0.0 if score_a < 0.25 else 0.5)
         sb = 1.0 - sa
         now = int(time.time())
+        season_id = time.strftime("S%Y-%m", time.gmtime(now))
         with DB_LOCK:
             with self._connect() as conn:
                 ra = conn.execute("SELECT * FROM glicko_ratings WHERE user_key=?", (ka,)).fetchone()
@@ -2896,6 +3074,8 @@ class GameDatabase:
                 mp_a, mp_b = cur_a[3] + 1, cur_b[3] + 1
                 wa, la, da = cur_a[4] + (1 if sa == 1.0 else 0), cur_a[5] + (1 if sa == 0.0 else 0), cur_a[6] + (1 if sa == 0.5 else 0)
                 wb, lb, db_cnt = cur_b[4] + (1 if sb == 1.0 else 0), cur_b[5] + (1 if sb == 0.0 else 0), cur_b[6] + (1 if sb == 0.5 else 0)
+                da_val = round(na_r - cur_a[0], 1)
+                db_val = round(nb_r - cur_b[0], 1)
 
                 conn.execute(
                     "INSERT OR REPLACE INTO glicko_ratings (user_key, user_name, rating, rd, volatility, matches_played, wins, losses, draws, placement_done, updated_at) "
@@ -2907,10 +3087,52 @@ class GameDatabase:
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     (kb, str(name_b or kb)[:24], nb_r, nb_rd, nb_v, mp_b, wb, lb, db_cnt, 1 if mp_b >= 5 else 0, now),
                 )
+                conn.execute(
+                    "INSERT INTO glicko_history (user_key, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (ka, na_r, na_rd, da_val, str(name_b or kb)[:24], "win" if sa == 1.0 else ("loss" if sa == 0.0 else "draw"), season_id, now),
+                )
+                conn.execute(
+                    "INSERT INTO glicko_history (user_key, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (kb, nb_r, nb_rd, db_val, str(name_a or ka)[:24], "win" if sb == 1.0 else ("loss" if sb == 0.0 else "draw"), season_id, now),
+                )
         return {
-            "playerA": {"rating": na_r, "rd": na_rd, "delta": round(na_r - cur_a[0], 1), "matchesPlayed": mp_a, "placementDone": mp_a >= 5},
-            "playerB": {"rating": nb_r, "rd": nb_rd, "delta": round(nb_r - cur_b[0], 1), "matchesPlayed": mp_b, "placementDone": mp_b >= 5},
+            "playerA": {"rating": na_r, "rd": na_rd, "delta": da_val, "matchesPlayed": mp_a, "placementDone": mp_a >= 5, "tier": self.get_rank_tier(na_r, mp_a >= 5)},
+            "playerB": {"rating": nb_r, "rd": nb_rd, "delta": db_val, "matchesPlayed": mp_b, "placementDone": mp_b >= 5, "tier": self.get_rank_tier(nb_r, mp_b >= 5)},
         }
+
+    def get_glicko_history(self, user_key, limit=40):
+        uk = str(user_key or "").strip().lower()[:32]
+        lim = max(1, min(100, int(limit or 40)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT rating, rd, delta, opponent_name, result, season_id, created_at FROM glicko_history WHERE user_key=? ORDER BY created_at DESC LIMIT ?",
+                    (uk, lim),
+                ).fetchall()
+        return [
+            {"rating": round(float(r["rating"]), 1), "rd": round(float(r["rd"]), 1), "delta": round(float(r["delta"]), 1), "opponent": str(r["opponent_name"]), "result": str(r["result"]), "seasonId": str(r["season_id"]), "createdAt": int(r["created_at"])}
+            for r in rows
+        ]
+
+    def soft_reset_glicko_season(self, compression=0.75, rd_boost=60.0):
+        """Apply seasonal Glicko-2 soft reset pulling extreme ratings 25% toward 1500 & raising RD."""
+        now = int(time.time())
+        season_id = time.strftime("S%Y-%m", time.gmtime(now))
+        updated = 0
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT user_key, rating, rd FROM glicko_ratings").fetchall()
+                for r in rows:
+                    old_r = float(r["rating"])
+                    new_r = round(1500.0 + (old_r - 1500.0) * float(compression), 1)
+                    new_rd = round(min(260.0, float(r["rd"]) + float(rd_boost)), 1)
+                    conn.execute("UPDATE glicko_ratings SET rating=?, rd=?, updated_at=? WHERE user_key=?", (new_r, new_rd, now, r["user_key"]))
+                    conn.execute(
+                        "INSERT INTO glicko_history (user_key, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                        (r["user_key"], new_r, new_rd, round(new_r - old_r, 1), "Season Reset", "reset", season_id, now),
+                    )
+                    updated += 1
+        return {"ok": True, "seasonId": season_id, "playersReset": updated}
 
     def list_glicko_leaderboard(self, limit=50):
         lim = max(1, min(100, int(limit or 50)))
@@ -2930,6 +3152,7 @@ class GameDatabase:
                 "losses": int(r["losses"]),
                 "draws": int(r["draws"]),
                 "placementDone": bool(r["placement_done"]),
+                "tier": self.get_rank_tier(float(r["rating"]), bool(r["placement_done"])),
             }
             for r in rows
         ]
@@ -3334,3 +3557,571 @@ class GameDatabase:
                     return False, 0
                 row = conn.execute("SELECT likes FROM community_items WHERE id=?", (cid,)).fetchone()
         return True, int(row["likes"]) if row else 0
+
+    # =========================================================
+    # ARENA EVOLUTION v2.0.0: ASYNC GHOST CHALLENGES (Sec 4.3)
+    # =========================================================
+    @staticmethod
+    def _sanitize_ghost_timeline(raw_tl):
+        """Keep strictly non-spoiling milestone progress [{move, score, maxTile, elapsedSec}] — zero future spawn info!"""
+        if not isinstance(raw_tl, list):
+            return []
+        out = []
+        for pt in raw_tl[:120]:
+            if not isinstance(pt, dict):
+                continue
+            out.append({
+                "move": max(0, min(50000, int(pt.get("move") or 0))),
+                "score": max(0, min(50000000, int(pt.get("score") or 0))),
+                "maxTile": max(2, min(131072, int(pt.get("maxTile") or 2))),
+                "elapsedSec": max(0, min(86400, int(pt.get("elapsedSec") or 0))),
+            })
+        return out
+
+    def _row_to_challenge(self, r):
+        now = int(time.time())
+        st = str(r["status"])
+        if st == "open" and int(r["expires_at"]) < now:
+            st = "expired"
+        return {
+            "id": str(r["id"]),
+            "code": str(r["code"]),
+            "challenger": str(r["challenger_name"]),
+            "opponent": str(r["opponent_name"]),
+            "modeKey": str(r["mode_key"]),
+            "ruleVersion": str(r["rule_version"]),
+            "format": str(r["format"]),
+            "seed": str(r["seed"]),
+            "targetTile": int(r["target_tile"]),
+            "moveLimit": int(r["move_limit"]),
+            "timeLimitSec": int(r["time_limit_sec"]),
+            "challengerScore": int(r["challenger_score"]),
+            "challengerTile": int(r["challenger_tile"]),
+            "challengerMoves": int(r["challenger_moves"]),
+            "challengerGhost": json.loads(r["challenger_ghost_json"] or "[]"),
+            "challengerReplayId": str(r["challenger_replay_id"]),
+            "opponentScore": int(r["opponent_score"]),
+            "opponentTile": int(r["opponent_tile"]),
+            "opponentMoves": int(r["opponent_moves"]),
+            "opponentGhost": json.loads(r["opponent_ghost_json"] or "[]"),
+            "opponentReplayId": str(r["opponent_replay_id"]),
+            "status": st,
+            "winner": str(r["winner"]),
+            "expiresAt": int(r["expires_at"]),
+            "createdAt": int(r["created_at"]),
+            "settledAt": int(r["settled_at"]),
+        }
+
+    def create_async_challenge(
+        self, challenger_key, challenger_name, seed, mode_key="normal", fmt="score",
+        score=0, max_tile=2, moves=0, ghost_timeline=None, replay_id="",
+        target_tile=2048, move_limit=0, time_limit_sec=0, ttl_hours=72, opponent_name=""
+    ):
+        cid = "ach_" + uuid.uuid4().hex[:10]
+        code = ("CH" + uuid.uuid4().hex[:6]).upper()
+        now = int(time.time())
+        exp = now + max(1, min(336, int(ttl_hours or 72))) * 3600
+        ghost = self._sanitize_ghost_timeline(ghost_timeline)
+        valid_fmt = fmt if fmt in ("score", "target_tile", "fixed_moves", "fixed_time", "endgame") else "score"
+        ck = str(challenger_key or challenger_name or "guest").strip().lower()[:32]
+        cn = str(challenger_name or "Challenger").strip()[:24]
+        on = str(opponent_name or "").strip()[:24]
+        ok = on.lower() if on else ""
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO async_challenges (id, code, challenger_key, challenger_name, opponent_key, opponent_name, mode_key, rule_version, format, seed, target_tile, move_limit, time_limit_sec, challenger_score, challenger_tile, challenger_moves, challenger_ghost_json, challenger_replay_id, status, expires_at, created_at) "
+                    "VALUES (?,?,?,?,?,?,?,'2.0',?,?,?,?,?,?,?,?,?,?,'open',?,?)",
+                    (cid, code, ck, cn, ok, on, str(mode_key or "normal")[:24], valid_fmt, str(seed or "2048")[:80], int(target_tile or 2048), int(move_limit or 0), int(time_limit_sec or 0), max(0, int(score or 0)), max(2, int(max_tile or 2)), max(0, int(moves or 0)), json.dumps(ghost, separators=(",", ":")), str(replay_id or "")[:32], exp, now),
+                )
+        if ok and ok != ck:
+            self.create_notification(ok, "challenge", f"{cn} challenged you!", f"Same-seed {mode_key} duel (Code {code})", f"/?challenge={code}")
+        return self.get_async_challenge(code=code)
+
+    def get_async_challenge(self, code="", challenge_id=""):
+        with DB_LOCK:
+            with self._connect() as conn:
+                if code:
+                    r = conn.execute("SELECT * FROM async_challenges WHERE code=?", (str(code).strip().upper()[:16],)).fetchone()
+                else:
+                    r = conn.execute("SELECT * FROM async_challenges WHERE id=?", (str(challenge_id).strip()[:32],)).fetchone()
+        return self._row_to_challenge(r) if r else None
+
+    def list_async_challenges(self, user_key="", limit=25):
+        uk = str(user_key or "").strip().lower()[:32]
+        lim = max(1, min(60, int(limit or 25)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if uk:
+                    rows = conn.execute(
+                        "SELECT * FROM async_challenges WHERE challenger_key=? OR opponent_key=? ORDER BY created_at DESC LIMIT ?",
+                        (uk, uk, lim),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT * FROM async_challenges ORDER BY created_at DESC LIMIT ?",
+                        (lim,),
+                    ).fetchall()
+        return [self._row_to_challenge(r) for r in rows]
+
+    def complete_async_challenge(self, code, opponent_key, opponent_name, score, max_tile, moves, ghost_timeline=None, replay_id=""):
+        cd = str(code or "").strip().upper()[:16]
+        ok = str(opponent_key or opponent_name or "guest").strip().lower()[:32]
+        on = str(opponent_name or "Opponent").strip()[:24]
+        now = int(time.time())
+        ghost = self._sanitize_ghost_timeline(ghost_timeline)
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM async_challenges WHERE code=?", (cd,)).fetchone()
+                if not r:
+                    return False, "Challenge not found", None
+                if str(r["status"]) != "open":
+                    return False, f"Challenge already {r['status']}", None
+                if int(r["expires_at"]) < now:
+                    conn.execute("UPDATE async_challenges SET status='expired' WHERE id=?", (r["id"],))
+                    return False, "Challenge expired", None
+                if str(r["challenger_key"]) == ok:
+                    return False, "Cannot complete your own challenge", None
+                c_sc, o_sc = int(r["challenger_score"]), max(0, int(score or 0))
+                c_mv, o_mv = int(r["challenger_moves"]), max(0, int(moves or 0))
+                fmt = str(r["format"])
+                if fmt == "target_tile":
+                    # Fewest moves to reach target tile wins; fallback to higher tile/score
+                    c_hit = int(r["challenger_tile"]) >= int(r["target_tile"])
+                    o_hit = int(max_tile or 2) >= int(r["target_tile"])
+                    if c_hit and not o_hit:
+                        winner = "challenger"
+                    elif o_hit and not c_hit:
+                        winner = "opponent"
+                    elif c_hit and o_hit:
+                        winner = "challenger" if c_mv < o_mv else ("opponent" if o_mv < c_mv else "draw")
+                    else:
+                        winner = "challenger" if c_sc > o_sc else ("opponent" if o_sc > c_sc else "draw")
+                else:
+                    winner = "challenger" if c_sc > o_sc else ("opponent" if o_sc > c_sc else "draw")
+                conn.execute(
+                    "UPDATE async_challenges SET opponent_key=?, opponent_name=?, opponent_score=?, opponent_tile=?, opponent_moves=?, opponent_ghost_json=?, opponent_replay_id=?, status='settled', winner=?, settled_at=? WHERE id=?",
+                    (ok, on, o_sc, max(2, int(max_tile or 2)), o_mv, json.dumps(ghost, separators=(",", ":")), str(replay_id or "")[:32], winner, now, r["id"]),
+                )
+        ch = self.get_async_challenge(code=cd)
+        if ch:
+            sa = 1.0 if winner == "challenger" else (0.0 if winner == "opponent" else 0.5)
+            self.update_glicko2_match(str(r["challenger_key"]), str(r["challenger_name"]), ok, on, sa)
+            self.create_notification(
+                str(r["challenger_key"]),
+                "challenge_settled",
+                f"Challenge {cd} settled vs {on}",
+                f"{ch['challengerScore']} vs {ch['opponentScore']} · Winner: {winner}",
+                f"/?challenge={cd}",
+            )
+        return True, "", ch
+
+    # =========================================================
+    # CONFIGURABLE CUPS (Daily / Weekly / Monthly / Community, Sec 4.5)
+    # =========================================================
+    def ensure_default_cups(self):
+        now = int(time.time())
+        day_str = time.strftime("%Y-%m-%d", time.gmtime(now))
+        wk_str = time.strftime("%Y-W%W", time.gmtime(now))
+        mo_str = time.strftime("%Y-%m", time.gmtime(now))
+        defaults = [
+            (f"cup_daily_{day_str}", "daily", f"Daily Cup · {day_str}", "normal", "points", f"DAILY-CUP-{day_str}", now + 86400),
+            (f"cup_weekly_{wk_str}", "weekly", f"Weekly Championship · {wk_str}", "normal", "points", f"WEEKLY-CUP-{wk_str}", now + 7 * 86400),
+            (f"cup_monthly_{mo_str}", "monthly", f"Monthly Tournament · {mo_str}", "normal", "elimination", f"MONTHLY-CUP-{mo_str}", now + 30 * 86400),
+        ]
+        with DB_LOCK:
+            with self._connect() as conn:
+                for cid, ctype, title, mk, fmt, seed, ends in defaults:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO cup_configs (id, cup_type, title, mode_key, rule_version, format, seed, config_json, status, starts_at, ends_at, created_at) "
+                        "VALUES (?,?,?,?,'2.0',?,?,'{}','active',?,?,?)",
+                        (cid, ctype, title, mk, fmt, seed, now, ends, now),
+                    )
+
+    def list_cups(self, status="all", limit=24):
+        self.ensure_default_cups()
+        lim = max(1, min(60, int(limit or 24)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if status in ("active", "settled", "archived"):
+                    rows = conn.execute("SELECT * FROM cup_configs WHERE status=? ORDER BY created_at DESC LIMIT ?", (status, lim)).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM cup_configs ORDER BY created_at DESC LIMIT ?", (lim,)).fetchall()
+        return [
+            {
+                "id": str(r["id"]),
+                "cupType": str(r["cup_type"]),
+                "title": str(r["title"]),
+                "modeKey": str(r["mode_key"]),
+                "ruleVersion": str(r["rule_version"]),
+                "format": str(r["format"]),
+                "seed": str(r["seed"]),
+                "config": json.loads(r["config_json"] or "{}"),
+                "status": str(r["status"]),
+                "champion": str(r["champion_name"]),
+                "championScore": int(r["champion_score"]),
+                "startsAt": int(r["starts_at"]),
+                "endsAt": int(r["ends_at"]),
+            }
+            for r in rows
+        ]
+
+    def create_cup_config(self, cup_type, title, mode_key="normal", fmt="points", seed="", duration_hours=72, config=None):
+        cid = "cup_" + uuid.uuid4().hex[:10]
+        now = int(time.time())
+        ct = cup_type if cup_type in ("daily", "weekly", "monthly", "community") else "community"
+        ti = str(title or "Community Cup").strip()[:60]
+        sd = str(seed or f"CUP-{uuid.uuid4().hex[:6].upper()}")[:64]
+        ends = now + max(1, min(720, int(duration_hours or 72))) * 3600
+        cfg_json = json.dumps(config if isinstance(config, dict) else {}, ensure_ascii=False)
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO cup_configs (id, cup_type, title, mode_key, rule_version, format, seed, config_json, status, starts_at, ends_at, created_at) "
+                    "VALUES (?,?,?,?,'2.0',?,?,?,'active',?,?,?)",
+                    (cid, ct, ti, str(mode_key or "normal")[:24], str(fmt or "points")[:24], sd, cfg_json, now, ends, now),
+                )
+        return self.list_cups("all", 30)[0]
+
+    def settle_cup_config(self, cup_id, champion_name="", champion_score=0):
+        cid = str(cup_id or "").strip()[:48]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM cup_configs WHERE id=?", (cid,)).fetchone()
+                if not r:
+                    return False, "Cup not found"
+                # If no explicit champion passed, pull top verified entry from seed_leaderboard
+                champ = str(champion_name or "").strip()[:24]
+                csc = int(champion_score or 0)
+                if not champ:
+                    top = conn.execute(
+                        "SELECT player_name, score FROM seed_leaderboard WHERE seed=? AND mode_key=? ORDER BY score DESC LIMIT 1",
+                        (r["seed"], r["mode_key"]),
+                    ).fetchone()
+                    if top:
+                        champ = str(top["player_name"])
+                        csc = int(top["score"])
+                conn.execute(
+                    "UPDATE cup_configs SET status='settled', champion_name=?, champion_score=? WHERE id=?",
+                    (champ, csc, cid),
+                )
+        return True, ""
+
+    # =========================================================
+    # MATCH TOKENS (TTL) & COMPETITIVE APPEALS (Sec 4.6)
+    # =========================================================
+    def issue_match_token(self, user_key, mode_key, seed, context_id="", ttl_sec=3600):
+        tok = "mtk_" + secrets.token_urlsafe(18)
+        now = int(time.time())
+        exp = now + max(60, min(86400, int(ttl_sec or 3600)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM match_tokens WHERE expires_at < ?", (now,))
+                conn.execute(
+                    "INSERT INTO match_tokens (token, user_key, mode_key, rule_version, seed, context_id, used, created_at, expires_at) VALUES (?,?,?,'2.0',?,?,0,?,?)",
+                    (tok, str(user_key or "guest").lower()[:32], str(mode_key or "normal")[:24], str(seed or "2048")[:80], str(context_id or "")[:48], now, exp),
+                )
+        return {"token": tok, "ruleVersion": "2.0", "expiresAt": exp}
+
+    def consume_match_token(self, token, user_key, seed=""):
+        t = str(token or "").strip()[:64]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM match_tokens WHERE token=?", (t,)).fetchone()
+                if not r:
+                    return False, "Invalid match token"
+                if int(r["used"]) != 0:
+                    return False, "Match token already consumed"
+                if int(r["expires_at"]) < now:
+                    return False, "Match token expired"
+                if str(r["user_key"]) != str(user_key or "guest").lower()[:32]:
+                    return False, "Match token belongs to another user"
+                if seed and str(r["seed"]) != str(seed)[:80]:
+                    return False, "Seed mismatch for match token"
+                conn.execute("UPDATE match_tokens SET used=1 WHERE token=?", (t,))
+        return True, ""
+
+    def submit_appeal(self, user_key, user_name, reason, anomaly_id=0, replay_id=""):
+        uk = str(user_key or "").strip().lower()[:32]
+        un = str(user_name or uk)[:24]
+        rs = str(reason or "").strip()[:600]
+        if len(rs) < 5:
+            return False, "Appeal reason must be at least 5 characters", None
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "INSERT INTO appeals (user_key, user_name, anomaly_id, replay_id, reason, status, created_at) VALUES (?,?,?,?,?,'pending',?)",
+                    (uk, un, int(anomaly_id or 0), str(replay_id or "")[:32], rs, now),
+                )
+                aid = int(cur.lastrowid)
+        return True, "", {"id": aid, "status": "pending", "createdAt": now}
+
+    def list_appeals(self, status="all", limit=50):
+        lim = max(1, min(100, int(limit or 50)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if status in ("pending", "approved", "rejected"):
+                    rows = conn.execute("SELECT * FROM appeals WHERE status=? ORDER BY created_at DESC LIMIT ?", (status, lim)).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM appeals ORDER BY created_at DESC LIMIT ?", (lim,)).fetchall()
+        return [
+            {
+                "id": int(r["id"]),
+                "userKey": str(r["user_key"]),
+                "userName": str(r["user_name"]),
+                "anomalyId": int(r["anomaly_id"]),
+                "replayId": str(r["replay_id"]),
+                "reason": str(r["reason"]),
+                "status": str(r["status"]),
+                "reviewerNote": str(r["reviewer_note"]),
+                "createdAt": int(r["created_at"]),
+                "resolvedAt": int(r["resolved_at"]),
+            }
+            for r in rows
+        ]
+
+    def resolve_appeal(self, appeal_id, status, reviewer_note=""):
+        st = "approved" if status == "approved" else "rejected"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM appeals WHERE id=?", (int(appeal_id),)).fetchone()
+                if not r:
+                    return False
+                conn.execute(
+                    "UPDATE appeals SET status=?, reviewer_note=?, resolved_at=? WHERE id=?",
+                    (st, str(reviewer_note or "")[:240], now, int(appeal_id)),
+                )
+                if st == "approved" and int(r["anomaly_id"] or 0) > 0:
+                    conn.execute(
+                        "UPDATE anomaly_audits SET status='cleared', reviewer_note=?, resolved_at=? WHERE id=?",
+                        (f"Cleared via appeal #{appeal_id}", now, int(r["anomaly_id"])),
+                    )
+        self.create_notification(str(r["user_key"]), "appeal", f"Appeal #{appeal_id} {st}", str(reviewer_note or f"Your appeal was {st}."), "")
+        return True
+
+    # =========================================================
+    # PUZZLE RUSH LEADERBOARD (Sec 8.3)
+    # =========================================================
+    def submit_puzzle_rush(self, variant, player_key, player_name, solved_count, streak_best=0, duration_sec=0, avatar=""):
+        var = variant if variant in ("timed_3m", "survival_3lives") else "timed_3m"
+        pk = str(player_key or player_name or "guest").strip().lower()[:32]
+        pn = str(player_name or "Guest").strip()[:24]
+        sc = max(0, min(500, int(solved_count or 0)))
+        sb = max(0, min(500, int(streak_best or sc)))
+        dur = max(1, min(3600, int(duration_sec or 1)))
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO puzzle_rush_scores (variant, player_key, player_name, avatar, solved_count, streak_best, duration_sec, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (var, pk, pn, str(avatar or "")[:32], sc, sb, dur, now),
+                )
+        return True
+
+    def list_puzzle_rush_leaderboard(self, variant="timed_3m", limit=30):
+        var = variant if variant in ("timed_3m", "survival_3lives") else "timed_3m"
+        lim = max(1, min(100, int(limit or 30)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT player_name, avatar, MAX(solved_count) AS solved, MAX(streak_best) AS streak, MIN(duration_sec) AS dur, MAX(created_at) AS ts "
+                    "FROM puzzle_rush_scores WHERE variant=? GROUP BY player_key ORDER BY solved DESC, dur ASC LIMIT ?",
+                    (var, lim),
+                ).fetchall()
+        return [
+            {"rank": i + 1, "name": str(r["player_name"]), "avatar": str(r["avatar"]), "solved": int(r["solved"]), "streak": int(r["streak"]), "durationSec": int(r["dur"]), "createdAt": int(r["ts"])}
+            for i, r in enumerate(rows)
+        ]
+
+    # =========================================================
+    # NOTIFICATIONS, PRIVACY, SESSION DEVICES & FEATURE FLAGS (Sec 10, 18, 20)
+    # =========================================================
+    def create_notification(self, user_key, kind, title, body="", link=""):
+        uk = str(user_key or "").strip().lower()[:32]
+        if not uk:
+            return None
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "INSERT INTO notifications (user_key, kind, title, body, link, is_read, created_at) VALUES (?,?,?,?,?,0,?)",
+                    (uk, str(kind or "system")[:24], str(title or "")[:100], str(body or "")[:300], str(link or "")[:180], now),
+                )
+                return int(cur.lastrowid)
+
+    def list_notifications(self, user_key, limit=30):
+        uk = str(user_key or "").strip().lower()[:32]
+        lim = max(1, min(100, int(limit or 30)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT id, kind, title, body, link, is_read, created_at FROM notifications WHERE user_key=? ORDER BY created_at DESC LIMIT ?",
+                    (uk, lim),
+                ).fetchall()
+                unread = conn.execute("SELECT COUNT(*) AS c FROM notifications WHERE user_key=? AND is_read=0", (uk,)).fetchone()["c"]
+        return {
+            "unread": int(unread or 0),
+            "items": [
+                {"id": int(r["id"]), "kind": str(r["kind"]), "title": str(r["title"]), "body": str(r["body"]), "link": str(r["link"]), "isRead": bool(r["is_read"]), "createdAt": int(r["created_at"])}
+                for r in rows
+            ],
+        }
+
+    def mark_notifications_read(self, user_key, notif_id=0):
+        uk = str(user_key or "").strip().lower()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                if int(notif_id or 0) > 0:
+                    conn.execute("UPDATE notifications SET is_read=1 WHERE user_key=? AND id=?", (uk, int(notif_id)))
+                else:
+                    conn.execute("UPDATE notifications SET is_read=1 WHERE user_key=?", (uk,))
+
+    def get_user_privacy(self, user_key):
+        uk = str(user_key or "").strip().lower()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM user_privacy WHERE user_key=?", (uk,)).fetchone()
+        if not r:
+            return {"profileVisibility": "public", "showOnline": True, "allowChallenges": True}
+        return {
+            "profileVisibility": str(r["profile_visibility"] or "public"),
+            "showOnline": bool(r["show_online"]),
+            "allowChallenges": bool(r["allow_challenges"]),
+        }
+
+    def set_user_privacy(self, user_key, visibility="public", show_online=True, allow_challenges=True):
+        uk = str(user_key or "").strip().lower()[:32]
+        vis = visibility if visibility in ("public", "friends", "private") else "public"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO user_privacy (user_key, profile_visibility, show_online, allow_challenges, updated_at) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(user_key) DO UPDATE SET profile_visibility=excluded.profile_visibility, show_online=excluded.show_online, allow_challenges=excluded.allow_challenges, updated_at=excluded.updated_at",
+                    (uk, vis, 1 if show_online else 0, 1 if allow_challenges else 0, now),
+                )
+        return self.get_user_privacy(uk)
+
+    def list_user_sessions(self, user_key, current_token_hash=""):
+        uk = str(user_key or "").strip().lower()[:32]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT token_hash, device_label, created_at, expires_at FROM auth_sessions WHERE user_key=? AND expires_at > ? ORDER BY created_at DESC",
+                    (uk, now),
+                ).fetchall()
+        return [
+            {
+                "sessionId": str(r["token_hash"])[:12],
+                "deviceLabel": str(r["device_label"] or "Web Browser"),
+                "createdAt": int(r["created_at"]),
+                "expiresAt": int(r["expires_at"]),
+                "isCurrent": bool(current_token_hash and str(r["token_hash"]) == str(current_token_hash)),
+            }
+            for r in rows
+        ]
+
+    def revoke_session_by_prefix(self, user_key, session_prefix):
+        uk = str(user_key or "").strip().lower()[:32]
+        pref = str(session_prefix or "").strip()[:16]
+        if len(pref) < 8:
+            return False
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute("DELETE FROM auth_sessions WHERE user_key=? AND token_hash LIKE ?", (uk, pref + "%"))
+                return cur.rowcount > 0
+
+    def get_feature_flags(self):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT flag_key, enabled, description, updated_at FROM feature_flags ORDER BY flag_key ASC").fetchall()
+        return {
+            str(r["flag_key"]): {"enabled": bool(r["enabled"]), "description": str(r["description"]), "updatedAt": int(r["updated_at"])}
+            for r in rows
+        }
+
+    def set_feature_flag(self, flag_key, enabled, description=None):
+        fk = re.sub(r"[^a-zA-Z0-9_]", "", str(flag_key or ""))[:40]
+        if not fk:
+            return False
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                if description is not None:
+                    conn.execute(
+                        "INSERT INTO feature_flags (flag_key, enabled, description, updated_at) VALUES (?,?,?,?) "
+                        "ON CONFLICT(flag_key) DO UPDATE SET enabled=excluded.enabled, description=excluded.description, updated_at=excluded.updated_at",
+                        (fk, 1 if enabled else 0, str(description)[:180], now),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO feature_flags (flag_key, enabled, description, updated_at) VALUES (?,?,'',?) "
+                        "ON CONFLICT(flag_key) DO UPDATE SET enabled=excluded.enabled, updated_at=excluded.updated_at",
+                        (fk, 1 if enabled else 0, now),
+                    )
+        return True
+
+    def compute_retention_and_ops_metrics(self, days=30, env="prod"):
+        """Compute honest D1/D7/D30 retention, first-game completion & second-game start rate strictly excluding bots & dev test events."""
+        now = int(time.time())
+        since = now - max(1, min(365, int(days or 30))) * 86400
+        env_clause = "AND env = ?" if env in ("prod", "dev") else ""
+        params = [since] + ([env] if env in ("prod", "dev") else [])
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    f"SELECT session_id, event_type, created_at FROM telemetry_events WHERE created_at >= ? AND is_bot = 0 {env_clause} ORDER BY created_at ASC",
+                    tuple(params),
+                ).fetchall()
+                err_cnt = conn.execute("SELECT COUNT(*) AS c FROM client_errors WHERE created_at >= ?", (since,)).fetchone()["c"]
+                pending_appeals = conn.execute("SELECT COUNT(*) AS c FROM appeals WHERE status='pending'").fetchone()["c"]
+                flagged_anoms = conn.execute("SELECT COUNT(*) AS c FROM anomaly_audits WHERE status='flagged'").fetchone()["c"]
+                total_replays = conn.execute("SELECT COUNT(*) AS c FROM verified_replays").fetchone()["c"]
+                total_challenges = conn.execute("SELECT COUNT(*) AS c FROM async_challenges").fetchone()["c"]
+
+        by_user = {}
+        for r in rows:
+            sid = str(r["session_id"] or "")
+            if not sid:
+                continue
+            u = by_user.setdefault(sid, {"first": int(r["created_at"]), "days": set(), "starts": 0, "ends": 0})
+            day_off = (int(r["created_at"]) - u["first"]) // 86400
+            u["days"].add(day_off)
+            et = str(r["event_type"] or "")
+            if et == "game_start":
+                u["starts"] += 1
+            elif et == "game_end":
+                u["ends"] += 1
+
+        total_users = len(by_user)
+        def ret_pct(target_day):
+            eligible = [u for u in by_user.values() if (now - u["first"]) >= target_day * 86400]
+            if not eligible:
+                return None
+            retained = sum(1 for u in eligible if any(d >= target_day for d in u["days"]))
+            return round((retained / len(eligible)) * 100, 1)
+
+        started_1 = sum(1 for u in by_user.values() if u["starts"] >= 1)
+        finished_1 = sum(1 for u in by_user.values() if u["starts"] >= 1 and u["ends"] >= 1)
+        started_2 = sum(1 for u in by_user.values() if u["starts"] >= 2)
+        db_bytes = os.path.getsize(self.db_path) if os.path.isfile(self.db_path) else 0
+        return {
+            "windowDays": int(days or 30),
+            "env": env,
+            "realUniqueSessions": total_users,
+            "d1RetentionPct": ret_pct(1),
+            "d7RetentionPct": ret_pct(7),
+            "d30RetentionPct": ret_pct(30),
+            "firstGameCompletionPct": round((finished_1 / started_1) * 100, 1) if started_1 else 0.0,
+            "secondGameStartPct": round((started_2 / started_1) * 100, 1) if started_1 else 0.0,
+            "clientErrorsCount": int(err_cnt or 0),
+            "pendingAppeals": int(pending_appeals or 0),
+            "flaggedAnomalies": int(flagged_anoms or 0),
+            "verifiedReplaysCount": int(total_replays or 0),
+            "asyncChallengesCount": int(total_challenges or 0),
+            "dbSizeKB": round(db_bytes / 1024, 1),
+        }

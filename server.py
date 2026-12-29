@@ -56,11 +56,24 @@ MAX_LIVE_ROOMS = 120
 PVP_ROOMS = {}
 PVP_ROOM_TTL = 120.0
 MAX_PVP_ROOMS = 80
-APP_VERSION = "v1.1.0"
-APP_VERSION_NAME = "1.1.0"
-APP_VERSION_CODE = 180
-APP_BUILD_LABEL = "v1.1.0 (Build 180)"
-APP_PRIMARY_ORIGIN = "https://2048arena.app"
+def _load_version_manifest():
+    try:
+        with open(os.path.join(BASE_DIR, "version.json"), "r", encoding="utf-8") as vf:
+            d = json.load(vf)
+            if isinstance(d, dict) and d.get("version"):
+                return d
+    except Exception:
+        pass
+    return {"version": "2.0.0", "tag": "v2.0.0", "codename": "Arena Evolution", "build": 200, "domain": "2048arena.app"}
+
+
+_VER = _load_version_manifest()
+APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '2.0.0')}")
+APP_VERSION_NAME = str(_VER.get("version") or "2.0.0")
+APP_VERSION_CODE = int(_VER.get("build") or 200)
+APP_CODENAME = str(_VER.get("codename") or "Arena Evolution")
+APP_BUILD_LABEL = f"{APP_VERSION} (Build {APP_VERSION_CODE})"
+APP_PRIMARY_ORIGIN = f"https://{_VER.get('domain', '2048arena.app')}"
 TRUSTED_WEB_HOSTS = {"2048arena.app", "www.2048arena.app", "2048.terrier-adder.ts.net"}
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000
@@ -1627,7 +1640,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         if cors_origin:
             self.send_header("Access-Control-Allow-Origin", cors_origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, HEAD, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, X-Session-Token")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, X-Session-Token, Idempotency-Key, X-Idempotency-Key")
             self.send_header("Vary", "Origin")
         super().end_headers()
 
@@ -2017,6 +2030,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                 "ok": db_ok,
                 "version": APP_VERSION,
                 "versionName": APP_VERSION_NAME,
+                "codename": APP_CODENAME,
                 "build": APP_VERSION_CODE,
                 "fullVersion": APP_BUILD_LABEL,
                 "domain": "2048arena.app",
@@ -2369,6 +2383,90 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "anomalies": DB.list_anomaly_audits(status=st)})
             return
 
+        if parsed.path == "/api/feature-flags":
+            self.send_json(200, {"ok": True, "flags": DB.get_feature_flags()})
+            return
+
+        if parsed.path == "/api/glicko/history":
+            qs = parse_qs(parsed.query)
+            nm = (qs.get("name", [""])[0] or "").strip()[:24]
+            self.send_json(200, {"ok": True, "name": nm, "history": DB.get_glicko_history(nm.lower())})
+            return
+
+        if parsed.path == "/api/challenges":
+            qs = parse_qs(parsed.query)
+            cd = (qs.get("code", [""])[0] or "").strip().upper()[:16]
+            if cd:
+                ch = DB.get_async_challenge(code=cd)
+                if not ch:
+                    self.send_json(404, {"ok": False, "error": "Challenge not found"})
+                    return
+                self.send_json(200, {"ok": True, "challenge": ch})
+                return
+            usr = (qs.get("user", [""])[0] or "").strip().lower()[:32]
+            self.send_json(200, {"ok": True, "challenges": DB.list_async_challenges(user_key=usr)})
+            return
+
+        if parsed.path == "/api/cups":
+            qs = parse_qs(parsed.query)
+            st = (qs.get("status", ["all"])[0] or "all").strip()
+            self.send_json(200, {"ok": True, "cups": DB.list_cups(status=st)})
+            return
+
+        if parsed.path == "/api/puzzlerush/leaderboard":
+            qs = parse_qs(parsed.query)
+            var = (qs.get("variant", ["timed_3m"])[0] or "timed_3m").strip()
+            self.send_json(200, {"ok": True, "variant": var, "entries": DB.list_puzzle_rush_leaderboard(variant=var)})
+            return
+
+        if parsed.path == "/api/notifications":
+            uk = self._require_authed_user_key()
+            if not uk:
+                self.send_json(401, {"ok": False, "error": "请先登录"})
+                return
+            self.send_json(200, {"ok": True, **DB.list_notifications(uk)})
+            return
+
+        if parsed.path == "/api/profile/privacy":
+            uk = self._require_authed_user_key()
+            if not uk:
+                self.send_json(401, {"ok": False, "error": "请先登录"})
+                return
+            self.send_json(200, {"ok": True, "privacy": DB.get_user_privacy(uk)})
+            return
+
+        if parsed.path == "/api/auth/sessions":
+            uk = self._require_authed_user_key()
+            if not uk:
+                self.send_json(401, {"ok": False, "error": "请先登录"})
+                return
+            raw_tok = self._get_request_session_token(None)
+            cur_h = hash_session_token(raw_tok) if raw_tok else ""
+            self.send_json(200, {"ok": True, "sessions": DB.list_user_sessions(uk, current_token_hash=cur_h)})
+            return
+
+        if parsed.path == "/api/admin/appeals":
+            if not self._is_admin_authed(parsed):
+                self.send_json(401, {"ok": False, "error": "Unauthorized"})
+                return
+            qs = parse_qs(parsed.query)
+            st = (qs.get("status", ["all"])[0] or "all").strip()
+            self.send_json(200, {"ok": True, "appeals": DB.list_appeals(status=st)})
+            return
+
+        if parsed.path == "/api/admin/retention":
+            if not self._is_admin_authed(parsed):
+                self.send_json(401, {"ok": False, "error": "Unauthorized"})
+                return
+            qs = parse_qs(parsed.query)
+            try:
+                days = int((qs.get("days", ["30"])[0] or "30"))
+            except ValueError:
+                days = 30
+            env = (qs.get("env", ["prod"])[0] or "prod").strip()
+            self.send_json(200, {"ok": True, "metrics": DB.compute_retention_and_ops_metrics(days=days, env=env)})
+            return
+
         if self._serve_static_or_guard(parsed, head_only=False):
             return
         try:
@@ -2678,6 +2776,48 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_admin_backup_verify_post()
         elif path == "/api/admin/anomalies/resolve":
             self.handle_admin_anomaly_resolve_post()
+        elif path == "/api/challenges/create":
+            if not self.check_rate_limit("ch_create", 20):
+                self.send_json(429, {"ok": False, "error": "创建挑战过于频繁"})
+                return
+            self.handle_challenge_create_post()
+        elif path == "/api/challenges/complete":
+            if not self.check_rate_limit("ch_done", 30):
+                self.send_json(429, {"ok": False, "error": "提交过于频繁"})
+                return
+            self.handle_challenge_complete_post()
+        elif path == "/api/challenges/rematch":
+            self.handle_challenge_rematch_post()
+        elif path == "/api/cups/create":
+            self.handle_cup_create_post()
+        elif path == "/api/cups/settle":
+            self.handle_cup_settle_post()
+        elif path == "/api/match/token":
+            self.handle_match_token_post()
+        elif path == "/api/appeals/submit":
+            if not self.check_rate_limit("appeal_sub", 10):
+                self.send_json(429, {"ok": False, "error": "申诉过于频繁"})
+                return
+            self.handle_appeal_submit_post()
+        elif path == "/api/puzzlerush/submit":
+            if not self.check_rate_limit("prush_sub", 30):
+                self.send_json(429, {"ok": False, "error": "提交过于频繁"})
+                return
+            self.handle_puzzle_rush_submit_post()
+        elif path == "/api/notifications/read":
+            self.handle_notifications_read_post()
+        elif path == "/api/profile/privacy":
+            self.handle_profile_privacy_post()
+        elif path == "/api/profile/migrate_guest":
+            self.handle_profile_migrate_guest_post()
+        elif path == "/api/auth/sessions/revoke":
+            self.handle_session_revoke_post()
+        elif path == "/api/admin/appeals/resolve":
+            self.handle_admin_appeal_resolve_post()
+        elif path == "/api/admin/feature-flags":
+            self.handle_admin_feature_flags_post()
+        elif path == "/api/admin/season/soft_reset":
+            self.handle_admin_season_soft_reset_post()
         else:
             self.send_json(404, {"ok": False, "error": "Not found"})
 
@@ -2692,6 +2832,10 @@ class GameHandler(SimpleHTTPRequestHandler):
 
         if payload.get("manual") is not True:
             self.send_json(403, {"ok": False, "error": "仅限纯手动对局可上榜"})
+            return
+
+        if str(payload.get("category") or "").strip().lower() == "sandbox" or str(payload.get("modeKey") or "").strip().lower() == "sandbox" or str(payload.get("board") or "").strip().lower() == "sandbox":
+            self.send_json(400, {"ok": False, "error": "沙盒模式成绩禁止进入正式竞技排行榜"})
             return
 
         board = str(payload.get("board", "normal")).strip()
@@ -6735,6 +6879,271 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(404, {"ok": False, "error": "未找到异常复核记录"})
             return
         self.send_json(200, {"ok": True})
+
+    # =========================================================
+    # ARENA EVOLUTION v2.0.0 HANDLERS
+    # =========================================================
+    def handle_challenge_create_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=49152)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        uk = self._require_authed_user_key()
+        uname = self._get_profile_display_name(uk) if uk else str(payload.get("name") or "Guest").strip()[:24]
+        ch = DB.create_async_challenge(
+            challenger_key=uk or uname.lower(),
+            challenger_name=uname,
+            seed=payload.get("seed", "2048"),
+            mode_key=payload.get("modeKey", "normal"),
+            fmt=payload.get("format", "score"),
+            score=payload.get("score", 0),
+            max_tile=payload.get("maxTile", 2),
+            moves=payload.get("moves", 0),
+            ghost_timeline=payload.get("ghostTimeline"),
+            replay_id=payload.get("replayId", ""),
+            target_tile=payload.get("targetTile", 2048),
+            move_limit=payload.get("moveLimit", 0),
+            time_limit_sec=payload.get("timeLimitSec", 0),
+            ttl_hours=payload.get("ttlHours", 72),
+            opponent_name=payload.get("opponent", ""),
+        )
+        self.send_json(200, {"ok": True, "challenge": ch, "shareUrl": f"{APP_PRIMARY_ORIGIN}/?challenge={ch['code']}"})
+
+    def handle_challenge_complete_post(self):
+        try:
+            payload = self.read_json_body(max_bytes=49152)
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        uk = self._require_authed_user_key()
+        uname = self._get_profile_display_name(uk) if uk else str(payload.get("name") or "Opponent").strip()[:24]
+        ok, err, ch = DB.complete_async_challenge(
+            code=payload.get("code", ""),
+            opponent_key=uk or uname.lower(),
+            opponent_name=uname,
+            score=payload.get("score", 0),
+            max_tile=payload.get("maxTile", 2),
+            moves=payload.get("moves", 0),
+            ghost_timeline=payload.get("ghostTimeline"),
+            replay_id=payload.get("replayId", ""),
+        )
+        if not ok:
+            self.send_json(400, {"ok": False, "error": err})
+            return
+        self.send_json(200, {"ok": True, "challenge": ch})
+
+    def handle_challenge_rematch_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        orig = DB.get_async_challenge(code=payload.get("code", ""))
+        if not orig:
+            self.send_json(404, {"ok": False, "error": "Original challenge not found"})
+            return
+        uk = self._require_authed_user_key()
+        uname = self._get_profile_display_name(uk) if uk else (orig["opponent"] or orig["challenger"])
+        opp = orig["challenger"] if uname.lower() != orig["challenger"].lower() else orig["opponent"]
+        new_seed = f"REMATCH-{uuid.uuid4().hex[:6].upper()}"
+        ch = DB.create_async_challenge(
+            challenger_key=uk or uname.lower(),
+            challenger_name=uname,
+            seed=new_seed,
+            mode_key=orig["modeKey"],
+            fmt=orig["format"],
+            score=payload.get("score", 0),
+            max_tile=payload.get("maxTile", 2),
+            moves=payload.get("moves", 0),
+            opponent_name=opp,
+        )
+        self.send_json(200, {"ok": True, "challenge": ch})
+
+    def handle_cup_create_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        is_admin = self._is_admin_authed()
+        uk = self._require_authed_user_key()
+        if not is_admin and not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        ctype = payload.get("cupType", "community") if is_admin else "community"
+        cup = DB.create_cup_config(
+            cup_type=ctype,
+            title=payload.get("title", "Community Cup"),
+            mode_key=payload.get("modeKey", "normal"),
+            fmt=payload.get("format", "points"),
+            seed=payload.get("seed", ""),
+            duration_hours=payload.get("durationHours", 72),
+            config=payload.get("config"),
+        )
+        self.send_json(200, {"ok": True, "cup": cup})
+
+    def handle_cup_settle_post(self):
+        if not self._is_admin_authed():
+            self.send_json(401, {"ok": False, "error": "Unauthorized"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        ok, err = DB.settle_cup_config(payload.get("cupId", ""), payload.get("champion", ""), payload.get("championScore", 0))
+        if not ok:
+            self.send_json(404, {"ok": False, "error": err})
+            return
+        self.send_json(200, {"ok": True})
+
+    def handle_match_token_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        uk = self._require_authed_user_key() or str(payload.get("name") or "guest").strip().lower()[:32]
+        res = DB.issue_match_token(uk, payload.get("modeKey", "normal"), payload.get("seed", "2048"), payload.get("contextId", ""), payload.get("ttlSec", 3600))
+        self.send_json(200, {"ok": True, **res})
+
+    def handle_appeal_submit_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        ok, err, rec = DB.submit_appeal(uk, self._get_profile_display_name(uk), payload.get("reason", ""), payload.get("anomalyId", 0), payload.get("replayId", ""))
+        if not ok:
+            self.send_json(400, {"ok": False, "error": err})
+            return
+        self.send_json(200, {"ok": True, "appeal": rec})
+
+    def handle_admin_appeal_resolve_post(self):
+        if not self._is_admin_authed():
+            self.send_json(401, {"ok": False, "error": "Unauthorized"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        ok = DB.resolve_appeal(payload.get("id", 0), payload.get("status", "rejected"), payload.get("note", ""))
+        if not ok:
+            self.send_json(404, {"ok": False, "error": "Appeal not found"})
+            return
+        self.send_json(200, {"ok": True})
+
+    def handle_puzzle_rush_submit_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        uk = self._require_authed_user_key()
+        uname = self._get_profile_display_name(uk) if uk else str(payload.get("name") or "Guest").strip()[:24]
+        DB.submit_puzzle_rush(
+            variant=payload.get("variant", "timed_3m"),
+            player_key=uk or uname.lower(),
+            player_name=uname,
+            solved_count=payload.get("solvedCount", 0),
+            streak_best=payload.get("streakBest", 0),
+            duration_sec=payload.get("durationSec", 1),
+            avatar=payload.get("avatar", ""),
+        )
+        self.send_json(200, {"ok": True, "entries": DB.list_puzzle_rush_leaderboard(payload.get("variant", "timed_3m"))})
+
+    def handle_notifications_read_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            payload = {}
+        DB.mark_notifications_read(uk, payload.get("id", 0))
+        self.send_json(200, {"ok": True})
+
+    def handle_profile_privacy_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        priv = DB.set_user_privacy(uk, payload.get("profileVisibility", "public"), payload.get("showOnline", True), payload.get("allowChallenges", True))
+        self.send_json(200, {"ok": True, "privacy": priv})
+
+    def handle_profile_migrate_guest_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        guest_data = payload.get("guestData") if isinstance(payload.get("guestData"), dict) else {}
+        with LOCK:
+            profiles = load_json(PROFILE_FILE, {})
+            prof = profiles.get(uk)
+            if not isinstance(prof, dict):
+                self.send_json(404, {"ok": False, "error": "Account not found"})
+                return
+            data = prof.get("data") if isinstance(prof.get("data"), dict) else {}
+            data["bestScore"] = max(int(data.get("bestScore") or 0), int(guest_data.get("bestScore") or 0))
+            data["bestTile"] = max(int(data.get("bestTile") or 2), int(guest_data.get("bestTile") or 2))
+            data["gamesPlayed"] = max(int(data.get("gamesPlayed") or 0), int(guest_data.get("gamesPlayed") or 0))
+            prof["data"] = data
+            prof["updatedAt"] = int(time.time())
+            profiles[uk] = prof
+            save_json(PROFILE_FILE, profiles)
+        self.send_json(200, {"ok": True, "mergedData": data})
+
+    def handle_session_revoke_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        ok = DB.revoke_session_by_prefix(uk, payload.get("sessionId", ""))
+        self.send_json(200, {"ok": ok})
+
+    def handle_admin_feature_flags_post(self):
+        if not self._is_admin_authed():
+            self.send_json(401, {"ok": False, "error": "Unauthorized"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        ok = DB.set_feature_flag(payload.get("flagKey", ""), bool(payload.get("enabled", True)), payload.get("description"))
+        if not ok:
+            self.send_json(400, {"ok": False, "error": "Invalid flagKey"})
+            return
+        self.send_json(200, {"ok": True, "flags": DB.get_feature_flags()})
+
+    def handle_admin_season_soft_reset_post(self):
+        if not self._is_admin_authed():
+            self.send_json(401, {"ok": False, "error": "Unauthorized"})
+            return
+        res = DB.soft_reset_glicko_season()
+        self.send_json(200, res)
 
     def log_message(self, fmt, *args):
         p = getattr(self, "path", "")

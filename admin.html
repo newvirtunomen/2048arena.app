@@ -155,6 +155,22 @@
           <div id="secLogsBox"><div class="empty">加载中...</div></div>
         </div>
       </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h2>v2.0.0 真实留存与转化漏斗（已严格过滤 Bot 与测试数据）</h2>
+          <div id="retentionOpsBox"><div class="empty">加载中...</div></div>
+        </div>
+        <div class="panel">
+          <h2>实时功能开关（Feature Flags · 零重启生效）</h2>
+          <div id="featureFlagsBox"><div class="empty">加载中...</div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>竞技申诉审核队列（Appeals · 人工复核）</h2>
+        <div id="appealsQueueBox"><div class="empty">加载中...</div></div>
+      </div>
     </div>
   </div>
 
@@ -218,6 +234,9 @@
           loadModerationInfo();
           loadReportsAndSecurity();
           loadSupportInbox();
+          loadRetentionAndOps();
+          loadFeatureFlags();
+          loadAppealsQueue();
 
           document.getElementById("kpiGrid").innerHTML = [
             ["独立访问会话", a.uniqueSessions],
@@ -484,6 +503,90 @@
             : `<span style="color:var(--err);font-weight:700;">✕ 已拦截：</span>「${esc(txt)}」→ ${esc(d.reason)}`;
         }
       });
+
+      async function loadRetentionAndOps() {
+        const tok = tokenEl.value.trim();
+        const box = document.getElementById("retentionOpsBox");
+        if (!tok || !box) return;
+        try {
+          const envVal = envEl ? envEl.value : "prod";
+          const res = await fetch(`/api/admin/retention?days=${encodeURIComponent(daysEl.value)}&env=${encodeURIComponent(envVal)}`, { headers: { "X-Admin-Token": tok }, cache: "no-store" });
+          const d = await res.json();
+          if (!res.ok || !d.ok) return;
+          const m = d.metrics || {};
+          const fmt = (v) => (v === null || v === undefined ? "样本不足" : `${v}%`);
+          box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;font-size:12px;">
+            <div class="kpi"><span>真实独立会话</span><strong>${m.realUniqueSessions || 0}</strong></div>
+            <div class="kpi"><span>D1 / D7 / D30 留存</span><strong style="font-size:14px;">${fmt(m.d1RetentionPct)} / ${fmt(m.d7RetentionPct)} / ${fmt(m.d30RetentionPct)}</strong></div>
+            <div class="kpi"><span>首局完成率</span><strong>${m.firstGameCompletionPct || 0}%</strong></div>
+            <div class="kpi"><span>二局启动率</span><strong>${m.secondGameStartPct || 0}%</strong></div>
+            <div class="kpi"><span>已验回放 / 异步挑战</span><strong style="font-size:15px;">${m.verifiedReplaysCount || 0} / ${m.asyncChallengesCount || 0}</strong></div>
+            <div class="kpi"><span>SQLite 体积 / 待审申诉</span><strong style="font-size:15px;">${m.dbSizeKB || 0} KB / ${m.pendingAppeals || 0}</strong></div>
+          </div>`;
+        } catch {}
+      }
+
+      async function loadFeatureFlags() {
+        const tok = tokenEl.value.trim();
+        const box = document.getElementById("featureFlagsBox");
+        if (!tok || !box) return;
+        try {
+          const res = await fetch("/api/feature-flags", { cache: "no-store" });
+          const d = await res.json();
+          if (!res.ok || !d.ok) return;
+          const entries = Object.entries(d.flags || {});
+          box.innerHTML = entries.map(([k, v]) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:var(--sub);border:1px solid var(--border);font-size:12px;">
+              <div><strong>${esc(k)}</strong><div style="font-size:11px;color:var(--muted);">${esc(v.description || "")}</div></div>
+              <button type="button" data-flag-key="${esc(k)}" data-flag-next="${v.enabled ? "0" : "1"}" style="padding:4px 10px;background:${v.enabled ? "var(--ok)" : "#6b7280"};">${v.enabled ? "已开启" : "已关闭"}</button>
+            </div>
+          `).join("");
+          box.querySelectorAll("[data-flag-key]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              await fetch("/api/admin/feature-flags", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-Admin-Token": tok },
+                body: JSON.stringify({ flagKey: btn.getAttribute("data-flag-key"), enabled: btn.getAttribute("data-flag-next") === "1" })
+              });
+              loadFeatureFlags();
+            });
+          });
+        } catch {}
+      }
+
+      async function loadAppealsQueue() {
+        const tok = tokenEl.value.trim();
+        const box = document.getElementById("appealsQueueBox");
+        if (!tok || !box) return;
+        try {
+          const res = await fetch("/api/admin/appeals?status=all", { headers: { "X-Admin-Token": tok }, cache: "no-store" });
+          const d = await res.json();
+          if (!res.ok || !d.ok) return;
+          const items = d.appeals || [];
+          if (!items.length) { box.innerHTML = '<div class="empty">暂无竞技申诉记录</div>'; return; }
+          box.innerHTML = `<table><thead><tr><th>ID</th><th>玩家</th><th>关联回放/异常</th><th>申诉理由</th><th>状态</th><th>操作</th></tr></thead><tbody>${items.map((a) => `
+            <tr>
+              <td>#${a.id}</td>
+              <td>${esc(a.userName)}</td>
+              <td><code>${esc(a.replayId || ("ANOM-" + a.anomalyId))}</code></td>
+              <td>${esc(a.reason)}</td>
+              <td><strong>${esc(a.status)}</strong></td>
+              <td>${a.status === "pending"
+                ? `<button type="button" data-ap-act="approved" data-ap-id="${a.id}" style="padding:3px 7px;background:var(--ok);margin-right:4px;">通过</button><button type="button" data-ap-act="rejected" data-ap-id="${a.id}" style="padding:3px 7px;background:var(--err);">驳回</button>`
+                : esc(a.reviewerNote || "--")}</td>
+            </tr>`).join("")}</tbody></table>`;
+          box.querySelectorAll("[data-ap-act]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              await fetch("/api/admin/appeals/resolve", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-Admin-Token": tok },
+                body: JSON.stringify({ id: Number(btn.getAttribute("data-ap-id")), status: btn.getAttribute("data-ap-act"), note: "Reviewed by admin" })
+              });
+              loadAppealsQueue();
+            });
+          });
+        } catch {}
+      }
 
       document.getElementById("exportJsonBtn").addEventListener("click", () => {
         if (!window.__lastAnalyticsData) { statusBox.innerHTML = '<span class="err-msg">请先点击「查询真实数据」后再导出。</span>'; return; }
