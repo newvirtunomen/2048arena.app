@@ -14,16 +14,23 @@ const APP_DIR = path.resolve(__dirname, "..");
 const STAGE_DIR = path.join(APP_DIR, "dist", "itch_stage");
 
 function main() {
-  const pkgVer = fs.readFileSync(path.join(APP_DIR, "server.py"), "utf8").match(/APP_VERSION\s*=\s*"([^"]+)"/)?.[1] || "v14.1";
+  const verMeta = JSON.parse(fs.readFileSync(path.join(APP_DIR, "version.json"), "utf8"));
+  const pkgVer = verMeta.version || "v2.0.0";
   const outZip = path.join(APP_DIR, `2048-Arena-${pkgVer}-itch-web.zip`);
 
   fs.rmSync(STAGE_DIR, { recursive: true, force: true });
   fs.mkdirSync(path.join(STAGE_DIR, "css"), { recursive: true });
   fs.mkdirSync(path.join(STAGE_DIR, "js"), { recursive: true });
+  fs.mkdirSync(path.join(STAGE_DIR, "wasm"), { recursive: true });
 
-  for (const f of ["privacy.html", "terms.html", "LICENSE", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png"]) {
+  for (const f of ["privacy.html", "terms.html", "license.html", "LICENSE", "manifest.json", "version.json", "icon.svg", "icon-192.png", "icon-512.png"]) {
     const src = path.join(APP_DIR, f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(STAGE_DIR, f));
+  }
+  if (fs.existsSync(path.join(APP_DIR, "wasm"))) {
+    for (const f of fs.readdirSync(path.join(APP_DIR, "wasm"))) {
+      if (f.endsWith(".wasm")) fs.copyFileSync(path.join(APP_DIR, "wasm", f), path.join(STAGE_DIR, "wasm", f));
+    }
   }
   for (const f of fs.readdirSync(path.join(APP_DIR, "css"))) {
     if (f.endsWith(".css")) fs.copyFileSync(path.join(APP_DIR, "css", f), path.join(STAGE_DIR, "css", f));
@@ -32,7 +39,7 @@ function main() {
     if (f.endsWith(".js")) {
       let jsTxt = fs.readFileSync(path.join(APP_DIR, "js", f), "utf8");
       if (f === "ai_worker.js") {
-        jsTxt = jsTxt.replace(/importScripts\("\/js\/core\.js([^"]*)",\s*"\/js\/ai\.js([^"]*)"\)/, 'importScripts("./core.js$1", "./ai.js$2")');
+        jsTxt = jsTxt.replace(/importScripts\([^)]+\)/, (m) => m.replaceAll('"/js/', '"./'));
       }
       fs.writeFileSync(path.join(STAGE_DIR, "js", f), jsTxt, "utf8");
     }

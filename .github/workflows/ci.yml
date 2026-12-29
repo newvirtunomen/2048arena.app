@@ -23,6 +23,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify Single-Source Version Manifest Parity
+        run: node scripts/sync_version.mjs --check
+
       - name: Run Core Engine, AI, i18n & Play Compliance Unit Tests
         run: node tests/test_engine.mjs
 

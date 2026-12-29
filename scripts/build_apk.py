@@ -32,12 +32,12 @@ LATEST_APK_DEST = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 RELEASE_META_DEST = os.path.join(DOWNLOADS_DIR, "app_release.json")
 
 DEFAULT_RELEASE_NOTES = {
-    "zh": "v1.1.0 Stable (Build 180) Google Play 正式发行候选版：启用官方独立域名 2048arena.app 与永久包名 com.newvirtunom.arena2048，升级 Android 16 (API 36) 全面屏安全区与专属启动页，新增全模式出块种子与 SEQ- 排种编排、云存档冲突保护、安全与离线韧性全面加固。",
-    "zh-TW": "v1.1.0 Stable (Build 180) Google Play 正式發行候選版：啟用官方網域 2048arena.app 與永久包名 com.newvirtunom.arena2048，升級 Android 16 (API 36) 全面屏安全區與品牌啟動頁，新增全模式出塊種子與 SEQ- 排種、雲存檔衝突保護與安全加固。",
-    "en": "v1.1.0 Stable (Build 180) Google Play Release Candidate: Official 2048arena.app domain & permanent package com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge & branded splash, universal deterministic spawn seeds + SEQ- composer, cloud-save conflict protection, security hardening & offline resilience.",
-    "ja": "v1.1.0 Stable (Build 180) Google Play 正式リリース候補：公式ドメイン 2048arena.app ＆永久パッケージ com.newvirtunom.arena2048、Android 16 (API 36) 対応、全モード出目シード＆SEQ-編成、クラウドセーブ競合保護＆セキュリティ強化。",
-    "ko": "v1.1.0 Stable (Build 180) Google Play 정식 출시 후보: 공식 도메인 2048arena.app 및 영구 패키지 com.newvirtunom.arena2048, Android 16 (API 36) 대응, 전 모드 시드 & SEQ- 편성, 클라우드 세이브 충돌 보호 및 보안 강화.",
-    "es": "v1.1.0 Stable (Build 180) Candidato Google Play: Dominio oficial 2048arena.app y paquete permanente com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge, semillas en todos los modos + compositor SEQ-, protección de conflictos en la nube y seguridad reforzada.",
+    "zh": "v2.0.0 Arena Evolution (Build 200)：全新 6 大核心模块（首页/游戏/竞技/学院/实验室/工坊）+ 统一账户中心；新增 20 关战役模式、Puzzle Rush、Roguelike 2.0 分支 Boss 地图、无排位高级沙盒、全功能回放工坊 2.0、8 段 Glicko-2 赛季、异步不剧透幽灵对战、AI Coach 2.0 四档性能配置、WebAssembly+SIMD 引擎与 12 万局强化学习模型。",
+    "zh-TW": "v2.0.0 Arena Evolution (Build 200)：全新 6 大核心模組與統一帳戶中心；新增 20 關戰役模式、Puzzle Rush、Roguelike 2.0 分支 Boss 地圖、無排位沙盒、回放工坊 2.0、8 段 Glicko-2、異步幽靈對戰、AI Coach 2.0 與 WASM+SIMD 引擎。",
+    "en": "v2.0.0 Arena Evolution (Build 200): New 6-module IA (Home/Play/Arena/Academy/Lab/Workshop) & unified Account Center; 20-stage Campaign, Puzzle Rush, Roguelike 2.0 Boss Map, Unranked Sandbox, Replay Studio 2.0, 8-Tier Glicko-2, Non-Spoiling Async Ghost Duels, AI Coach 2.0, WASM+SIMD engine & 120k-episode N-Tuple RL.",
+    "ja": "v2.0.0 Arena Evolution (Build 200)：新6モジュール構成＆アカウントセンター、20ステージキャンペーン、Puzzle Rush、Roguelike 2.0、サンドボックス、リプレイ2.0、8ティアGlicko-2、非同期ゴースト対戦、AI Coach 2.0、WASM+SIMD対応。",
+    "ko": "v2.0.0 Arena Evolution (Build 200): 새 6모듈 아키텍처 및 계정 센터, 20스테이지 캠페인, Puzzle Rush, Roguelike 2.0, 샌드박스, 리플레이 2.0, 8티어 Glicko-2, 비동기 고스트 대전, AI Coach 2.0, WASM+SIMD 지원.",
+    "es": "v2.0.0 Arena Evolution (Build 200): Nueva arquitectura de 6 módulos y Centro de Cuenta; Campaña de 20 fases, Puzzle Rush, Roguelike 2.0, Sandbox, Replay 2.0, Glicko-2 de 8 niveles, duelos fantasma asíncronos, AI Coach 2.0 y motor WASM+SIMD.",
 }
 
 
@@ -294,7 +294,14 @@ def main():
                 "base/assets/public/css/app.css",
                 "base/assets/public/js/i18n.js",
                 "base/assets/public/js/core.js",
+                "base/assets/public/js/engine.js",
+                "base/assets/public/js/evolution.js",
+                "base/assets/public/js/replay_studio.js",
+                "base/assets/public/js/coach.js",
+                "base/assets/public/js/campaign.js",
                 "base/assets/public/js/ai_worker.js",
+                "base/assets/public/wasm/arena_engine.wasm",
+                "base/assets/public/version.json",
             ]
         else:
             required = [
@@ -307,7 +314,14 @@ def main():
                 "assets/public/css/app.css",
                 "assets/public/js/i18n.js",
                 "assets/public/js/core.js",
+                "assets/public/js/engine.js",
+                "assets/public/js/evolution.js",
+                "assets/public/js/replay_studio.js",
+                "assets/public/js/coach.js",
+                "assets/public/js/campaign.js",
                 "assets/public/js/ai_worker.js",
+                "assets/public/wasm/arena_engine.wasm",
+                "assets/public/version.json",
             ]
         missing = [r for r in required if r not in names]
         if missing:

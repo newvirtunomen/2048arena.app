@@ -1,6 +1,6 @@
 {
   "name": "2048-arena",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
   "description": "2048 Arena — Modular 2048 strategy platform, AI Lab & Capacitor Android wrapper",
   "scripts": {
