@@ -6472,3 +6472,15 @@ body.fx-lite .tile-svg-blackhole {
 .evo-card-hero {
   border-color: var(--btn-bg);
 }
+
+/* v3.0.0 Mastery & Competition — In-Game HUD Density Bar & Responsive Polish */
+.m3-hud-bar {
+  width: 100%;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+  box-sizing: border-box;
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "game2048-static-v2.0.0-b200";
+const CACHE_NAME = "game2048-static-v3.0.0-b300";
 const STATIC_ASSETS = [
   "/",
   "/css/app.css",
@@ -35,7 +35,13 @@ const STATIC_ASSETS = [
   "/js/replay_studio.js",
   "/js/analytics_charts.js",
   "/js/ecosystem.js",
-  "/js/evolution.js"
+  "/js/evolution.js",
+  "/js/expedition.js",
+  "/js/ai_lab_v3.js",
+  "/js/academy_v3.js",
+  "/js/workshop_v3.js",
+  "/js/growth_v3.js",
+  "/js/mastery_ui.js"
 ];
 
 self.addEventListener("install", (event) => {

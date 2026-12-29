@@ -200,13 +200,208 @@
     }
   }
 
+  // =========================================================================
+  // REPLAY STUDIO 3.0 — 6-TIER MOVE QUALITY, MULTI-ALGO DISAGREEMENT,
+  // EVAL & RISK CURVES, WHAT-IF BRANCHING, KEY CLIPS & AUTO POST-GAME REPORT
+  // =========================================================================
+  const DEFAULT_QUALITY_THRESHOLDS = Object.freeze({
+    goodDropRatio: 0.08,
+    suboptimalDropRatio: 0.22,
+    blunderDropRatio: 0.40,
+    highRiskDanger: 78,
+  });
+
+  function classifyMoveQuality(frame, nextFrame, opts = {}) {
+    const ai = root.Game2048AI || (typeof require === "function" ? require("./ai.js") : null);
+    const eng = root.Game2048Engine || (typeof require === "function" ? require("./engine.js") : null);
+    const nt = root.Game2048NTuple || (typeof require === "function" ? require("./ntuple.js") : null);
+    const th = Object.assign({}, DEFAULT_QUALITY_THRESHOLDS, opts.thresholds || {});
+    if (!ai || !frame || !Array.isArray(frame.grid) || frame.grid.length !== 4 || !nextFrame) return null;
+
+    const playedDir = Number(nextFrame.dir ?? -1);
+    if (playedDir < 0 || playedDir > 3) return null;
+    const expRes = ai.evaluateDirectionsExpectimax ? ai.evaluateDirectionsExpectimax(frame.grid, 2) : null;
+    const scoreArr = expRes && (Array.isArray(expRes.scores) ? expRes.scores : (Array.isArray(expRes.dirScores) ? expRes.dirScores : null));
+    if (!expRes || !scoreArr) return null;
+
+    const bestDir = expRes.bestDir;
+    const bestScore = scoreArr[bestDir];
+    const playedScore = scoreArr[playedDir];
+    const finiteScores = scoreArr.filter((v) => typeof v === "number" && Number.isFinite(v));
+    const spread = finiteScores.length > 1 ? Math.max(1, Math.max(...finiteScores) - Math.min(...finiteScores)) : 1;
+    const dropRatio = Number.isFinite(bestScore) && Number.isFinite(playedScore) ? Math.max(0, (bestScore - playedScore) / spread) : 0;
+
+    // Cross-check with N-Tuple value network for multi-algorithm disagreement (Sec 6)
+    let ntDir = -1;
+    const ntNet = nt && nt.getSharedNTupleNet ? nt.getSharedNTupleNet(true) : null;
+    const core = root.Game2048Core || (typeof require === "function" ? require("./core.js") : null);
+    if (ntNet && core) {
+      let bestNt = -Infinity;
+      for (let d = 0; d < 4; d++) {
+        const mv = core.moveMatrixPure(frame.grid, d, "normal");
+        if (!mv.moved) continue;
+        const v = mv.gained + ntNet.evaluateGrid(mv.grid);
+        if (v > bestNt) { bestNt = v; ntDir = d; }
+      }
+    }
+    const multiAlgoDisagree = ntDir >= 0 && bestDir >= 0 && ntDir !== bestDir;
+    const telAfter = eng && eng.computeLiveHudTelemetry ? eng.computeLiveHudTelemetry(nextFrame.grid, { score: nextFrame.score }) : null;
+    const dangerAfter = telAfter ? telAfter.dangerScore : 0;
+
+    let quality = "good";
+    if (playedDir === bestDir) {
+      quality = "best";
+    } else if (multiAlgoDisagree && playedDir === ntDir) {
+      quality = "uncertain";
+    } else if (dropRatio >= th.blunderDropRatio) {
+      quality = "blunder";
+    } else if (dangerAfter >= th.highRiskDanger && dropRatio >= th.goodDropRatio) {
+      quality = "high_risk";
+    } else if (dropRatio >= th.suboptimalDropRatio) {
+      quality = "suboptimal";
+    } else if (dropRatio <= th.goodDropRatio) {
+      quality = "good";
+    } else {
+      quality = multiAlgoDisagree ? "uncertain" : "suboptimal";
+    }
+
+    return {
+      step: frame.step,
+      playedDir,
+      playedLabel: DIR_NAMES[playedDir],
+      aiDir: bestDir,
+      aiLabel: DIR_NAMES[bestDir],
+      ntDir,
+      multiAlgoDisagree,
+      dropRatio: Number(dropRatio.toFixed(3)),
+      dangerAfter,
+      evalNorm: Math.round((1 - Math.min(1, dropRatio)) * 100),
+      quality, // best | good | suboptimal | blunder | high_risk | uncertain
+    };
+  }
+
+  function analyzeFullReplayV3(timeline, opts = {}) {
+    if (!timeline || !timeline.ok || !Array.isArray(timeline.frames)) return null;
+    const frames = timeline.frames;
+    const maxSamples = Math.max(8, Math.min(60, Number(opts.maxSamples || 30)));
+    const stride = Math.max(1, Math.floor((frames.length - 1) / maxSamples));
+    const counts = { best: 0, good: 0, suboptimal: 0, blunder: 0, high_risk: 0, uncertain: 0 };
+    const stepAnalyses = [];
+    const keyMistakes = [];
+    const evalCurve = [];
+    const riskCurve = [];
+
+    for (let i = 0; i < frames.length - 1; i += stride) {
+      const cls = classifyMoveQuality(frames[i], frames[i + 1], opts);
+      if (!cls) continue;
+      counts[cls.quality]++;
+      stepAnalyses.push(cls);
+      evalCurve.push({ step: cls.step, val: cls.evalNorm });
+      riskCurve.push({ step: cls.step, val: cls.dangerAfter });
+      if (cls.quality === "blunder" || cls.quality === "high_risk") {
+        keyMistakes.push({
+          step: cls.step,
+          quality: cls.quality,
+          playedLabel: cls.playedLabel,
+          aiLabel: cls.aiLabel,
+          dropRatio: cls.dropRatio,
+          grid: frames[i].grid.map((r) => r.slice()),
+          maxTile: frames[i].maxTile,
+          goalTile: Math.min(2048, Math.max(64, (frames[i].maxTile || 64) * 2)),
+          reason: `Step ${cls.step}: Played ${cls.playedLabel} instead of ${cls.aiLabel} (${cls.quality})`,
+        });
+      }
+    }
+
+    const total = Math.max(1, stepAnalyses.length);
+    const qualityScorePct = Math.round(((counts.best + counts.good * 0.85 + counts.uncertain * 0.75 + counts.suboptimal * 0.45) / total) * 100);
+    const lastFrame = frames[frames.length - 1];
+    const failureCause = lastFrame && lastFrame.grid.flat().filter((v) => v === 0).length === 0
+      ? "Board filled without remaining merge paths (space/corner collapse)"
+      : "Session ended cleanly";
+
+    return {
+      totalChecked: stepAnalyses.length,
+      counts,
+      qualityScorePct,
+      evalCurve,
+      riskCurve,
+      stepAnalyses,
+      keyMistakes: keyMistakes.slice(0, 6),
+      autoReport: {
+        finalScore: timeline.finalScore,
+        finalMaxTile: timeline.finalMaxTile,
+        qualityScorePct,
+        bestCount: counts.best,
+        blunderCount: counts.blunder,
+        uncertainCount: counts.uncertain,
+        failureCause,
+        trainingAdvice: counts.blunder >= 2
+          ? "Review your flagged blunders below — click any key position to jump directly into Endgame Training."
+          : "Strong structural discipline! Push toward 2048/4096 with Advanced Endgames or Puzzle Rush.",
+        trainablePositions: keyMistakes.slice(0, 4),
+      },
+    };
+  }
+
+  function renderEvalAndRiskCurvesSvg(evalCurve = [], riskCurve = []) {
+    if (evalCurve.length < 2) return "";
+    const w = 320, h = 84, pad = 8;
+    const toPts = (arr) => arr.map((p, i) => {
+      const x = pad + (i / Math.max(1, arr.length - 1)) * (w - pad * 2);
+      const y = h - pad - (Math.max(0, Math.min(100, p.val)) / 100) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+    return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Move evaluation and board risk progression curves" style="width:100%;height:80px;display:block;">
+      <polyline fill="none" stroke="#16a34a" stroke-width="2" points="${toPts(evalCurve)}" />
+      <polyline fill="none" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3" points="${toPts(riskCurve)}" />
+      <text x="${pad}" y="11" font-size="9" fill="#16a34a">Eval %</text>
+      <text x="${w - 46}" y="11" font-size="9" fill="#dc2626">Risk %</text>
+    </svg>`;
+  }
+
+  function simulateWhatIfBranch(grid, altDir, horizon = 6) {
+    const eng = root.Game2048Engine || (typeof require === "function" ? require("./engine.js") : null);
+    const ai = root.Game2048AI || (typeof require === "function" ? require("./ai.js") : null);
+    if (!eng || !Array.isArray(grid)) return null;
+    const st = eng.createGameState({ mode: "normal", boardSize: grid.length }, `WHATIF-${altDir}`, grid.map((r) => r.slice()));
+    const first = eng.stepGameState(st, altDir);
+    if (!first.moved) return { ok: false, error: "Alternative direction is illegal here" };
+    for (let i = 1; i < horizon; i++) {
+      const r = ai && grid.length === 4 ? ai.evaluateDirectionsExpectimax(st.grid, 1) : { bestDir: eng.getLegalDirections(st.grid, st.spec)[0] ?? -1 };
+      if (!r || r.bestDir < 0) break;
+      eng.stepGameState(st, r.bestDir);
+    }
+    return {
+      ok: true,
+      altDir,
+      altLabel: DIR_NAMES[altDir],
+      projectedGain: st.score,
+      projectedMaxTile: eng.getGridMaxTile(st.grid),
+      projectedEmpties: st.grid.flat().filter((v) => v === 0).length,
+      endGrid: st.grid,
+    };
+  }
+
+  function encodeKeyClip(timeline, startStep = 0, endStep = 10) {
+    if (!timeline || !timeline.descriptor) return "";
+    const evs = (timeline.descriptor.events || []).slice(Math.max(0, startStep), Math.max(startStep + 1, endStep));
+    return encodeShareCode(Object.assign({}, timeline.descriptor, { events: evs }));
+  }
+
   const api = {
     SPEEDS,
     DIR_NAMES,
+    DEFAULT_QUALITY_THRESHOLDS,
     buildTimeline,
     renderScoreCurveSvg,
     renderDirectionStatsHtml,
     compareFrameWithAi,
+    classifyMoveQuality,
+    analyzeFullReplayV3,
+    renderEvalAndRiskCurvesSvg,
+    simulateWhatIfBranch,
+    encodeKeyClip,
     encodeShareCode,
     decodeShareCode,
   };

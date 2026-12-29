@@ -961,9 +961,9 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(appCss.includes(".cube3d-orbit-stage") && appCss.includes("preserve-3d"), "3D perspective CSS transforms must exist in css/app.css");
   console.log(`[PASS] 47. WebAssembly Bitboard + SIMD v128 Engine (init=${wInit.initElapsedMs}ms, nodes=${wBest.nodes}) & Interactive 3D Orbit Cube verified`);
 
-  // 48. v2.0.0 Single-Source Version Manifest Parity & Engine 2.0 State Hash + RNG Snapshot Restore
-  assert.equal(verManifest.version, "2.0.0");
-  assert.equal(verManifest.build, 200);
+  // 48. Single-Source Version Manifest Parity & Engine State Hash + RNG Snapshot Restore
+  assert.equal(verManifest.version, eng.ENGINE_VERSION);
+  assert.ok(verManifest.build >= 300);
   const extManifest = JSON.parse(fs.readFileSync(path.join(projDir, "chrome-extension", "manifest.json"), "utf8"));
   assert.equal(extManifest.version, verManifest.version, "Chrome extension manifest version must match version.json");
   assert.ok(swJs.includes(`v${verManifest.version}-b${verManifest.build}`), "sw.js cache version must match version.json");
@@ -1050,6 +1050,162 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
     assert.ok(swJs.includes(`/${mf}`), `sw.js must precache /${mf}`);
   }
   console.log(`[PASS] 52. v2.0.0 Full 6-Lang i18n (${Object.keys(i18nMod.I18N_MAP.en).length}x6 keys, ${evoI18nAttrs.length} evolution DOM keys, 0 missing) & SW Precache verified`);
+
+  // 53. Phase 1 Classic 3.0 Core Engine (EventBus, InputBuffer, 11-Metric HUD, Ranked Assist Lock, Impossible-State, IDB v3)
+  const bus53 = eng.createEventBus();
+  let busHits = 0;
+  const unsub53 = bus53.on("move", () => { busHits++; });
+  bus53.once("move", () => { busHits += 10; });
+  bus53.emit("move", {});
+  bus53.emit("move", {});
+  unsub53();
+  bus53.emit("move", {});
+  assert.equal(busHits, 12, `EventBus hit count mismatch: ${busHits}`);
+
+  const buf53 = eng.createInputBuffer({ maxDepth: 4, minIntervalMs: 0 });
+  const stBuf = eng.createGameState({ mode: "normal", boardSize: 4 }, "BUF-STRESS-53");
+  for (let i = 0; i < 4; i++) buf53.enqueue(i, i * 20);
+  const drained53 = buf53.drainAll((d) => eng.stepGameState(stBuf, d));
+  assert.equal(drained53.length, 4, "InputBuffer must execute queued moves in exact FIFO order");
+  assert.equal(buf53.pendingCount(), 0);
+
+  const hud53 = eng.computeLiveHudTelemetry(sampleGrid, { score: 8500, bestScore: 10000, lastMergeGain: 64, noMergeStreak: 1, scoreCurve: [1000, 4000, 8500] });
+  assert.ok(hud53 && hud53.emptyCount >= 0 && hud53.legalDirs.length > 0 && hud53.pbBreakthroughPct === 85 && hud53.cornerState && hud53.dangerLevel);
+  const hudFree = eng.filterHudTelemetryForCompetitive(hud53, { density: "advanced", isRanked: false });
+  const hudRanked = eng.filterHudTelemetryForCompetitive(hud53, { density: "advanced", isRanked: true });
+  assert.ok(hudFree.legalDirs && hudFree.dangerLevel && hudFree.cornerState, "Free Advanced HUD must show tactical telemetry");
+  assert.equal(hudRanked.legalDirs, undefined, "Ranked mode MUST strip legalDirs hint");
+  assert.equal(hudRanked.dangerLevel, undefined, "Ranked mode MUST strip dangerLevel hint");
+  assert.equal(hudRanked.cornerState, undefined, "Ranked mode MUST strip cornerState hint");
+  assert.equal(hudRanked.restrictedTacticalHidden, true);
+
+  assert.equal(eng.validateImpossibleState(sampleGrid, 1500, 80).valid, true);
+  assert.equal(eng.validateImpossibleState([[3, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], 10, 5).valid, false, "Non-power-of-2 tile must fail impossible-state check");
+  assert.equal(eng.validateImpossibleState([[2048, 2048, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], 50000, 3).valid, false, "Tile sum exceeding move bound must fail");
+  assert.equal(eng.isLegacyReplayCompatible({ version: "1.1", frames: [{ grid: sampleGrid, score: 100 }] }).replayable, true);
+  const idb53 = require("../js/storage_idb.js");
+  assert.equal(idb53.DB_VERSION, 3);
+  assert.ok(idb53.STORES.includes("expedition_runs") && idb53.STORES.includes("skill_snapshots"));
+  console.log("[PASS] 53. Classic 3.0 EventBus, InputBuffer, 11-Metric HUD + Ranked Lock, Impossible-State & IDB v3 verified");
+
+  // 54. Phase 2 Expedition Flagship Roguelike (44 Relics, 6 Bosses, 8 Node Types, 6 Archetypes & Multi-Seed Balance Sim)
+  const expMod = require("../js/expedition.js");
+  assert.ok(expMod.EXPEDITION_RELICS.length >= 40, `Expected >=40 relics, got ${expMod.EXPEDITION_RELICS.length}`);
+  assert.equal(expMod.EXPEDITION_BOSSES.length, 6);
+  assert.equal(expMod.NODE_TYPES.length, 8);
+  assert.equal(expMod.ARCHETYPES.length, 6);
+  assert.equal(expMod.RARITIES.length, 5);
+  assert.equal(expMod.canAcquireRelic(["rel_risk_glass_cannon"], "rel_space_citadel").ok, false, "Conflicting relics must be rejected");
+  const eRun = expMod.createExpeditionRun({ seed: "EXP-UNIT-54", ascension: 0 });
+  assert.equal(eRun.map.acts.length, 3);
+  const firstNodes = expMod.getSelectableNodeIds(eRun);
+  assert.ok(firstNodes.length >= 2, "Act 1 row 0 must offer branching choices");
+  const entered = expMod.enterNode(eRun, firstNodes[0]);
+  assert.equal(entered.ok, true);
+  assert.equal(eRun.status, "encounter");
+  const step54 = expMod.stepExpeditionMove(eRun, 2);
+  assert.ok(step54 !== null);
+  const bal54 = expMod.runExpeditionBalanceSuite({ seedsPerArchetype: 2, ascension: 0 });
+  assert.equal(bal54.infiniteLoopDetected, false, "Zero infinite loops allowed in Expedition");
+  assert.ok(bal54.totalSimulatedEncounters >= 12, `Expected >=12 simulated encounters, got ${bal54.totalSimulatedEncounters}`);
+  assert.ok(bal54.dominanceRatio <= 3.0, `Dominance ratio too skewed: ${bal54.dominanceRatio}`);
+  console.log(`[PASS] 54. Expedition 3.0 (${bal54.relicCount} Relics, ${bal54.bossCount} Bosses, ${bal54.totalSimulatedEncounters} sim encounters, dominanceRatio=${bal54.dominanceRatio}) verified`);
+
+  // 55. Phase 4 AI Lab 3.0 (10-Algo Registry, Benchmark Studio 3.0 Pause/Resume/CI95/NPS, Multi-Algo Explainability, AI Tournament)
+  const aiLab3 = require("../js/ai_lab_v3.js");
+  assert.equal(aiLab3.AGENT_CATALOG.length, 10);
+  const bm55 = aiLab3.createBenchmarkSession({ agents: ["greedy", "expectimax", "ntuple_td"], gamesPerAgent: 2, depth: 1, maxMoves: 80 });
+  aiLab3.stepBenchmarkSession(bm55, 2);
+  bm55.paused = true;
+  const beforePause = bm55.cursor;
+  aiLab3.stepBenchmarkSession(bm55, 2);
+  assert.equal(bm55.cursor, beforePause, "Paused benchmark session must not advance");
+  bm55.paused = false;
+  while (bm55.cursor < bm55.queue.length) aiLab3.stepBenchmarkSession(bm55, 4);
+  const bmSum = aiLab3.summarizeBenchmarkSession(bm55);
+  assert.equal(bmSum.completed, 6);
+  assert.ok(bmSum.byAgent.expectimax.meanScore > 0 && bmSum.byAgent.expectimax.ci95.length === 2 && bmSum.byAgent.expectimax.nps > 0);
+  assert.ok(aiLab3.exportBenchmarkCsv(bm55).includes("expectimax"));
+  const exp55 = aiLab3.explainBoardMultiAlgo(sampleGrid, { depth: 1 });
+  assert.ok(exp55 && exp55.directions.length === 4 && exp55.epistemicDistinction.bfs_proven_optimal);
+  const trn55 = aiLab3.runAiTournament({ agents: ["greedy", "expectimax", "ntuple_td"], format: "round_robin", seeds: ["T1", "T2"], maxMoves: 70 });
+  assert.equal(trn55.humanLeaderboardIsolated, true);
+  assert.equal(trn55.standings.length, 3);
+  console.log(`[PASS] 55. AI Lab 3.0 (10 Agents, Benchmark Studio CI95/NPS, Explainability & AI League champ=${trn55.champion}) verified`);
+
+  // 56. Phase 4 Replay Studio 3.0 (6-Tier Move Quality, Eval/Risk Curves, What-If, Key Clip) & Academy 3.0 (8-Dim Skill, Puzzle Rush 3.0)
+  const st56 = eng.createGameState({ mode: "normal", boardSize: 4 }, "RP3-SEED-56");
+  const evs56 = [];
+  for (let i = 0; i < 12; i++) {
+    const ld = eng.getLegalDirections(st56.grid, st56.spec);
+    if (!ld.length) break;
+    const d = ld[i % ld.length];
+    eng.stepGameState(st56, d);
+    evs56.push({ t: "move", d });
+  }
+  const desc56 = eng.finalizeRunDescriptor(eng.createRunDescriptor({ mode: "normal", boardSize: 4, seed: "RP3-SEED-56", events: evs56 }), st56);
+  const tl56 = rpStudio.buildTimeline(desc56);
+  const rp3 = rpStudio.analyzeFullReplayV3(tl56, { maxSamples: 12 });
+  assert.ok(rp3 && rp3.totalChecked >= 4 && rp3.autoReport && rp3.evalCurve.length >= 2);
+  assert.ok(rpStudio.renderEvalAndRiskCurvesSvg(rp3.evalCurve, rp3.riskCurve).includes("<svg"));
+  const wi56 = rpStudio.simulateWhatIfBranch(sampleGrid, 2, 5);
+  assert.equal(wi56.ok, true);
+  assert.ok(rpStudio.encodeKeyClip(tl56, 0, 5).length > 4);
+
+  const acad3 = require("../js/academy_v3.js");
+  const skLow = acad3.computeEightDimSkillModel(sampleRuns.slice(0, 1));
+  assert.equal(skLow.dimensions.length, 8);
+  assert.equal(skLow.measuredCount, 0, "Fewer than 3 samples MUST report insufficient_data (no fake precision!)");
+  const richRuns = Array.from({ length: 6 }, (_, i) => ({ ts: Date.now() - i * 86400000, mode: "normal", category: "ranked", assistUsed: false, score: 8000 + i * 2500, maxTile: i >= 3 ? 2048 : 512, moves: 420 + i * 60, merges: 230 + i * 35, durationSec: 210, cornerPct: 86 + i, monoAvg: 78 + i }));
+  const skFull = acad3.computeEightDimSkillModel(richRuns, { trainingRecords: [{ kind: "endgame", solved: true }, { kind: "endgame", solved: true }, { kind: "endgame", solved: false }] });
+  assert.equal(skFull.measuredCount, 8, "With >=3 real samples, all 8 skill dimensions must compute cleanly");
+  const plan56 = acad3.buildPersonalizedTrainingPlan(skFull, rp3.autoReport.trainablePositions, []);
+  assert.ok(plan56.recommendations.length >= 1);
+  assert.equal(Object.keys(acad3.PUZZLE_RUSH_VARIANTS).length, 5);
+  const pr3 = acad3.createPuzzleRushSession("timed_5m", { difficulty: "beginner" });
+  assert.equal(pr3.secLeft, 300);
+  acad3.stepPuzzleRush(pr3, 2);
+  console.log(`[PASS] 56. Replay Studio 3.0 (6-Tier Quality/What-If) & Academy 3.0 (8-Dim Explainable Skill & 5-Mode Puzzle Rush) verified`);
+
+  // 57. Phase 5 Workshop 3.0 (Declarative Safety Guard, AI Auto-Playtest, Remix) & Player Growth 3.0 (Strict Metric Separation)
+  const ws3 = require("../js/workshop_v3.js");
+  assert.equal(ws3.validateDeclarativeRule({ mode: "normal", x: "<script>alert(1)</script>" }).valid, false, "Unsafe script in rule must be blocked");
+  const pt57 = ws3.autoPlaytestRuleSpec({ mode: "toroidal", topology: "toroidal", boardSize: 4, maxMoves: 40 }, { trials: 2 });
+  assert.equal(pt57.ok, true);
+  assert.equal(pt57.playable, true);
+  const rmx57 = ws3.createRemixDraft({ id: "wr3_1", author: "Alice", title: "Wrap 4x4", ruleSpec: { topology: "toroidal" } }, "Bob");
+  assert.equal(rmx57.parentId, "wr3_1");
+
+  const gr3 = require("../js/growth_v3.js");
+  const prof57 = gr3.buildUnifiedPlayerProfile({ runs: richRuns, expeditionRuns: [{ victory: true }], trainingRecords: [{ solved: true }], skillModel: skFull, achievementsCount: 14 });
+  assert.equal(prof57.strictSeparationGuarantee, true);
+  assert.ok(prof57.participation.xp > 0 && prof57.participation.level >= 1);
+  assert.ok(prof57.modeMastery.length >= 1 && prof57.weeklyReport.gamesPlayed === 6);
+  console.log(`[PASS] 57. Workshop 3.0 (Declarative Guard/AI Playtest avg=${pt57.avgScore}) & Growth 3.0 (Lv.${prof57.participation.level}, Strictly Separated) verified`);
+
+  // 58. Phase 6 UI/UX 3.0 (All 6 New Modules Syntax, SW Precache Parity & 6-Language i18n Alignment)
+  const m3Js = fs.readFileSync(path.join(projDir, "js", "mastery_ui.js"), "utf8");
+  const m3Attrs = [...new Set([
+    ...[...m3Js.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]).filter((k) => !k.includes("$")),
+    "m3_exp_modal_title", "m3_lab_modal_title", "m3_rp3_modal_title", "m3_pr3_modal_title", "m3_growth_modal_title",
+  ])];
+  assert.ok(m3Attrs.length >= 12, `Expected >=12 mastery_ui.js data-i18n keys, got ${m3Attrs.length}`);
+  for (const lg of expectedLangs) {
+    const dict = i18nMod.I18N_MAP[lg];
+    const missM3 = m3Attrs.filter((k) => !(k in dict) || !String(dict[k]).trim());
+    assert.equal(missM3.length, 0, `Lang ${lg} missing mastery_ui.js i18n keys: ${missM3.join(",")}`);
+  }
+  assert.equal(i18nMod.I18N_MAP.en.m3_btn_expedition, "Start Expedition");
+  assert.equal(i18nMod.I18N_MAP.zh.m3_btn_expedition, "开启远征 3.0");
+  assert.equal(i18nMod.I18N_MAP.ja.m3_btn_expedition, "遠征を開始");
+  assert.equal(i18nMod.I18N_MAP.ko.m3_btn_expedition, "원정 시작");
+  assert.equal(i18nMod.I18N_MAP.es.m3_btn_expedition, "Iniciar Expedición");
+  for (const mf of ["js/expedition.js", "js/ai_lab_v3.js", "js/academy_v3.js", "js/workshop_v3.js", "js/growth_v3.js", "js/mastery_ui.js"]) {
+    new Function(fs.readFileSync(path.join(projDir, mf), "utf8"));
+    assert.ok(swJs.includes(`/${mf}`), `sw.js must precache /${mf}`);
+    assert.ok(html.includes(`/${mf}?v=${verManifest.assetRev}`), `index.html must load /${mf}?v=${verManifest.assetRev}`);
+  }
+  console.log(`[PASS] 58. v3.0.0 Full 6-Lang i18n (${Object.keys(i18nMod.I18N_MAP.en).length}x6 keys, ${m3Attrs.length} mastery_ui DOM keys, 0 missing) & SW Precache verified`);
 }
 
 console.log("ALL_ENGINE_TESTS_PASSED");
