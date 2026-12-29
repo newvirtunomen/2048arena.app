@@ -1,4 +1,4 @@
-const CACHE_NAME = "game2048-static-v2.0.0-b190";
+const CACHE_NAME = "game2048-static-v2.0.1-b192";
 const STATIC_ASSETS = [
   "/",
   "/css/app.css",
@@ -14,6 +14,9 @@ const STATIC_ASSETS = [
   "/js/core.js",
   "/js/engine.js",
   "/js/storage_idb.js",
+  "/js/wasm_ai.js",
+  "/wasm/arena_engine.wasm",
+  "/wasm/arena_simd.wasm",
   "/js/ai.js",
   "/js/ntuple_pretrained.js",
   "/js/ntuple.js",

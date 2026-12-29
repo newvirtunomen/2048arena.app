@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>2048 Arena</title>
-  <link rel="stylesheet" href="/css/app.css?v=190" />
+  <link rel="stylesheet" href="/css/app.css?v=192" />
 </head>
 <body>
   <div id="a11yLiveRegion" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;"></div>
@@ -2442,20 +2442,21 @@
     </div>
   </div>
 
-  <script src="/js/core.js?v=190"></script>
-  <script src="/js/engine.js?v=190"></script>
-  <script src="/js/storage_idb.js?v=190"></script>
-  <script src="/js/ai.js?v=190"></script>
-  <script src="/js/ntuple_pretrained.js?v=190"></script>
-  <script src="/js/ntuple.js?v=190"></script>
-  <script src="/js/sound.js?v=190"></script>
-  <script src="/js/i18n.js?v=190"></script>
-  <script src="/js/art.js?v=190"></script>
-  <script src="/js/avatar.js?v=190"></script>
-  <script src="/js/quests.js?v=190"></script>
-  <script src="/js/training.js?v=190"></script>
-  <script src="/js/modes_ext.js?v=190"></script>
-  <script src="/js/ecosystem.js?v=190"></script>
+  <script src="/js/core.js?v=192"></script>
+  <script src="/js/engine.js?v=192"></script>
+  <script src="/js/storage_idb.js?v=192"></script>
+  <script src="/js/wasm_ai.js?v=192"></script>
+  <script src="/js/ai.js?v=192"></script>
+  <script src="/js/ntuple_pretrained.js?v=192"></script>
+  <script src="/js/ntuple.js?v=192"></script>
+  <script src="/js/sound.js?v=192"></script>
+  <script src="/js/i18n.js?v=192"></script>
+  <script src="/js/art.js?v=192"></script>
+  <script src="/js/avatar.js?v=192"></script>
+  <script src="/js/quests.js?v=192"></script>
+  <script src="/js/training.js?v=192"></script>
+  <script src="/js/modes_ext.js?v=192"></script>
+  <script src="/js/ecosystem.js?v=192"></script>
   <script>
     (() => {
       "use strict";
@@ -13017,7 +13018,7 @@
               elReplayAnalyzeBtn.disabled = true;
               elReplayAnalysisBox.style.display = "flex";
               elReplayAnalysisBox.innerHTML = `<div style="color:var(--text-muted);">${isEn ? "Analyzing replay in Web Worker..." : "正在 Web Worker 后台逐帧复盘诊断..."}</div>`;
-              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=190");
+              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=192");
               replayAnalyzeWorker.onmessage = (ev) => {
                 const m = ev.data || {};
                 if (m.type === "done" && m.kind === "replay_analyze") {
@@ -15899,8 +15900,39 @@
           }
         } else if (state.gameMode === "cube3d") {
           const c3 = extraState;
+          if (typeof c3.rotX !== "number") c3.rotX = -28;
+          if (typeof c3.rotY !== "number") c3.rotY = 34;
+          if (typeof c3.zSpread !== "number") c3.zSpread = 58;
+          if (!c3.viewMode) c3.viewMode = "orbit3d";
           const isEn3 = isEnUi();
           const names = isEn3 ? ["Bottom Z=1", "Middle Z=2", "Top Z=3"] : ["底层 Z=1", "中层 Z=2", "顶层 Z=3"];
+          const voxelBg = (v) => {
+            if (!v) return "";
+            const palette = {
+              2: "background:var(--t2-bg);color:var(--t2-fg);",
+              4: "background:var(--t4-bg);color:var(--t4-fg);",
+              8: "background:var(--t8-bg);color:var(--t8-fg);",
+              16: "background:var(--t16-bg);color:var(--t16-fg);",
+              32: "background:var(--t32-bg);color:var(--t32-fg);",
+              64: "background:var(--t64-bg);color:var(--t64-fg);",
+              128: "background:var(--t128-bg);color:var(--t128-fg);",
+              256: "background:var(--t256-bg);color:var(--t256-fg);",
+              512: "background:var(--t512-bg);color:var(--t512-fg);",
+              1024: "background:var(--t1024-bg);color:var(--t1024-fg);font-size:12px;",
+              2048: "background:var(--t2048-bg);color:var(--t2048-fg);font-size:12px;",
+            };
+            return palette[v] || "background:var(--t4096-bg);color:var(--t4096-fg);font-size:11px;";
+          };
+          const orbitPlanesHtml = [0, 1, 2].map((z) => {
+            const zOff = (z - 1) * c3.zSpread;
+            const cells = c3.cube[z].flat().map((v) =>
+              `<div class="cube3d-voxel${v > 0 ? " has-val" : ""}" style="${voxelBg(v)}">${v > 0 ? v : ""}</div>`
+            ).join("");
+            return `<div class="cube3d-plane" data-z-layer="${z}" style="transform:translateZ(${zOff}px);">
+              <span class="cube3d-plane-tag">Z=${z + 1}</span>
+              ${cells}
+            </div>`;
+          }).join("");
           const layersHtml = [2, 1, 0].map(z => {
             const filled = c3.cube[z].flat().filter(v => v > 0).length;
             return `<div class="mini-board-card cube3d-layer">
@@ -15911,15 +15943,80 @@
           elExtraStage.innerHTML = `<div class="cube3d-controls">
             <button class="btn" type="button" id="cubeUpZBtn">${isEn3 ? "↑ Merge Up Z (Q)" : "↑ 向上层合并 (Q)"}</button>
             <button class="btn" type="button" id="cubeDownZBtn">${isEn3 ? "↓ Merge Down Z (E)" : "↓ 向下层合并 (E)"}</button>
-            <button class="btn-sec" type="button" id="cubeTiltBtn">${c3.tilted ? (isEn3 ? "Flat View" : "平视视角") : (isEn3 ? "3D Tilt" : "3D 透视")}</button>
+            <button class="btn-sec" type="button" id="cubeTiltBtn">${c3.viewMode === "orbit3d" ? (isEn3 ? "Flat 3-Slice" : "三层平铺") : (isEn3 ? "3D Free Orbit" : "3D 自由透视")}</button>
           </div>
-          <div class="cube3d-wrap${c3.tilted ? " tilted" : ""}">${layersHtml}</div>
-          <div class="share-tip">${isEn3 ? "Arrows / WASD / Swipe move within layers · Press Q / E or buttons above to merge across Z-layers!" : "方向键 / WASD / 滑动控制层内 4 方向 · Q / E 或上方按钮沿 Z 轴跨 3 层立体合并！"}</div>
+          ${c3.viewMode === "orbit3d" ? `
+          <div class="cube3d-orbit-stage" id="cube3dOrbitStage" aria-label="Interactive 3D Cube">
+            <div class="cube3d-hud-bar">
+              <span>${isEn3 ? "Drag to rotate 360°" : "按住拖拽 360° 旋转视角"}</span>
+              <span id="cube3dAngleReadout">X:${Math.round(c3.rotX)}° Y:${Math.round(c3.rotY)}°</span>
+            </div>
+            <div class="cube3d-pivot" id="cube3dPivot" style="transform:rotateX(${c3.rotX}deg) rotateY(${c3.rotY}deg);">
+              ${orbitPlanesHtml}
+            </div>
+          </div>
+          <div class="cube3d-camera-bar">
+            <button class="btn-sec" type="button" data-cube-cam="-28,34" style="padding:3px 8px;font-size:11px;">${isEn3 ? "Isometric" : "等轴测"}</button>
+            <button class="btn-sec" type="button" data-cube-cam="-78,0" style="padding:3px 8px;font-size:11px;">${isEn3 ? "Top" : "俯视"}</button>
+            <button class="btn-sec" type="button" data-cube-cam="-12,0" style="padding:3px 8px;font-size:11px;">${isEn3 ? "Front" : "正视"}</button>
+            <button class="btn-sec" type="button" data-cube-cam="-18,80" style="padding:3px 8px;font-size:11px;">${isEn3 ? "Side" : "侧视"}</button>
+            <label style="display:inline-flex;align-items:center;gap:4px;color:var(--text-muted);">${isEn3 ? "Spread" : "层距"}<input id="cubeSpreadSlider" type="range" min="28" max="104" value="${c3.zSpread}" style="width:76px;" /></label>
+          </div>` : `<div class="cube3d-wrap">${layersHtml}</div>`}
+          <div class="share-tip">${isEn3 ? "Arrows / WASD move within layers · Q / E merge across Z-layers · Drag the 3D cube to orbit freely!" : "方向键 / WASD 控制层内 4 方向 · Q / E 沿 Z 轴跨 3 层合并 · 直接拖拽立体棋盘自由旋转视角！"}</div>
           ${state.gameOver ? `<div style="display:flex;justify-content:center;margin-top:8px;"><button class="btn" id="cubeAgainBtn" type="button">${isEn3 ? "Play 3D Cube Again" : "再来一局三维立体"}</button></div>` : ""}`;
           c3.prevCube = c3.cube.map(layer => layer.map(r => r.slice()));
           document.getElementById("cubeUpZBtn").addEventListener("click", () => { sound.unlock(); executeExtraStageMove(4); });
           document.getElementById("cubeDownZBtn").addEventListener("click", () => { sound.unlock(); executeExtraStageMove(5); });
-          document.getElementById("cubeTiltBtn").addEventListener("click", () => { c3.tilted = !c3.tilted; renderExtraStage(); });
+          document.getElementById("cubeTiltBtn").addEventListener("click", () => { c3.viewMode = c3.viewMode === "orbit3d" ? "flat" : "orbit3d"; renderExtraStage(); });
+          const orbitStage = document.getElementById("cube3dOrbitStage");
+          const pivotEl = document.getElementById("cube3dPivot");
+          const readoutEl = document.getElementById("cube3dAngleReadout");
+          if (orbitStage && pivotEl) {
+            let dragging = false, lastX = 0, lastY = 0;
+            const applyCam = () => {
+              pivotEl.style.transform = `rotateX(${c3.rotX}deg) rotateY(${c3.rotY}deg)`;
+              if (readoutEl) readoutEl.textContent = `X:${Math.round(c3.rotX)}° Y:${Math.round(c3.rotY)}°`;
+            };
+            orbitStage.addEventListener("pointerdown", (ev) => {
+              ev.stopPropagation();
+              dragging = true;
+              lastX = ev.clientX;
+              lastY = ev.clientY;
+              try { orbitStage.setPointerCapture(ev.pointerId); } catch {}
+            });
+            orbitStage.addEventListener("pointermove", (ev) => {
+              if (!dragging) return;
+              ev.stopPropagation();
+              const dx = ev.clientX - lastX;
+              const dy = ev.clientY - lastY;
+              lastX = ev.clientX;
+              lastY = ev.clientY;
+              c3.rotY = ((c3.rotY + dx * 0.65) % 360);
+              c3.rotX = Math.max(-84, Math.min(84, c3.rotX - dy * 0.5));
+              applyCam();
+            });
+            const endDrag = (ev) => { if (dragging) { ev.stopPropagation(); dragging = false; } };
+            orbitStage.addEventListener("pointerup", endDrag);
+            orbitStage.addEventListener("pointercancel", endDrag);
+            elExtraStage.querySelectorAll("[data-cube-cam]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const [rx, ry] = btn.getAttribute("data-cube-cam").split(",").map(Number);
+                c3.rotX = rx;
+                c3.rotY = ry;
+                applyCam();
+              });
+            });
+            const spSlider = document.getElementById("cubeSpreadSlider");
+            if (spSlider) {
+              spSlider.addEventListener("input", () => {
+                c3.zSpread = Number(spSlider.value || 58);
+                pivotEl.querySelectorAll("[data-z-layer]").forEach((pl) => {
+                  const z = Number(pl.getAttribute("data-z-layer"));
+                  pl.style.transform = `translateZ(${(z - 1) * c3.zSpread}px)`;
+                });
+              });
+            }
+          }
           const caBtn = document.getElementById("cubeAgainBtn");
           if (caBtn) caBtn.addEventListener("click", () => resetGame());
         }
@@ -17140,7 +17237,7 @@
         // Prefer dedicated Web Worker for zero main-thread jank
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=190");
+            labWorker = new Worker("/js/ai_worker.js?v=192");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeArenaJobId) return;
@@ -17308,7 +17405,7 @@
 
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=190");
+            labWorker = new Worker("/js/ai_worker.js?v=192");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSolverJobId) return;
@@ -17513,7 +17610,7 @@
           const evoSeed = "evo-" + Date.now().toString(36).slice(-5);
           if (stEl) stEl.textContent = isEn ? `Starting 2-generation evolution on seed ${evoSeed}...` : `正在基于固定种子 ${evoSeed} 启动 2 代遗传自动进化...`;
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=190");
+            labWorker = new Worker("/js/ai_worker.js?v=192");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeEvolveJobId) return;
@@ -18708,7 +18805,7 @@
             card.innerHTML = `<strong>🤖 ${isEn ? `AI running exact seed "${escapeHtml(seedStr)}"...` : `AI 正在后台跑同一种子「${escapeHtml(seedStr)}」...`}</strong>`;
           }
           try {
-            seedAiWorker = new Worker("/js/ai_worker.js?v=190");
+            seedAiWorker = new Worker("/js/ai_worker.js?v=192");
             seedAiWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSeedAiJobId) return;
@@ -19264,7 +19361,7 @@
           const jobId = ++ecoJobSeq;
           try {
             if (ecoWorker) { try { ecoWorker.terminate(); } catch {} }
-            ecoWorker = new Worker("/js/ai_worker.js?v=190");
+            ecoWorker = new Worker("/js/ai_worker.js?v=192");
             ecoWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== jobId) return;

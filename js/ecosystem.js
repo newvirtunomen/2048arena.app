@@ -466,10 +466,12 @@
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;">
         <button class="btn-sec" id="ntLoadOfficialBtn" type="button" data-i18n="eco_nt_load_official" style="padding:4px 9px;font-size:11.5px;">${esc(T("eco_nt_load_official"))}</button>
+        <button class="btn" id="ntLoadPro120kBtn" type="button" style="padding:4px 9px;font-size:11.5px;">🚀 Pro-5Tuple 120k (4096/8192)</button>
         <button class="btn-sec" id="ntSaveIdbBtn" type="button" data-i18n="eco_nt_save_idb" style="padding:4px 9px;font-size:11.5px;">${esc(T("eco_nt_save_idb"))}</button>
         <button class="btn-sec" id="ntExportBtn" type="button" data-i18n="eco_nt_export_sparse" style="padding:4px 8px;font-size:11px;">${esc(T("eco_nt_export_sparse"))}</button>
         <label class="btn-sec" style="padding:4px 8px;font-size:11px;cursor:pointer;"><span data-i18n="eco_nt_import_sparse">${esc(T("eco_nt_import_sparse"))}</span><input type="file" id="ntImportInput" accept=".json,application/json" style="display:none;" /></label>
       </div>
+      <div id="wasmStatusBadge" class="share-tip" style="text-align:left;font-family:monospace;font-size:11px;"></div>
       <div class="share-tip" id="ntStatusLine" style="text-align:left;min-height:15px;"></div>
       <div id="ntCurveSvgWrap" style="width:100%;min-height:95px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);padding:7px;"></div>
       <div id="ntSavedModelsList" style="display:flex;flex-direction:column;gap:4px;max-height:110px;overflow-y:auto;"></div>
@@ -686,16 +688,77 @@
       const pre = root.ARENA_NTUPLE_PRETRAINED;
       const net = new root.Game2048NTuple.NTupleTDNetwork({ arch: pre.arch || "standard_6x4", algo: pre.algo || "tc", stages: pre.stages || 1 });
       if (net.importSparseWeights(pre)) {
-        if (pre.officialCheckpoint && pre.officialCheckpoint.sparseRestored2Ply) net.validationSummary = pre.officialCheckpoint.sparseRestored2Ply;
+        if (pre.validationSummary) net.validationSummary = pre.validationSummary;
+        else if (pre.officialCheckpoint && pre.officialCheckpoint.sparseRestored2Ply) net.validationSummary = pre.officialCheckpoint.sparseRestored2Ply;
         root.Game2048NTuple.setSharedNTupleNet(net);
-        latestLosslessBundle = net.exportLosslessBundle("official_tc_1000", "Official Pretrained Standard-TC-1000");
+        latestLosslessBundle = net.exportLosslessBundle("official_tc_120k", `Official Pretrained (${pre.episodes} ep)`);
         syncNTupleStatsUI();
         document.getElementById("ntStatusLine").textContent = L(
-          `⭐ 已载入官方预训练模型（${pre.episodes} 局 TC · 独立验证集 2-ply 均分 ${net.validationSummary?.avgScore || "--"} · 2048率 ${net.validationSummary?.rate2048 || "--"}%）`,
-          `⭐ Loaded Official Pretrained (${pre.episodes} ep TC · Holdout 2-ply Avg ${net.validationSummary?.avgScore || "--"} · 2048: ${net.validationSummary?.rate2048 || "--"}%)`
+          `⭐ 已载入官方预训练模型（${pre.episodes} 局 TC · 独立验证集 2-ply 均分 ${net.validationSummary?.avgScore || "--"} · 2048率 ${net.validationSummary?.rate2048 || "--"}% · 4096率 ${net.validationSummary?.rate4096 || 0}%）`,
+          `⭐ Loaded Official Pretrained (${pre.episodes} ep TC · Holdout 2-ply Avg ${net.validationSummary?.avgScore || "--"} · 2048: ${net.validationSummary?.rate2048 || "--"}% · 4096: ${net.validationSummary?.rate4096 || 0}%)`
         );
       }
     });
+
+    // Lossless Pro-5Tuple 120k Binary Gzip Loader (/models/ntuple_pro5_120k.ntbin.gz)
+    document.getElementById("ntLoadPro120kBtn").addEventListener("click", async () => {
+      const status = document.getElementById("ntStatusLine");
+      if (!root.Game2048NTuple) return;
+      status.textContent = L("⏳ 正在下载并无损解压 Pro-5Tuple 120k 模型...", "⏳ Downloading & decompressing lossless Pro-5Tuple 120k model...");
+      try {
+        const resp = await fetch("/models/ntuple_pro5_120k.ntbin.gz");
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        let rawBuf = await resp.arrayBuffer();
+        const peek = new Uint8Array(rawBuf, 0, 2);
+        if (peek[0] === 0x1f && peek[1] === 0x8b && typeof DecompressionStream !== "undefined") {
+          const ds = new DecompressionStream("gzip");
+          rawBuf = await new Response(new Blob([rawBuf]).stream().pipeThrough(ds)).arrayBuffer();
+        }
+        const dv = new DataView(rawBuf);
+        const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+        if (magic !== "ARNT") throw new Error("Invalid ARNT binary header");
+        const metaLen = dv.getUint32(4, true);
+        const metaJson = new TextDecoder().decode(new Uint8Array(rawBuf, 8, metaLen));
+        const meta = JSON.parse(metaJson);
+        const tables = [];
+        let off = 8 + metaLen;
+        for (const len of meta.tableLengths) {
+          const byteLen = len * 4;
+          tables.push(new Float32Array(rawBuf.slice(off, off + byteLen)));
+          off += byteLen;
+        }
+        const bundle = Object.assign({}, meta, { tables });
+        const net = new root.Game2048NTuple.NTupleTDNetwork({ arch: meta.arch, algo: meta.algo, stages: meta.stages });
+        const imp = net.importLosslessBundle(bundle);
+        if (!imp.ok) throw new Error(imp.error || "Checksum failed");
+        root.Game2048NTuple.setSharedNTupleNet(net);
+        latestLosslessBundle = bundle;
+        if (Store()) Store().saveNTupleModel(bundle).then(renderSavedNTupleModels).catch(() => {});
+        syncNTupleStatsUI();
+        const v = meta.validationSummary || {};
+        status.textContent = L(
+          `🚀 已无损加载 Pro-5Tuple (${meta.episodes} 局 · 校验 #${imp.checksum}) | 2-ply 均分 ${v.avgScore || "--"} · 2048率 ${v.rate2048 || "--"}% · 4096率 ${v.rate4096 || "--"}% · 8192率 ${v.rate8192 || 0}%`,
+          `🚀 Loaded Lossless Pro-5Tuple (${meta.episodes} ep · #${imp.checksum}) | 2-ply Avg ${v.avgScore || "--"} · 2048: ${v.rate2048 || "--"}% · 4096: ${v.rate4096 || "--"}% · 8192: ${v.rate8192 || 0}%`
+        );
+      } catch (err) {
+        status.textContent = `❌ ${String(err && err.message ? err.message : err)}`;
+      }
+    });
+
+    // Live WASM/SIMD Engine Status Badge
+    const updateWasmBadge = () => {
+      const badge = document.getElementById("wasmStatusBadge");
+      if (!badge) return;
+      const w = root.Game2048WasmAI;
+      if (w && w.isReady && w.isReady()) {
+        const st = w.getStatus();
+        badge.textContent = `⚡ WebAssembly Bitboard Engine: ACTIVE (${st.initElapsedMs}ms) · SIMD v128: ${st.simdReady ? "ENABLED" : "JS Fallback"}`;
+      } else {
+        badge.textContent = "⚙ Engine Backend: Pure JS Bitboard (WASM initializing...)";
+        if (w && typeof w.init === "function") w.init().then(() => { if (w.isReady()) updateWasmBadge(); }).catch(() => {});
+      }
+    };
+    updateWasmBadge();
 
     document.getElementById("ntSaveIdbBtn").addEventListener("click", async () => {
       if (!root.Game2048NTuple || !Store()) return;

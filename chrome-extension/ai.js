@@ -517,6 +517,20 @@
     }
 
     findBestMoveMaster(gridMatrix, opts = {}) {
+      const wasmMod = root.Game2048WasmAI;
+      if (
+        opts.useWasm !== false &&
+        wasmMod &&
+        wasmMod.isReady &&
+        wasmMod.isReady() &&
+        !opts.shouldCancel &&
+        !opts.maxNodes &&
+        Array.isArray(gridMatrix) &&
+        gridMatrix.length === 4
+      ) {
+        const wr = wasmMod.findBestMove(gridMatrix, Object.assign({ master: true }, opts));
+        if (wr && wr.bestDir >= 0) return wr;
+      }
       return this.findBestMove(gridMatrix, Object.assign({ master: true }, opts));
     }
 
@@ -863,9 +877,14 @@
     }
     const m = s.match(/^DNA-(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})$/);
     if (!m) return null;
-    return sanitizeAiDna({
-      wEmpty: Number(m[1]), wMono: Number(m[2]), wSmooth: Number(m[3]), wCorner: Number(m[4]), wMerge: Number(m[5]),
-    });
+    const clamp5 = (v) => Math.max(0, Math.min(200, Math.round(Number(v))));
+    return {
+      wEmpty: clamp5(m[1]),
+      wMono: clamp5(m[2]),
+      wSmooth: clamp5(m[3]),
+      wCorner: clamp5(m[4]),
+      wMerge: clamp5(m[5]),
+    };
   }
 
   function computeFeatureContributions(gridMatrix, rawDna) {

@@ -1,0 +1,131 @@
+{
+  "generatedAt": "2026-12-29T08:45:38.902Z",
+  "cpuCores": 16,
+  "validationSeeds": 30,
+  "models": [
+    {
+      "label": "Standard-6x4-TC-120k",
+      "arch": "standard_6x4",
+      "stages": 1,
+      "episodes": 120000,
+      "trainSec": 141.2,
+      "epPerSec": 850,
+      "sizeMB": 1.5,
+      "bestTrainScore": 166676,
+      "bestTrainTile": 8192,
+      "val1Ply": {
+        "seedsCount": 30,
+        "use2Ply": false,
+        "avgScore": 57933,
+        "medianScore": 59262,
+        "stdScore": 20746,
+        "maxScore": 101728,
+        "maxTile": 8192,
+        "rate1024": 100,
+        "rate2048": 93,
+        "rate4096": 70,
+        "rate8192": 3,
+        "avgMoves": 2704,
+        "elapsedMs": 184
+      },
+      "val2Ply": {
+        "seedsCount": 30,
+        "use2Ply": true,
+        "avgScore": 96717,
+        "medianScore": 80516,
+        "stdScore": 26993,
+        "maxScore": 147096,
+        "maxTile": 8192,
+        "rate1024": 100,
+        "rate2048": 100,
+        "rate4096": 97,
+        "rate8192": 40,
+        "avgMoves": 4237,
+        "elapsedMs": 8344
+      }
+    },
+    {
+      "label": "Pro-5Tuple-TC-120k",
+      "arch": "pro_5tuple",
+      "stages": 1,
+      "episodes": 120000,
+      "trainSec": 169.42,
+      "epPerSec": 708,
+      "sizeMB": 9,
+      "bestTrainScore": 168224,
+      "bestTrainTile": 8192,
+      "val1Ply": {
+        "seedsCount": 30,
+        "use2Ply": false,
+        "avgScore": 50100,
+        "medianScore": 50728,
+        "stdScore": 24039,
+        "maxScore": 88400,
+        "maxTile": 4096,
+        "rate1024": 97,
+        "rate2048": 83,
+        "rate4096": 53,
+        "rate8192": 0,
+        "avgMoves": 2405,
+        "elapsedMs": 201
+      },
+      "val2Ply": {
+        "seedsCount": 30,
+        "use2Ply": true,
+        "avgScore": 82915,
+        "medianScore": 79926,
+        "stdScore": 27654,
+        "maxScore": 147420,
+        "maxTile": 8192,
+        "rate1024": 100,
+        "rate2048": 100,
+        "rate4096": 87,
+        "rate8192": 23,
+        "avgMoves": 3722,
+        "elapsedMs": 7140
+      }
+    }
+  ],
+  "browserPretrainedBundle": {
+    "file": "js/ntuple_pretrained.js",
+    "sizeKB": 359.8,
+    "episodes": 120000,
+    "restored2Ply": {
+      "seedsCount": 30,
+      "use2Ply": true,
+      "avgScore": 57332,
+      "medianScore": 59198,
+      "stdScore": 17273,
+      "maxScore": 80504,
+      "maxTile": 4096,
+      "rate1024": 100,
+      "rate2048": 100,
+      "rate4096": 70,
+      "rate8192": 0,
+      "avgMoves": 2693,
+      "elapsedMs": 5198
+    }
+  },
+  "losslessProModel": {
+    "file": "models/ntuple_pro5_120k.ntbin.gz",
+    "rawMB": 9,
+    "gzipMB": 3.32,
+    "checksum": "74c376e2",
+    "episodes": 120000,
+    "val2Ply": {
+      "seedsCount": 30,
+      "use2Ply": true,
+      "avgScore": 82915,
+      "medianScore": 79926,
+      "stdScore": 27654,
+      "maxScore": 147420,
+      "maxTile": 8192,
+      "rate1024": 100,
+      "rate2048": 100,
+      "rate4096": 87,
+      "rate8192": 23,
+      "avgMoves": 3722,
+      "elapsedMs": 7140
+    }
+  }
+}

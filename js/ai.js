@@ -517,6 +517,20 @@
     }
 
     findBestMoveMaster(gridMatrix, opts = {}) {
+      const wasmMod = root.Game2048WasmAI;
+      if (
+        opts.useWasm !== false &&
+        wasmMod &&
+        wasmMod.isReady &&
+        wasmMod.isReady() &&
+        !opts.shouldCancel &&
+        !opts.maxNodes &&
+        Array.isArray(gridMatrix) &&
+        gridMatrix.length === 4
+      ) {
+        const wr = wasmMod.findBestMove(gridMatrix, Object.assign({ master: true }, opts));
+        if (wr && wr.bestDir >= 0) return wr;
+      }
       return this.findBestMove(gridMatrix, Object.assign({ master: true }, opts));
     }
 

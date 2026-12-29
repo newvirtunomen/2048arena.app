@@ -1,0 +1,35 @@
+{
+  "id": "nt_pro5_120k",
+  "name": "Pro 5-Tuple TC (120,000 ep · 4096/8192)",
+  "format": "arena2048-ntuple-lossless-v2",
+  "arch": "pro_5tuple",
+  "algo": "tc",
+  "stages": 1,
+  "episodes": 120000,
+  "bestTrainScore": 168224,
+  "bestTrainTile": 8192,
+  "validationSummary": {
+    "seedsCount": 30,
+    "use2Ply": true,
+    "avgScore": 82915,
+    "medianScore": 79926,
+    "stdScore": 27654,
+    "maxScore": 147420,
+    "maxTile": 8192,
+    "rate1024": 100,
+    "rate2048": 100,
+    "rate4096": 87,
+    "rate8192": 23,
+    "avgMoves": 3722,
+    "elapsedMs": 7140
+  },
+  "checksum": "74c376e2",
+  "tableLengths": [
+    1048576,
+    1048576,
+    65536,
+    65536,
+    65536,
+    65536
+  ]
+}

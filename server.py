@@ -1576,6 +1576,12 @@ def merge_profile_data(cloud, incoming):
 
 class GameHandler(SimpleHTTPRequestHandler):
     timeout = 15
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".wasm": "application/wasm",
+        ".bin": "application/octet-stream",
+        ".mjs": "application/javascript",
+    }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
@@ -1608,7 +1614,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         fa_rule = "frame-ancestors *" if is_embed else "frame-ancestors 'self'"
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; "
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; "
             "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; "
             "img-src 'self' data: blob: https://lh3.googleusercontent.com; worker-src 'self'; "
             "frame-src 'self' https://accounts.google.com/gsi/; "

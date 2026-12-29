@@ -239,6 +239,22 @@ async function main() {
       fs.copyFileSync(path.join(APP_DIR, "js", f), path.join(DIST_DIR, "js", f));
     }
   }
+  if (fs.existsSync(path.join(APP_DIR, "wasm"))) {
+    fs.mkdirSync(path.join(DIST_DIR, "wasm"), { recursive: true });
+    for (const f of fs.readdirSync(path.join(APP_DIR, "wasm"))) {
+      if (f.endsWith(".wasm")) {
+        fs.copyFileSync(path.join(APP_DIR, "wasm", f), path.join(DIST_DIR, "wasm", f));
+      }
+    }
+  }
+  if (fs.existsSync(path.join(APP_DIR, "models"))) {
+    fs.mkdirSync(path.join(DIST_DIR, "models"), { recursive: true });
+    for (const f of fs.readdirSync(path.join(APP_DIR, "models"))) {
+      if (f.endsWith(".bin") || f.endsWith(".json") || f.endsWith(".gz")) {
+        fs.copyFileSync(path.join(APP_DIR, "models", f), path.join(DIST_DIR, "models", f));
+      }
+    }
+  }
   console.log(`[OK] Prepared clean Capacitor webDir (${flavor}) in ${DIST_DIR}`);
 }
 

@@ -3994,6 +3994,110 @@
       transform: rotateX(16deg) rotateY(-10deg);
     }
 
+    /* Interactive 3D Free-Drag Perspective Orbit Stage (Zero-dependency GPU CSS 3D) */
+    .cube3d-orbit-stage {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      margin: 6px auto 8px;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 42%, rgba(226, 171, 39, 0.12), var(--bg-subtle) 72%);
+      border: 1px solid var(--border);
+      perspective: 920px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .cube3d-orbit-stage:active {
+      cursor: grabbing;
+    }
+
+    .cube3d-pivot {
+      position: relative;
+      width: 176px;
+      height: 176px;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .cube3d-plane {
+      position: absolute;
+      inset: 0;
+      padding: 7px;
+      border-radius: 13px;
+      background: rgba(169, 157, 144, 0.24);
+      border: 1.5px solid rgba(226, 171, 39, 0.45);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 6px;
+      transform-style: preserve-3d;
+      backface-visibility: visible;
+    }
+
+    .cube3d-plane-tag {
+      position: absolute;
+      top: -18px;
+      left: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+
+    .cube3d-voxel {
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 15px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-muted);
+      transition: transform 0.15s ease;
+    }
+
+    .cube3d-voxel.has-val {
+      transform: translateZ(8px);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .cube3d-hud-bar {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      z-index: 2;
+    }
+
+    .cube3d-camera-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      font-size: 11px;
+    }
+
     .cube3d-controls {
       display: flex;
       align-items: center;

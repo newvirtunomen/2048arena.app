@@ -933,11 +933,32 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
 
   // 46. Cross-Platform Module Hygiene, Zero Stale Cache-Bust & SW Precache Parity
   assert.ok(!html.includes("?v=181"), "index.html must have zero stale ?v=181 asset links");
-  for (const modFile of ["js/engine.js", "js/storage_idb.js", "js/ntuple_pretrained.js", "js/modes_ext.js", "js/ecosystem.js", "js/ai_worker.js"]) {
+  for (const modFile of ["js/engine.js", "js/storage_idb.js", "js/wasm_ai.js", "js/ntuple_pretrained.js", "js/modes_ext.js", "js/ecosystem.js", "js/ai_worker.js"]) {
     new Function(fs.readFileSync(path.join(projDir, modFile), "utf8"));
     assert.ok(swJs.includes(`/${modFile}`), `sw.js must precache /${modFile}`);
   }
+  assert.ok(swJs.includes("/wasm/arena_engine.wasm") && swJs.includes("/wasm/arena_simd.wasm"), "sw.js must precache WASM binaries");
   console.log("[PASS] 46. Cross-Platform Module Hygiene, Zero Stale Cache-Bust & SW Precache Parity verified");
+
+  // 47. Real WebAssembly Bitboard + SIMD v128 AI Engine Parity & Interactive 3D Orbit Cube Checks
+  const wasmAi = require("../js/wasm_ai.js");
+  const wInit = wasmAi.initSyncNode();
+  assert.equal(wInit.ok, true, "WASM arena_engine.wasm must initialize synchronously in Node");
+  assert.equal(wInit.simd, true, "WASM SIMD v128 arena_simd.wasm must validate and instantiate");
+  const sampleGrid = [[2, 2, 4, 8], [16, 16, 0, 4], [0, 0, 2, 2], [64, 32, 16, 8]];
+  for (let d = 0; d < 4; d++) {
+    const wMv = wasmAi.moveGrid(sampleGrid, d);
+    const jMv = core.moveMatrixPure(sampleGrid, d, "normal");
+    assert.deepEqual(wMv.grid, jMv.grid, `WASM move dir=${d} must match JS moveMatrixPure bit-for-bit`);
+    assert.equal(wMv.gained, jMv.gained, `WASM move_score dir=${d} must match JS gained`);
+  }
+  const wBest = wasmAi.findBestMove(sampleGrid, { master: true, depth: 2 });
+  assert.ok(wBest && wBest.bestDir >= 0 && wBest.bestDir <= 3 && wBest.nodes > 0 && wBest.backend === "wasm", "WASM Expectimax must return legal direction & real node count");
+  const dot = wasmAi.simdDot([1, 2, 3, 4, 5, 6, 7, 8], [2, 2, 2, 2, 1, 1, 1, 1]);
+  assert.ok(Math.abs(dot - 46) < 1e-4, `WASM SIMD v128 dot must equal 46, got ${dot}`);
+  assert.ok(html.includes("cube3dOrbitStage") && html.includes("cube3dPivot") && html.includes("cubeSpreadSlider"), "Interactive 3D free-drag perspective cube markup must exist in index.html");
+  assert.ok(appCss.includes(".cube3d-orbit-stage") && appCss.includes("preserve-3d"), "3D perspective CSS transforms must exist in css/app.css");
+  console.log(`[PASS] 47. WebAssembly Bitboard + SIMD v128 Engine (init=${wInit.initElapsedMs}ms, nodes=${wBest.nodes}) & Interactive 3D Orbit Cube verified`);
 }
 
 console.log("ALL_ENGINE_TESTS_PASSED");

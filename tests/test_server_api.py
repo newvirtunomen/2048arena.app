@@ -1478,6 +1478,17 @@ def run_tests():
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": gtok1})
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": gtok2})
                     print("[PASS] 62. Seed Challenge Leaderboard & Unified Community Content Hub (CRUD/Search/Like/128KB Guard) verified")
+
+                    # 63. WebAssembly & SIMD Static Binary Serving (application/wasm MIME & \0asm magic)
+                    with urllib.request.urlopen(f"{base}/wasm/arena_engine.wasm", timeout=5) as rw1:
+                        w_bytes1 = rw1.read()
+                        w_ct1 = rw1.headers.get("Content-Type", "")
+                        assert rw1.status == 200 and "application/wasm" in w_ct1 and w_bytes1[:4] == b"\x00asm", f"Bad WASM response: {w_ct1}"
+                    with urllib.request.urlopen(f"{base}/wasm/arena_simd.wasm", timeout=5) as rw2:
+                        w_bytes2 = rw2.read()
+                        w_ct2 = rw2.headers.get("Content-Type", "")
+                        assert rw2.status == 200 and "application/wasm" in w_ct2 and w_bytes2[:4] == b"\x00asm", f"Bad SIMD WASM response: {w_ct2}"
+                    print(f"[PASS] 63. WebAssembly & SIMD Static Binary Serving (application/wasm, {len(w_bytes1)}B + {len(w_bytes2)}B) verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb
