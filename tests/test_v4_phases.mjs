@@ -19,6 +19,8 @@ const EngineV4 = require(path.join(ROOT, "js/engine_v4.js"));
 const Nexus = require(path.join(ROOT, "js/nexus.js"));
 const DynamicWorlds = require(path.join(ROOT, "js/dynamic_worlds.js"));
 const Tactics = require(path.join(ROOT, "js/tactics.js"));
+const ExpV4 = require(path.join(ROOT, "js/expedition_v4.js"));
+const Campaign = require(path.join(ROOT, "js/campaign.js"));
 const Storage = require(path.join(ROOT, "js/storage_idb.js"));
 const AI = require(path.join(ROOT, "js/ai.js"));
 const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
@@ -418,6 +420,75 @@ test("Phase 4: Generalized Tactics AI Full Match Simulation, Non-Spoiling Specta
   assert.equal(spec.boards.length, 2);
   assert.equal(spec.rng, undefined);
   assert.equal(spec.rngPool, undefined);
+});
+
+// =========================================================================
+// PHASE 5: EXPEDITION 4.0 & CAMPAIGN 4.0 (6 REGIONS)
+// =========================================================================
+test("Phase 5: Expedition 4.0 (6 Roles, Active/Consumable Separation, Relic Evolution, Chained Events, Endless & Causal Analyzer)", () => {
+  assert.equal(ExpV4.EXPEDITION_ROLES.length, 6);
+  assert.equal(ExpV4.EFFECT_PIPELINE_ORDER.length, 7);
+  assert.equal(ExpV4.RELIC_EVOLUTIONS.length, 6);
+  assert.equal(ExpV4.CROSS_ARCHETYPE_SETS.length, 4);
+
+  const run = ExpV4.createExpeditionV4Run({ roleId: "engineer", seed: "EXP4-ENG-1" });
+  assert.equal(run.roleId, "engineer");
+  assert.ok(run.relics.includes("rel_chain_spark"));
+  // Enter first node, cast Active Skill & Consumable cleanly
+  const firstNodeId = Exp.getSelectableNodeIds(run)[0];
+  Exp.enterNode(run, firstNodeId);
+  if (run.status === "encounter") {
+    const skRes = ExpV4.castRoleActiveSkill(run);
+    assert.equal(skRes.ok, true);
+    run.consumables.push("cons_tempo_sand");
+    const consRes = ExpV4.useConsumable(run, "cons_tempo_sand");
+    assert.equal(consRes.ok, true);
+    assert.equal(consRes.movesAdded, 5);
+  }
+  // Relic upgrade & conditional evolution
+  run.gold = 120;
+  const up = ExpV4.upgradeOwnedRelic(run, "rel_chain_spark");
+  assert.equal(up.ok, true);
+  assert.equal(run.relicLevels.rel_chain_spark, 2);
+  run.evolutionProgress.multiMerges = 6;
+  const evos = ExpV4.checkAndTriggerRelicEvolutions(run);
+  assert.ok(evos.some((e) => e.evolvedId === "evo_plasma_arc"));
+
+  // Chained Event Arc unlocks hidden route & optional secret Final Boss
+  const c1 = ExpV4.resolveChainedEventOption(run, "chain_clockmaker_1", "fund_clockmaker");
+  assert.equal(c1.ok, true);
+  assert.equal(run.hiddenRouteUnlocked, true);
+  const c3 = ExpV4.resolveChainedEventOption(run, "chain_clockmaker_3", "accept_chronos");
+  assert.equal(c3.ok, true);
+  assert.equal(run.selectedFinalBoss, "boss_chronos_architect");
+
+  // Endless mechanical escalation
+  run.status = "victory";
+  const endRes = ExpV4.enterEndlessLoop(run);
+  assert.equal(endRes.ok, true);
+  assert.equal(endRes.endlessLoop, 1);
+  assert.ok(endRes.activeModifiers.length >= 1);
+
+  // Causal Build Analyzer with Wilson CI & survival-bias disclaimer
+  const report = ExpV4.analyzeExpeditionBuilds([
+    { status: "victory", archetype: "chain", relics: ["rel_chain_spark", "rel_space_buffer"], telemetry: { relicTriggers: { rel_chain_spark: 12 }, relicScoreContrib: { rel_chain_spark: 900 } } },
+    { status: "defeat", archetype: "space", relics: ["rel_space_buffer"], failureCause: "deadlock", telemetry: { relicTriggers: { rel_space_buffer: 4 }, relicScoreContrib: { rel_space_buffer: 200 } } },
+  ]);
+  assert.equal(report.sampleSize, 2);
+  assert.ok(report.epistemicNote.includes("survival bias"));
+});
+
+test("Phase 5: Campaign 4.0 6-Region Strategic World preserves legacy IDs & progressive intro", () => {
+  assert.equal(Campaign.CHAPTERS.length, 6);
+  assert.equal(Campaign.ALL_LEVELS.length, 24);
+  const expectedRegions = ["foundations", "frozen_realm", "gravity_lab", "nexus_network", "tactical_citadel", "singularity"];
+  assert.deepEqual(Campaign.CHAPTERS.map((c) => c.regionId), expectedRegions);
+  // Stage 1 is pure Foundations Classic 4x4 (no complex rules dumped on Stage 1!)
+  assert.equal(Campaign.ALL_LEVELS[0].mode, "normal");
+  assert.equal(Campaign.ALL_LEVELS[0].id, "c1_1");
+  // Legacy c1_1..c5_4 IDs remain intact
+  assert.ok(Campaign.ALL_LEVELS.some((l) => l.id === "c5_4"));
+  assert.ok(Campaign.ALL_LEVELS.some((l) => l.id === "c6_4" && l.isBoss));
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);

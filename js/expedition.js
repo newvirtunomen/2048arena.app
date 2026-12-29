@@ -600,7 +600,8 @@
     // Apply encounter-start relics & curses
     maxMoves += countRelic(run, "rel_space_buffer") * 3;
     if (countRelic(run, "rel_risk_pure2")) maxMoves += 2;
-    if (countRelic(run, "rel_risk_tightrope")) maxMoves -= 2;
+    if (countRelic(run, "rel_risk_glass_cannon")) maxMoves += 4;
+    if (countRelic(run, "rel_risk_tightrope")) maxMoves -= 1;
     if ((isElite || isBoss) && countRelic(run, "rel_rule_time_dilation")) maxMoves += 7;
     if (!isElite && !isBoss && countRelic(run, "curse_rusty_hinge")) maxMoves -= 3;
     maxMoves = Math.max(16, maxMoves);
@@ -981,23 +982,30 @@
       const mxCount = enc.grid.flat().filter((v) => v === maxTile).length;
       if (mxCount === 1 && maxTile >= 32) mult += 0.16;
     }
-    if (countRelic(run, "rel_high_decree") && maxMerged >= 32) {
+    if (countRelic(run, "rel_high_decree") && maxMerged >= 16) {
       const dc = countRelic(run, "rel_high_decree");
-      mult += 0.26 * dc;
-      energyGain += 2 * dc;
-      if (maxTile >= 64 && !enc.decree64BonusUsed) { enc.decree64BonusUsed = true; enc.maxMoves += 4; }
+      mult += (maxMerged >= 32 ? 0.32 : 0.16) * dc;
+      energyGain += (maxMerged >= 32 ? 2 : 1) * dc;
+      if (maxTile >= 64 && !enc.decree64BonusUsed) { enc.decree64BonusUsed = true; enc.maxMoves += 5; }
     }
-    if (countRelic(run, "rel_high_crown") && maxMerged >= 128) mult += 0.40;
+    if (countRelic(run, "rel_high_crown") && maxMerged >= 128) mult += 0.45;
     if (merges >= 2 && countRelic(run, "rel_chain_supernova")) {
       energyGain = Math.max(1, energyGain) * 2;
       mult += 0.25;
     }
     if (countRelic(run, "rel_res_reserve")) mult += Math.min(0.35, Math.floor(run.gold / 25) * 0.05);
-    if (countRelic(run, "rel_risk_glass_cannon")) mult += 0.35;
-    if (countRelic(run, "rel_risk_tightrope")) mult += 0.28;
+    if (countRelic(run, "rel_risk_glass_cannon")) mult += 0.45;
+    if (countRelic(run, "rel_risk_tightrope")) {
+      mult += 0.34;
+      if (maxMerged >= 32 && (enc.tightropeRefills || 0) < 2) { enc.tightropeRefills = (enc.tightropeRefills || 0) + 1; enc.maxMoves += 2; }
+    }
     if (countRelic(run, "rel_risk_adrenaline")) {
-      if (empties <= 4) mult += 0.40;
-      else if (empties >= 10) mult = Math.max(0.5, mult - 0.10);
+      if (empties <= 6) mult += 0.40;
+      if (empties <= 5 && merges > 0) {
+        energyGain += 1;
+        if (!enc.adrenalineSurgeUsed && maxTile >= 64) { enc.adrenalineSurgeUsed = true; enc.maxMoves += 3; }
+      }
+      else if (empties >= 11) mult = Math.max(0.5, mult - 0.10);
     }
     if ((enc.type === "elite" || enc.type === "boss") && countRelic(run, "rel_risk_blood_dice")) mult += 0.32;
     if (countRelic(run, "rel_res_magnet") && forged8From4 && enc.relicGoldCaps.magnet < 18) {
