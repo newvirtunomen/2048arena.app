@@ -23,6 +23,7 @@ const ExpV4 = require(path.join(ROOT, "js/expedition_v4.js"));
 const Campaign = require(path.join(ROOT, "js/campaign.js"));
 const Foundry = require(path.join(ROOT, "js/puzzle_foundry.js"));
 const ARL = require(path.join(ROOT, "js/arl.js"));
+const Lab4 = require(path.join(ROOT, "js/ai_lab_v4.js"));
 const Storage = require(path.join(ROOT, "js/storage_idb.js"));
 const AI = require(path.join(ROOT, "js/ai.js"));
 const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
@@ -570,6 +571,84 @@ test("Phase 6: Arena Rule Language (ARL 4.0) Security Sandbox, Cycle Rejection, 
   assert.equal(evalRes.loopFree, true);
   assert.equal(evalRes.resourceBalanced, true);
   assert.ok(evalRes.humanFunDisclaimer.includes("Human playtest"));
+});
+
+// =========================================================================
+// PHASE 7: AI LAB 4.0 (TRAINING STUDIO, MODEL REGISTRY, EVOLUTION, STRATEGY, GENERALIZED AI)
+// =========================================================================
+test("Phase 7: Training Studio (Pause/Resume/Cancel + Resource Release) & Safe Model Registry (Hash/Rollback/No-Code)", () => {
+  const sess = Lab4.createTrainingSession({ arch: "light_4x4", algorithm: "td_lambda", episodes: 10, lr: 0.1, lrSchedule: "cosine_anneal", seed: "TR4-UNIT" });
+  const s1 = Lab4.stepTrainingSession(sess, 4);
+  assert.equal(s1.ok, true);
+  assert.equal(sess.completedEpisodes, 4);
+  assert.equal(Lab4.pauseTrainingSession(sess), true);
+  assert.equal(Lab4.stepTrainingSession(sess, 2).ok, false, "Paused training MUST NOT advance");
+  assert.equal(Lab4.resumeTrainingSession(sess), true);
+  Lab4.stepTrainingSession(sess, 6);
+  assert.equal(sess.status, "completed");
+
+  // Register model -> export -> safe re-import -> tamper rejection -> code injection rejection -> clone + rollback
+  const reg = Lab4.createModelRegistry();
+  const r1 = reg.registerFromSession(sess, { name: "Light TD-Lambda v1" });
+  assert.equal(r1.ok, true);
+  assert.ok(r1.model.modelHash && r1.model.trainSeedRange !== r1.model.testSeedRange);
+
+  const exported = reg.exportModelSafeJson(r1.model.id);
+  const reg2 = Lab4.createModelRegistry();
+  assert.equal(reg2.importModelSafeJson(exported).ok, true);
+
+  // Tamper weights must fail integrity hash!
+  const tampered = exported.replace(`"episodes":10`, `"episodes":9999`);
+  assert.equal(reg2.importModelSafeJson(tampered).ok, false);
+  // Executable code token must be rejected!
+  assert.equal(reg2.importModelSafeJson(`{"model":{"id":"x","evil":"eval('1')"}}`).ok, false);
+
+  const cloned = reg.cloneModel(r1.model.id, "Light TD-Lambda v2");
+  assert.equal(cloned.ok, true);
+  const rb = reg.rollbackModel(cloned.model.id);
+  assert.equal(rb.ok, true);
+  assert.equal(rb.activeModel.id, r1.model.id);
+
+  // Cancel training frees heavy Float32 tables immediately
+  const cSess = Lab4.createTrainingSession({ arch: "light_4x4", episodes: 20 });
+  Lab4.cancelTrainingSession(cSess);
+  assert.equal(cSess.status, "cancelled");
+  assert.equal(cSess.net, null);
+  assert.equal(cSess.releasedResources, true);
+});
+
+test("Phase 7: Evolution Lab (GA & Bayesian UCB Held-Out Validation), Strategy Discovery, Generalized AI & Research Report", () => {
+  const ga = Lab4.runEvolutionExperiment({ method: "genetic", candidates: 4, trainGames: 2, valGames: 2, maxMoves: 45, seed: "EVO-GA-1" });
+  assert.equal(ga.ok, true);
+  assert.equal(ga.trainTestIsolated, true);
+  assert.ok(ga.champion && ga.champion.validation.avgScore >= 0);
+
+  const bo = Lab4.runEvolutionExperiment({ method: "bayesian_surrogate", candidates: 4, trainGames: 2, valGames: 2, maxMoves: 45, seed: "EVO-BO-1" });
+  assert.equal(bo.ok, true);
+  assert.ok(bo.champion.validation.avgScore >= 0);
+
+  // Strategy Discovery + Human vs AI Divergence
+  const frames = [
+    { grid: [[64, 32, 16, 8], [2, 4, 8, 16], [0, 0, 2, 0], [0, 0, 0, 0]], dir: -1, score: 400 },
+    { grid: [[64, 32, 16, 8], [2, 4, 8, 16], [2, 0, 0, 0], [0, 0, 0, 2]], dir: 2, score: 400 },
+  ];
+  const pat = Lab4.discoverStrategicPatterns(frames);
+  assert.equal(pat.sampleFrames, 2);
+  assert.ok(pat.epistemicNote.includes("NOT claimed"));
+  const cmp = Lab4.compareHumanVsAiDecisions(frames, "expectimax");
+  assert.equal(cmp.comparedMoves, 1);
+
+  // Generalized AI explicitly refuses running Classic 4x4 bitboard on Nexus / Tactics
+  const nx = Nexus.createNexusState({ presetId: "dual_conduit", seed: "GEN-NX-1" });
+  const bad = Lab4.chooseGeneralizedMove("expectimax_master", nx);
+  assert.equal(bad.unsupported, true);
+  const good = Lab4.chooseGeneralizedMove("generalized_nexus_ai", nx);
+  assert.equal(good.ok, true);
+  assert.equal(good.backend, "generalized_nexus_ai");
+
+  // Reproducible Research Report
+  const rep = Lab4.generateResearchReport({ hypothesis: "GA beats baseline on held-out seeds", sampleSize: 4, metrics: ga.champion.validation, seed: "EVO-GA-1" });
+  assert.ok(rep.markdown.includes("# 2048 Arena AI Research Report") && rep.report.trainTestIsolation === true);
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);
