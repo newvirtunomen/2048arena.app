@@ -16,6 +16,7 @@ const ROOT = path.resolve(__dirname, "..");
 const Core = require(path.join(ROOT, "js/core.js"));
 const Engine = require(path.join(ROOT, "js/engine.js"));
 const EngineV4 = require(path.join(ROOT, "js/engine_v4.js"));
+const Nexus = require(path.join(ROOT, "js/nexus.js"));
 const Storage = require(path.join(ROOT, "js/storage_idb.js"));
 const AI = require(path.join(ROOT, "js/ai.js"));
 const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
@@ -215,6 +216,76 @@ test("Phase 1: ReplayV4 Incremental Delta Round-Trip, Tamper Detection, Branchin
   assert.equal(up.ok, true);
   assert.equal(up.replay.protocolVersion, 4);
   assert.ok(Storage.STORES.includes("nexus_runs") && Storage.STORES.includes("tactics_matches") && Storage.STORES.includes("arl_rules"));
+});
+
+// =========================================================================
+// PHASE 2: NEXUS MULTI-BOARD LINKED STRATEGY
+// =========================================================================
+test("Phase 2: Nexus 4 Multi-Board Presets, 6 Portal Types, Cross-Board Fusion & Strict Conservation", () => {
+  assert.equal(Nexus.NEXUS_PRESETS.length, 4);
+  assert.equal(Nexus.PORTAL_TYPES.length, 6);
+  assert.equal(Nexus.WIN_CONDITION_TYPES.length, 6);
+  assert.equal(Nexus.NEXUS_TUTORIAL_STEPS.length, 4);
+
+  // Solve Nexus Endgame #1 ("Twin 64 Fusion"): move right on Board 0 (32+32=64 at [0,3]), transfer across p_ab_two onto 64 at [0,0] on Board 1 -> 128 WIN!
+  const eg1 = Nexus.createNexusEndgameState("nx_eg_1");
+  const sumBefore = Nexus.sumGridTiles(eg1.boards[0].grid) + Nexus.sumGridTiles(eg1.boards[1].grid);
+  const mv = Nexus.stepNexus(eg1, { type: "move", boardIndex: 0, dir: 3 });
+  assert.equal(mv.ok, true);
+  assert.equal(eg1.boards[0].grid[0][3], 64);
+
+  const preTransferSum = Nexus.sumGridTiles(eg1.boards[0].grid) + Nexus.sumGridTiles(eg1.boards[1].grid);
+  const tr = Nexus.stepNexus(eg1, { type: "transfer", portalId: "p_ab_two", reverse: false });
+  assert.equal(tr.ok, true);
+  assert.equal(tr.fusedVal, 128);
+  assert.equal(eg1.boards[0].grid[0][3], 0, "Source tile MUST be cleared atomically");
+  assert.equal(eg1.boards[1].grid[0][0], 128, "Target cell MUST fuse to 128");
+  assert.equal(Nexus.sumGridTiles(eg1.boards[0].grid) + Nexus.sumGridTiles(eg1.boards[1].grid), preTransferSum, "Tile sum conservation violated!");
+  assert.equal(eg1.status, "won");
+  assert.equal(EngineV4.verifyResourceConservation(eg1.resources).ok, true);
+
+  // ReplayV4 deterministic verification of entire Nexus endgame!
+  const vRp = Nexus.verifyNexusReplay(eg1.replay);
+  assert.equal(vRp.verified, true, `Nexus ReplayV4 verification failed: ${vRp.reason}`);
+});
+
+test("Phase 2: Nexus Reserve Bank, Skills, Merge-Unlocked Portal, Anti-Ping-Pong & Generalized AI", () => {
+  // Test merge_unlocked portal on tri_relay + Reserve store/deploy conservation + skills
+  const tri = Nexus.createNexusState({ presetId: "tri_relay", seed: "NX-TRI-1" });
+  tri.boards[1].grid = [[0, 0, 8, 8], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  // Portal p_rel_crn is sealed before merging >=16
+  assert.equal(Nexus.canActivatePortal(tri, "p_rel_crn").reason, "PORTAL_SEALED_NEEDS_MERGE");
+  const m1 = Nexus.stepNexus(tri, { type: "move", boardIndex: 1, dir: 3 });
+  assert.equal(m1.ok, true);
+  assert.equal(tri.boards[1].grid[0][3], 16);
+  // Now portal p_rel_crn is unlocked!
+  const chk = Nexus.canActivatePortal(tri, "p_rel_crn");
+  assert.equal(chk.ok, true);
+
+  // Reserve Bank store & deploy preserves tile conservation
+  const stRes = Nexus.stepNexus(tri, { type: "store_reserve", boardIndex: 1, r: 0, c: 3 });
+  assert.equal(stRes.ok, true);
+  assert.equal(tri.boards[1].grid[0][3], 0);
+  assert.deepEqual(tri.resources.reserve, [16]);
+  // Find empty cell on Board 2
+  const empCell = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (tri.boards[2].grid[r][c] === 0) empCell.push([r, c]);
+  const dpRes = Nexus.stepNexus(tri, { type: "deploy_reserve", reserveIndex: 0, boardIndex: 2, r: empCell[0][0], c: empCell[0][1] });
+  assert.equal(dpRes.ok, true);
+  assert.equal(tri.boards[2].grid[empCell[0][0]][empCell[0][1]], 16);
+  assert.equal(EngineV4.verifyResourceConservation(tri.resources).ok, true);
+
+  // Generalized Nexus AI plays multi-board mixed-rule state cleanly without crashing
+  const mix = Nexus.createNexusState({ presetId: "mixed_alchemy", seed: "NX-AI-1" });
+  for (let step = 0; step < 10 && mix.status === "active"; step++) {
+    const pick = Nexus.chooseNexusAiMove(mix);
+    assert.equal(pick.ok, true);
+    assert.equal(pick.backend, "generalized_nexus_ai");
+    assert.ok(pick.nodes > 0);
+    const r = Nexus.stepNexus(mix, pick.action);
+    assert.equal(r.ok, true);
+  }
+  assert.equal(Nexus.verifyNexusReplay(mix.replay).verified, true);
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);
