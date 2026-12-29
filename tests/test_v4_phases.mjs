@@ -443,6 +443,13 @@ test("Phase 5: Expedition 4.0 (6 Roles, Active/Consumable Separation, Relic Evol
   const firstNodeId = Exp.getSelectableNodeIds(run)[0];
   Exp.enterNode(run, firstNodeId);
   if (run.status === "encounter") {
+    // Safety guard: never allow venting on a 2-tile board (would cause self-deadlock!)
+    assert.equal(ExpV4.castRoleActiveSkill(run).error, "BOARD_TOO_SPARSE");
+    // Make 2 moves so board has >=3 tiles, then cast Active Skill & Consumable cleanly
+    for (let k = 0; k < 3; k++) {
+      for (let d = 0; d < 4; d++) { if (ExpV4.stepExpeditionV4Move(run, d).moved) break; }
+    }
+    run.energy = Math.max(run.energy, 6);
     const skRes = ExpV4.castRoleActiveSkill(run);
     assert.equal(skRes.ok, true);
     run.consumables.push("cons_tempo_sand");
@@ -715,6 +722,50 @@ test("Phase 8: Sample-Gated Fairness Research & Analytics 4.0 Personal Research 
   assert.ok(csv.includes("r1") && !csv.includes("r3"));
   const js = JSON.parse(Analytics4.exportAnalyticsJson(sampleRuns, { excludeAssistAndSandbox: true }));
   assert.equal(js.profile.sampleSize, 2);
+});
+
+// =========================================================================
+// PHASE 9: UI 4.0 WIRING, SW PRECACHING, 6-LANG I18N & ZERO-EVAL SECURITY
+// =========================================================================
+test("Phase 9: All 11 v4 Modules Wired in index.html & sw.js, 6-Lang i18n Complete, Hide Mode & Zero eval()", () => {
+  const v4Modules = [
+    "js/engine_v4.js", "js/nexus.js", "js/dynamic_worlds.js", "js/tactics.js",
+    "js/expedition_v4.js", "js/puzzle_foundry.js", "js/arl.js",
+    "js/ai_lab_v4.js", "js/arena_v4.js", "js/analytics_v4.js", "js/horizons_ui.js",
+  ];
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  for (const m of v4Modules) {
+    assert.ok(html.includes(`/${m}?v=`), `index.html missing <script> for ${m}`);
+    assert.ok(sw.includes(`"/${m}"`), `sw.js STATIC_ASSETS missing /${m}`);
+    const src = fs.readFileSync(path.join(ROOT, m), "utf8");
+    // Ensure no unquoted dynamic code execution anywhere in v4 runtime modules
+    assert.ok(!/(?<!["'])\beval\s*\(/.test(src), `Forbidden eval() call in ${m}`);
+    assert.ok(!/(?<!["'])\bnew\s+Function\s*\(/.test(src), `Forbidden new Function() call in ${m}`);
+  }
+
+  // Verify all h4_* keys exist across all 6 languages
+  const i18n = require(path.join(ROOT, "js/i18n.js"));
+  const h4Src = fs.readFileSync(path.join(ROOT, "js/horizons_ui.js"), "utf8");
+  const h4Keys = [...new Set([
+    ...[...h4Src.matchAll(/data-i18n="(h4_[a-zA-Z0-9_]+)"/g)].map((x) => x[1]),
+    ...[...h4Src.matchAll(/T\("(h4_[^"]+)"/g)].map((x) => x[1]),
+    ...[...h4Src.matchAll(/mk\([^,]+,\s*"(h4_[^"]+)"/g)].map((x) => x[1]),
+  ])];
+  assert.ok(h4Keys.length >= 24, `Expected >=24 h4_* keys, got ${h4Keys.length}`);
+  for (const lg of ["en", "zh", "zh-TW", "ja", "ko", "es"]) {
+    for (const k of h4Keys) {
+      assert.ok(i18n.I18N_MAP[lg] && String(i18n.I18N_MAP[lg][k] || "").trim().length > 0, `Missing ${lg}.${k}`);
+    }
+  }
+
+  // Play Hub hide mode registry check
+  const Reg = require(path.join(ROOT, "js/modes_registry.js"));
+  const allModes = Reg.queryModes({ includeHidden: true });
+  for (const id of ["nexus", "dynamic_worlds", "tactics", "expedition_v4", "puzzle_foundry"]) {
+    assert.ok(allModes.some((x) => x.id === id), `Mode registry missing ${id}`);
+  }
+  assert.equal(typeof Reg.toggleHideMode, "function");
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);

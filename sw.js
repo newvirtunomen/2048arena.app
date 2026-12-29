@@ -41,7 +41,18 @@ const STATIC_ASSETS = [
   "/js/academy_v3.js",
   "/js/workshop_v3.js",
   "/js/growth_v3.js",
-  "/js/mastery_ui.js"
+  "/js/mastery_ui.js",
+  "/js/engine_v4.js",
+  "/js/nexus.js",
+  "/js/dynamic_worlds.js",
+  "/js/tactics.js",
+  "/js/expedition_v4.js",
+  "/js/puzzle_foundry.js",
+  "/js/arl.js",
+  "/js/ai_lab_v4.js",
+  "/js/arena_v4.js",
+  "/js/analytics_v4.js",
+  "/js/horizons_ui.js"
 ];
 
 self.addEventListener("install", (event) => {

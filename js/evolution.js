@@ -263,6 +263,7 @@
   // =========================================================================
   let playCat = "all";
   let playFavOnly = false;
+  let playShowHidden = false;
   let playQuery = "";
 
   function renderPlayCatalogSection() {
@@ -277,13 +278,15 @@
     }
 
     const favs = new Set(Reg().getFavorites());
-    const modes = Reg().queryModes({ category: playCat, query: playQuery, favoritesOnly: playFavOnly });
+    const hiddenSet = new Set(typeof Reg().getHiddenModes === "function" ? Reg().getHiddenModes() : []);
+    const modes = Reg().queryModes({ category: playCat, query: playQuery, favoritesOnly: playFavOnly, includeHidden: playShowHidden });
     host.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
         <strong style="font-size:13px;" data-i18n="evo_play_hub_title">${esc(T("evo_play_hub_title", "Play Hub · 7 Categories"))}</strong>
-        <div style="display:flex;gap:5px;align-items:center;">
-          <input class="lb-input" id="evoPlaySearchIn" type="text" value="${esc(playQuery)}" placeholder="${esc(T("evo_play_search_ph", "Search 30+ modes..."))}" style="padding:4px 8px;font-size:11.5px;width:145px;" />
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+          <input class="lb-input" id="evoPlaySearchIn" type="text" value="${esc(playQuery)}" placeholder="${esc(T("evo_play_search_ph", "Search 30+ modes..."))}" style="padding:4px 8px;font-size:11.5px;width:140px;" />
           <button class="btn-sec" id="evoPlayFavToggle" type="button" style="padding:4px 8px;font-size:11px;${playFavOnly ? "border-color:var(--arena-gold);font-weight:800;" : ""}">★ ${favs.size}</button>
+          <button class="btn-sec" id="evoPlayHideToggle" type="button" style="padding:4px 8px;font-size:11px;${playShowHidden ? "border-color:var(--arena-gold);font-weight:800;" : ""}" title="Show/Hide hidden modes">👁 ${hiddenSet.size}</button>
           <button class="btn-sec" id="evoPlayCompareBtn" type="button" style="padding:4px 8px;font-size:11px;" data-i18n="evo_play_compare">${esc(T("evo_play_compare", "Compare"))}</button>
         </div>
       </div>
@@ -295,11 +298,14 @@
       <div id="evoPlayCompareBox" style="display:none;padding:8px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);font-size:11.5px;"></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:7px;max-height:310px;overflow-y:auto;">
         ${modes.map((m) => `
-          <div style="padding:8px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+          <div style="padding:8px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);display:flex;flex-direction:column;justify-content:space-between;gap:5px;${hiddenSet.has(m.id) ? "opacity:0.6;" : ""}">
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                 <strong style="font-size:12px;">${esc(isEn() ? m.titleEn : m.titleZh)}</strong>
-                <button type="button" data-fav-mode="${esc(m.id)}" style="background:none;border:none;cursor:pointer;font-size:13px;color:${favs.has(m.id) ? "#eab308" : "var(--text-muted)"};" aria-label="Favorite">${favs.has(m.id) ? "★" : "☆"}</button>
+                <div style="display:flex;gap:2px;align-items:center;">
+                  <button type="button" data-fav-mode="${esc(m.id)}" style="background:none;border:none;cursor:pointer;font-size:13px;color:${favs.has(m.id) ? "#eab308" : "var(--text-muted)"};" aria-label="Favorite">${favs.has(m.id) ? "★" : "☆"}</button>
+                  ${m.id !== "classic" ? `<button type="button" data-hide-mode="${esc(m.id)}" style="background:none;border:none;cursor:pointer;font-size:11px;color:var(--text-muted);" title="${hiddenSet.has(m.id) ? "Unhide mode" : "Hide mode"}" aria-label="Hide Mode">${hiddenSet.has(m.id) ? "👁" : "✕"}</button>` : ""}
+                </div>
               </div>
               <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${esc(isEn() ? m.descEn : m.descZh)}</div>
               <div style="font-size:10px;color:var(--text-muted);margin-top:3px;">${"★".repeat(m.difficulty)}${"☆".repeat(5 - m.difficulty)} · ~${m.estMin}m ${m.ranked ? "· Ranked" : ""}</div>
@@ -316,8 +322,13 @@
     const srch = document.getElementById("evoPlaySearchIn");
     if (srch) srch.oninput = () => { playQuery = srch.value; renderPlayCatalogSection(); };
     document.getElementById("evoPlayFavToggle").onclick = () => { playFavOnly = !playFavOnly; renderPlayCatalogSection(); };
+    const hideTog = document.getElementById("evoPlayHideToggle");
+    if (hideTog) hideTog.onclick = () => { playShowHidden = !playShowHidden; renderPlayCatalogSection(); };
     host.querySelectorAll("[data-fav-mode]").forEach((btn) => {
       btn.onclick = () => { Reg().toggleFavorite(btn.getAttribute("data-fav-mode")); renderPlayCatalogSection(); };
+    });
+    host.querySelectorAll("[data-hide-mode]").forEach((btn) => {
+      btn.onclick = () => { if (typeof Reg().toggleHideMode === "function") Reg().toggleHideMode(btn.getAttribute("data-hide-mode")); renderPlayCatalogSection(); };
     });
     host.querySelectorAll("[data-evo-launch]").forEach((btn) => {
       btn.onclick = () => launchModeById(btn.getAttribute("data-evo-launch"));
@@ -1286,6 +1297,11 @@
     if (l === "academy:endgames") return root.Game2048Ecosystem?.openAcademyModal?.("acadTabEndgames");
     if (l === "arena:pvp") return B()?.openModal?.("pvpModal");
     if (l === "arena:async") return root.Game2048EvolutionSwitch?.("arena");
+    if (l === "horizons:nexus") return root.Game2048HorizonsUI?.openNexusModal?.();
+    if (l === "horizons:dynamic_worlds") return root.Game2048HorizonsUI?.openDynamicWorldModal?.();
+    if (l === "horizons:tactics") return root.Game2048HorizonsUI?.openTacticsModal?.("vs_ai");
+    if (l === "horizons:expedition_v4") return root.Game2048HorizonsUI?.openExpeditionV4Modal?.();
+    if (l === "horizons:foundry") return root.Game2048HorizonsUI?.openFoundryModal?.();
     if (l.startsWith("strategic:")) {
       const sidMap = { cross_mask: "masked_cross", finite_deck: "finite_seq" };
       const rawSid = l.slice(10);

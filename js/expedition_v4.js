@@ -102,8 +102,8 @@
         nameZh: "动力泄压",
         energyCost: 4,
         cooldown: 4,
-        descEn: "Removes up to 2 tiles of value 2 from the board to reopen merge lanes.",
-        descZh: "清除棋盘上最多 2 枚数字 2 方块，瞬间疏通通道。",
+        descEn: "Removes up to 2 tiles of value 2 (never emptying board) and grants +2 encounter moves.",
+        descZh: "清除棋盘上最多 2 枚数字 2 方块（至少保留 2 块）并回复 +2 步数。",
       },
     },
     {
@@ -303,7 +303,22 @@
     if (run.skillCooldown > 0) return { ok: false, error: `COOLDOWN:${run.skillCooldown}` };
     if (run.energy < sk.energyCost) return { ok: false, error: `NEED_ENERGY:${sk.energyCost}` };
     const enc = run.activeEncounter;
-    if (sk.id === "act_transmute" && run.gold < 15) return { ok: false, error: "NEED_GOLD:15" };
+    const totalTiles = enc.grid.flat().filter((v) => v > 0).length;
+    if (sk.id === "act_blueprint_swap") {
+      if (totalTiles <= 2) return { ok: false, error: "BOARD_TOO_SPARSE" };
+      const hasSmall = enc.grid.flat().some((v) => v > 0 && v <= 4);
+      if (!hasSmall) return { ok: false, error: "NO_CLUTTER_TILE" };
+    }
+    if (sk.id === "act_transmute") {
+      if (run.gold < 15) return { ok: false, error: "NEED_GOLD:15" };
+      const hasTarget = enc.grid.flat().some((v) => v >= 4 && v <= 16);
+      if (!hasTarget) return { ok: false, error: "NO_TRANSMUTE_TARGET" };
+    }
+    if (sk.id === "act_overclock_vent") {
+      if (totalTiles <= 2) return { ok: false, error: "BOARD_TOO_SPARSE" };
+      const hasTwo = enc.grid.flat().some((v) => v === 2);
+      if (!hasTwo) return { ok: false, error: "NO_TWO_TILE" };
+    }
     if (sk.id === "act_liquidate" && run.gold < 25) return { ok: false, error: "NEED_GOLD:25" };
 
     run.energy -= sk.energyCost;
@@ -313,7 +328,7 @@
 
     let effect = {};
     if (sk.id === "act_blueprint_swap") {
-      // Clear single smallest clutter tile <=4 to restore spatial lane
+      // Clear single smallest clutter tile <=4 to restore spatial lane (never empties board)
       let pick = null, minV = 5;
       for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
         if (enc.grid[r][c] > 0 && enc.grid[r][c] < minV) { minV = enc.grid[r][c]; pick = [r, c]; }
@@ -330,11 +345,13 @@
       enc.maxMoves += 2;
       effect = { bonusMoves: 2 };
     } else if (sk.id === "act_overclock_vent") {
+      const maxRemovable = Math.min(2, Math.max(0, totalTiles - 2));
       let cleared = 0;
-      for (let r = 0; r < 4 && cleared < 2; r++) for (let c = 0; c < 4 && cleared < 2; c++) {
+      for (let r = 0; r < 4 && cleared < maxRemovable; r++) for (let c = 0; c < 4 && cleared < maxRemovable; c++) {
         if (enc.grid[r][c] === 2) { enc.grid[r][c] = 0; cleared++; }
       }
-      effect = { clearedTwos: cleared };
+      enc.maxMoves += 2;
+      effect = { clearedTwos: cleared, bonusMoves: 2 };
     } else if (sk.id === "act_liquidate") {
       run.gold -= 25;
       enc.maxMoves += 4;
