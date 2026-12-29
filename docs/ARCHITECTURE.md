@@ -1,55 +1,56 @@
-# 2048 Arena — Technical Architecture & Maintenance Guide (`v1.1.0`)
+# 2048 Arena v2.0.0 — Technical Architecture
 
-## 1. System Overview
-2048 Arena is intentionally engineered with **zero frontend bundler dependencies** and a **pure Python stdlib + SQLite backend**, keeping cold builds fast, security surface small, and long-term solo maintenance straightforward.
+## 1. Design Philosophy
+2048 Arena v2.0.0 (`Arena Evolution`) preserves a **zero-heavy-framework, lightweight modular architecture** across Web, PWA, Android (Capacitor API 36), Chrome Extension (MV3), and Embeddable Widget, backed by a single-process Python 3.12 stdlib `ThreadingHTTPServer` + SQLite WAL database.
 
-```text
-Web Browser / PWA (https://2048arena.app)        Android App (com.newvirtunom.arena2048)
-  └─ Service Worker (sw.js, offline cache)         └─ Capacitor 7 WebView (dist/ bundled offline)
-       │                                                │  (https://localhost -> NATIVE_API_ORIGIN)
-       └────────────────────────┬───────────────────────┘
-                                ▼ HTTPS (TLS 1.3)
-                  Cloudflare Global Edge + Tunnel
-                     (2048arena.app / CF-Connecting-IP)
-                                │
-                                ▼ http://127.0.0.1:8248
-                 RackNerd VPS — Python server.py
-                  ├─ SQLite WAL (game2048.db via db.py)
-                  │   ├─ telemetry_events, client_errors, security_logs
-                  │   ├─ workshop_levels (incl. rules_json)
-                  │   ├─ auth_sessions, ugc_reports, user_blocks
-                  │   └─ cloud_saves (6-slot optimistic concurrency)
-                  ├─ Atomic JSON stores (profiles.json, leaderboards, DMs, support)
-                  ├─ Content Moderation (moderation.py)
-                  └─ 24/7 Exhibition Spectate Bots (bots.py, explicitly labeled AI BOT)
+## 2. Single Source of Truth Versioning
+- Manifest: [version.json](../version.json) (`version: "2.0.0"`, `build: 200`, `assetRev: 200`, `ruleSchemaVersion: "2.0"`).
+- Synchronizer: [scripts/sync_version.mjs](../scripts/sync_version.mjs) updates `package.json`, `android/app/build.gradle`, `chrome-extension/manifest.json`, `sw.js`, `index.html`, `embed.html`, and `js/ai_worker.js`; `server.py` reads `version.json` at runtime; CI enforces `--check`.
+
+## 3. Frontend Modular Layering (`js/` + `wasm/` + `models/`)
+
+```mermaid
+flowchart TD
+  UI["index.html + css/app.css (6-Module Shell)"]
+  EVO["js/evolution.js (Home/Play/Arena/Academy/Lab/Workshop + Account Center)"]
+  ECO["js/ecosystem.js (AI Lab Panels, Social, Clubs, Themes, Seeds)"]
+  REG["js/modes_registry.js (33 Modes · 7 Categories)"]
+  ENG["js/engine.js + js/core.js (RuleSet v2, RunDescriptor, 7 Topologies)"]
+  REP["js/replay_studio.js (0.25x-8x, Curve, AI Diff, Share)"]
+  CAMP["js/campaign.js + js/training.js + js/modes_ext.js"]
+  AI["js/ai.js + js/wasm_ai.js + js/ntuple.js + js/coach.js + js/ai_worker.js"]
+  WASM["wasm/arena_engine.wasm + wasm/arena_simd.wasm"]
+  STOR["js/storage_idb.js (IndexedDB v2) + js/offline_sync.js"]
+  CHART["js/analytics_charts.js (Pure SVG + Formula Metrics)"]
+  I18N["js/i18n.js (825 Keys x 6 Languages)"]
+
+  UI --> EVO & ECO & I18N
+  EVO --> REG & CAMP & REP & CHART & STOR & AI
+  AI --> WASM & ENG
+  REP --> ENG & AI
+  STOR --> ENG
 ```
 
-## 2. Frontend Modular Architecture
-| File | Responsibility |
-|---|---|
-| `index.html` | 5-module Guest-First UI shell, game controller, lifecycle/offline hooks, Save Center Pro, Seed Studio, Ranked Hub, AI Lab UI |
-| `css/app.css` | Unified design tokens, 12 themes, Okabe-Ito colorblind mode, high-contrast & 0ms motion accessibility, responsive mobile/tablet/desktop layouts |
-| `js/core.js` | Pure UI-agnostic 2048 move/merge engine, Fibonacci & Wildcard/Obstacle rules, `Mulberry32` seeded PRNG, `SEQ-` spawn-order codec, tracked RNG cursor, board URL codec (shared by browser, Web Worker & Node unit tests) |
-| `js/ai.js` | Bitboard Expectimax, Expectimax Master (Transposition Table), Beam-Expectimax, Custom 5-weight AI DNA codec, true UCB1-MCTS, Greedy, Random, 4-dimension evaluator, multi-mode tactical solvers |
-| `js/ai_worker.js` | Dedicated Web Worker isolating heavy benchmarks, 2-Gen DNA evolution, replay post-mortems, Wilson-CI endgame solver & same-seed AI races off the UI thread |
-| `js/art.js` | Procedural infinite `16384+` tile art (WCAG AAA contrast checked), 24 Roguelike relics, 12 tactical items, 18 mode emblems & 6 rank crests |
-| `js/i18n.js` | Complete 6-language dictionary (`zh`, `zh-TW`, `en`, `ja`, `ko`, `es` — **670 keys × 6 languages, 0 missing**) |
-| `js/sound.js` | Zero-asset Web Audio API synthesizer (5 sound packs + master volume) |
-| `js/avatar.js` | 12 geometric vector avatars + XSS-safe renderer |
-| `js/quests.js` | Deterministic daily quest pool (12 quests) + 12 unlockable titles |
+### Module Inventory
+| Layer | Modules | Responsibility |
+|---|---|---|
+| **Core Deterministic Engine** | `js/core.js`, `js/engine.js` | Mulberry32 PRNG, 256-step `SEQ-`/`SEQR-`, RuleSet Schema v2.0, 9-stage pipeline, compatibility matrix, 7 strategic topologies, `RunDescriptor v1`, FNV-1a board hash, RNG snapshot/restore |
+| **AI & RL Stack** | `js/wasm_ai.js`, `wasm/arena_engine.wasm`, `wasm/arena_simd.wasm`, `js/ai.js`, `js/ntuple.js`, `js/ntuple_pretrained.js`, `models/ntuple_pro5_120k.ntbin.gz`, `js/coach.js`, `js/ai_worker.js` | 64-bit WASM Expectimax (32.6M NPS), 128-bit `v128` SIMD dot-product, 4 performance profiles (`Eco/Balanced/Performance/Research`), live & post-game AI Coach, 120k-episode N-Tuple RL (100% 2048 / up to 97% 4096 / 40% 8192 lossless), fair budgeted Web Worker benchmarks & AI DNA 2.0 |
+| **Learning & Modes** | `js/modes_registry.js`, `js/campaign.js`, `js/training.js`, `js/modes_ext.js`, `js/quests.js` | 33-mode 7-category Play Hub, 5-Chapter 20-Stage Campaign, 20 verified endgames (16 stochastic + 4 BFS optimal), 12 lessons, 12 drills, Roguelike 2.0, Tactical Items, WCAG 2.1 + Deuteranopia theme verifier |
+| **Replay, Storage & Analytics** | `js/replay_studio.js`, `js/storage_idb.js`, `js/offline_sync.js`, `js/analytics_charts.js` | 6-speed event replay, IndexedDB v2 (`10` object stores), offline mutation queue with `Idempotency-Key`, side-by-side cloud conflict diff, pure SVG charts & formula-based ability metrics |
+| **Presentation & i18n** | `css/app.css`, `js/art.js`, `js/avatar.js`, `js/sound.js`, `js/i18n.js`, `js/ecosystem.js`, `js/evolution.js` | Design tokens, geometric procedural 16384+ art, 3D CSS Orbit Cube, 6-module IA, 825×6 localization |
 
-## 3. Version Synchronization Map
-Whenever bumping a release (`vX.Y.Z` / `Build N`), update these synchronized points and run `npm test`:
-1. `android/app/build.gradle` (`versionCode`, `versionName`)
-2. `package.json` (`version`)
-3. `server.py` (`APP_VERSION`, `APP_VERSION_NAME`, `APP_VERSION_CODE`, `APP_BUILD_LABEL`, `DEFAULT_APP_RELEASE_NOTES`)
-4. `index.html` (`?v=N` query params, `NATIVE_APP_VERSION_CODE`, `NATIVE_APP_VERSION_NAME`, `APP_ANNOUNCEMENT`, header/gate/footer labels)
-5. `js/ai_worker.js` (`importScripts` `?v=N`)
-6. `sw.js` (`CACHE_NAME`)
-7. `privacy.html` & `terms.html` (version & effective date header)
-8. `scripts/build_apk.py` (`DEFAULT_RELEASE_NOTES`)
-9. `tests/test_engine.mjs` & `tests/test_server_api.py` (version assertions)
+## 4. Backend & Database Architecture (`server.py` + `db.py`)
+- **SQLite WAL** (`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON`) with explicit `schema_migrations` (`v1`–`v6`):
+  - `v1`: Core auth identities, sessions, telemetry, errors, cloud saves, workshop, moderation, issue inbox.
+  - `v2`: Seasons, tournaments, clubs, follows, ratings, bookmarks, AI experiments.
+  - `v3`: `glicko_ratings`, `verified_replays`, `anomaly_audits`, `series_matches`, `idempotency_keys`.
+  - `v4`: `community_items`, `seed_leaderboard`, `club_applications`, `club_announcements`, JSON→SQLite mirror tables.
+  - `v5`: `glicko_history`, `async_challenges`, `cup_configs`, `match_tokens`, `appeals`, `puzzle_rush_scores`.
+  - `v6`: `notifications`, `user_privacy`, `feature_flags`, `auth_sessions.device_label`, `telemetry_events.is_bot`.
+- **Cross-Language Determinism**: `db.py` implements an exact Python Mulberry32 PRNG + 2048 step engine matching `js/engine.js` bit-for-bit (pick empty cell first, draw 2/4 value second) for server-authoritative `POST /api/replay/verify`.
 
-## 4. Dual Android Distribution Flavors
-- **`direct` Flavor** (`python scripts/build_apk.py --flavor direct`): Official website APK with in-app update checks and voluntary support channels.
-- **`playStore` Flavor** (`python scripts/build_apk.py --flavor playStore --aab`): Strictly compliant Google Play AAB — build-time strips `#tipModal`, `#appUpdateBanner`, external payment/APK URLs, and `wechat-tip.jpg`; omits unmoderated public Plaza; bundles offline `privacy.html`, `terms.html`, and `license.html`; runs automated post-build policy + 16 KB alignment + `jarsigner` signature verification.
+## 5. Cross-Platform Packaging
+- **Web / PWA**: Served by `server.py` behind Cloudflare Tunnel (`2048arena.app`), offline precache managed by `sw.js` (`game2048-static-v2.0.0-b200`).
+- **Android (Capacitor API 36)**: `scripts/build_android_assets.mjs` bundles all static web/JS/CSS/WASM/model assets into `dist/`, with strict channel separation (`direct` APK vs `playStore` AAB stripping external tipping & APK self-updater).
+- **Chrome Extension (MV3)** & **Embed (`/embed`)**: Share `core.js`, `wasm_ai.js`, and `ai.js` with strict CSP framing rules.

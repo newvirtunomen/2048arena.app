@@ -1,42 +1,47 @@
 # Changelog — 2048 Arena
 
-All notable changes follow the 4-part granular versioning scheme:
-`v<Major>.<Stage>.<Iteration> (Build <MonotonicVersionCode>)`
+All notable changes follow the single-source version manifest (`version.json`):
+`v<Major>.<Minor>.<Patch> (Build <MonotonicVersionCode>)`
+
+## v2.0.0 — Arena Evolution (Build 200) — 2026-12-29
+**Full Platform Evolution: 6-Module IA, Engine 2.0, WASM+SIMD AI, 120k N-Tuple 4096/8192, Campaign, Puzzle Rush, Async Ghost Duels & Data Center 2.0**
+
+### Architecture, Versioning & Engine 2.0
+- Added Single Source of Truth `version.json` (`2.0.0 / Build 200`) + `scripts/sync_version.mjs` (`--check` integrated into GitHub Actions CI & unit tests) synchronizing Web, PWA, Server, Android Gradle, and Chrome Extension manifests automatically.
+- Built modular Unified Composable Rule Engine (`js/engine.js`): `RuleSet Schema v2.0`, 9-stage `RULE_EXECUTION_PIPELINE`, compatibility conflict matrix, cross-platform FNV-1a `computeBoardHash`, `exportRngSnapshot` / `restoreRngSnapshot`, versioned `RunDescriptor v1`, and 7 distinct strategic topologies (`Threes!`, `Hex 6-Dir`, `Toroidal`, `Portal`, `Cross Mask`, `Finite Deck`, `Multi-Stage`, `Pure Logic`).
+- Built Full-Featured Replay Studio 2.0 (`js/replay_studio.js`): `0.25×`–`8×` speeds, scrub bar, key moment markers, SVG score curve, direction stats, AI per-frame recommendation comparison, branch practice ("Practice From Here"), URL share codec, JSON export/import, and server verification badge.
+- Upgraded `js/storage_idb.js` to IndexedDB v2 + added `js/offline_sync.js`: persistent `offline_queue` with `Idempotency-Key` auto-flush on reconnect and side-by-side Local vs Cloud conflict diff comparator.
+
+### 6-Module Product IA & Gameplay Depth
+- Reorganized top-level navigation into the 6 canonical Evolution modules: **Home / Play / Arena / Academy / Lab / Workshop** + Unified **Account Center** (`js/evolution.js`, `js/modes_registry.js`).
+- **Play Hub**: Categorized 33+ modes across 7 categories (`Classic`, `Speed`, `Strategy`, `Adventure`, `Puzzle`, `Custom`, `Multiplayer`) with favorites, recent modes, search, side-by-side comparator, and privacy-preserving local mode recommender.
+- **Campaign Mode** (`js/campaign.js`): 5 Chapters × 4 Stages = 20 data-driven levels with progressive unlocks, 1–3 star ratings, bonus challenges, and chapter bosses.
+- **Puzzle Rush**: 3-minute Timed & 3-Life Survival continuous escalating endgame streak with dedicated SQLite leaderboard (`/api/puzzlerush/*`).
+- **Roguelike 2.0**: Branching multi-stage Boss Map, risk/reward events, 24 relic synergies/conflict guards, 3 ascension difficulties, daily seeded adventure, and balance simulator.
+- **Advanced Unranked Sandbox**: Click-to-edit tiles/obstacles/blackholes/wildcards, spawn probability slider, live AI Coach hints, strictly rejected from competitive leaderboards (HTTP 400).
+- **3D Cube Orbit**: Upgraded `cube3d` to GPU-composited interactive 360° free-drag CSS 3D perspective cube with Z-layer spread slider & multi-angle camera presets.
+
+### Arena 2.0, Social, Account & Admin Ops
+- Upgraded SQLite schema with non-destructive migrations `v1–v6` (`db.py`) and `/api/v1/` compatibility routing (`server.py`):
+  - **8-Tier Glicko-2 Ladder** (`Bronze`→`Silver`→`Gold`→`Platinum`→`Diamond`→`Master`→`Grandmaster`→`Legend`), rating history (`/api/glicko/history`), and seasonal soft reset (`/api/admin/season/soft_reset`).
+  - **Async Same-Seed Ghost Challenges** (`/api/challenges/*`): shareable challenge codes, TTL expiry, non-spoiling milestone ghost timelines, automatic Glicko-2 settlement, notifications, and rematch.
+  - **Configurable Cups** (`/api/cups/*`): data-driven Daily Cup, Weekly Championship, Monthly Tournament & Community Cups with auto-champion settlement.
+  - **Competitive Integrity & Appeals**: server-authoritative deterministic replay verifier (`POST /api/replay/verify`, JS↔Python PRNG parity), short-lived Match Tokens (`/api/match/token`), non-auto-ban anomaly audit queue, and player appeals (`/api/appeals/submit`, `/api/admin/appeals/resolve`) with transparent anti-cheat scope disclosure.
+  - **Account & Social**: Notifications Center, Privacy Visibility (`public/friends/private`), Active Device Sessions list/revoke, Guest Data Migration, Club Governance RBAC, and Unified Community Content Hub (128KB guard).
+  - **Admin Ops 2.0 (`admin.html`)**: Real D1/D7/D30 retention & first/second-game funnel (strictly excluding bots & dev events), Live Feature Flags (`/api/feature-flags`), and Appeals review queue.
+
+### AI Lab 2.0, WASM+SIMD & 120k N-Tuple Models
+- Built zero-dependency spec-compliant WebAssembly + SIMD compiler (`scripts/build_wasm_engine.mjs`) producing `wasm/arena_engine.wasm` (2.67 KB, **32.63M nodes/sec** Expectimax with 1 MB TT) and `wasm/arena_simd.wasm` (143 B, real `v128` `f32x4` vector ops), bridged by `js/wasm_ai.js` with CSP `'wasm-unsafe-eval'` & `application/wasm` MIME.
+- Built 12-core `SharedArrayBuffer` Temporal Coherence trainer (`scripts/train_ntuple_100k.mjs`) training 240,000 total episodes:
+  - Compact browser checkpoint `js/ntuple_pretrained.js` (359.8 KB, `Standard-6x4-TC-120k`): 30-seed held-out 2-ply avg **57,332** (**100% 2048 / 70% 4096**; lossless 1.5 MB reaches **96,717 / 97% 4096 / 40% 8192**).
+  - Lossless high-tier checkpoint `models/ntuple_pro5_120k.ntbin.gz` (3.32 MB gzip, checksum `#74c376e2`): 30-seed held-out 2-ply avg **82,915** (max **147,420**, **100% 2048 / 87% 4096 / 23% 8192**).
+- Added **AI Coach 2.0** (`js/coach.js`): 4 device-aware Performance Profiles (`Eco / Balanced / Performance / Research`), live 4-direction structural analysis, short-term vs long-term divergence notes, epistemic disclaimer, and post-game blunder report.
+- Fixed `eg_a2` deadlock bug; verified all 20 endgames (16 stochastic + 4 BFS deterministic shortest solutions), expanded to 12 interactive lessons, 12 drills, and fact-checked Wiki.
+- Added **Player Data Center 2.0** (`js/analytics_charts.js`): pure accessible SVG trend/histogram charts, tile attainment bars, formula-based explainable strategy metrics, strict category isolation, and CSV export.
+- Completed **6-language localization (825 keys × 6 languages = 4,950 strings, 0 missing)** and expanded automated tests to **52 engine tests + 67 server API tests + 120-concurrency stress test + headless Chrome E2E**.
 
 ## v1.1.0 Stable (Build 180) — 2026-12-29
-**Google Play Formal Release Candidate (RC) — Official Domain, Security, Android 16 & Universal Spawn Seeding**
-
-### Brand, Domain & Android Release Infrastructure
-- Launched official custom production domain `https://2048arena.app/` (and `www.2048arena.app`) via persistent Cloudflare Tunnel (`cloudflared`) with Cloudflare Universal SSL, DDoS protection, and `CF-Connecting-IP` edge routing; preserved `2048.terrier-adder.ts.net` as a non-breaking legacy bridge.
-- Configured `https://newvirtunom.com/` developer domain and Cloudflare Email Routing forwarding `support@newvirtunom.com` to the developer inbox.
-- Established permanent Google Play package identifier **`com.newvirtunom.arena2048`** (`versionName: "1.1.0"`, `versionCode: 180`).
-- Upgraded Android compile/target SDK to **Android 16 (API 36)** (`compileSdkVersion = 36`, `targetSdkVersion = 36`) with verified 0 native `.so` libraries (100% 16 KB memory page-size compliant).
-- Hardened `MainActivity.java`: Android 15/16 Edge-to-Edge `WindowInsetsCompat` (`systemBars | displayCutout`), Android 12+ `Theme.SplashScreen`, `onPause()` auto-save/auto-pause JS bridge, disabled WebView zoom/mixed-content/file-URL cross-access, and fixed Hardware Back key string bridge (`"handled"` / `"exit"`).
-- Replaced all 11 default Capacitor splash images with bespoke dark obsidian & milled brass `2048 Arena` splash art; inset Adaptive Icon foreground to the 66% safe zone; added Android 13+ Material You `<monochrome>` vector icon.
-- Added `network_security_config.xml` (`cleartextTrafficPermitted="false"`), `allowBackup="false"`, `enableOnBackInvokedCallback="true"`, `resizeableActivity="true"`, and AAB `bundle.language.enableSplit = false`.
-
-### Universal Spawn-Order Seeding (`SEQ-`)
-- Every run across all 25+ modes automatically binds to a deterministic `Mulberry32` run seed (`XXXX-XXXX` or `SEQ-...`) tracking exact PRNG cursor state (`rngCalls`, `spawnIndex`) across Undo, Auto-Save, 6 Manual Slots, and Cloud Saves.
-- Added clickable in-game `#runSeedPill`, **Replay Same Seed** in Pause & Game Over screens, expanded Seed Studio to all 22 single-board modes, and added the **`SEQ-` Spawn Sequence Composer** (custom up-to-64 spawn deck + 1-click Pack Current Run Spawns, matching Web Worker AI benchmarks bit-for-bit).
-
-### Security, Reliability & Offline Resilience
-- Fixed IP-spoofing rate-limit/lockout bypass in `server.py` (`get_client_ip()` only trusts `CF-Connecting-IP` / rightmost `X-Forwarded-For` from loopback reverse proxy).
-- Added strict `Content-Security-Policy` and `Strict-Transport-Security` response headers, bounded `AUTH_LOCKOUT` pruning, and rate limiting on `/api/auth/logout` and `/api/chat`.
-- Added optimistic concurrency control (`expectedUpdatedAt` / HTTP `409 Conflict` + force confirmation) to Cloud Saves (`db.py`, `server.py`, `index.html`) preventing silent cross-device save overwrites.
-- Upgraded `GET /api/health` to execute a live SQLite `SELECT 1` probe and report DB health & active bot count.
-- Added background lifecycle handler (`visibilitychange` / `pagehide` / `__onAndroidPause`), subtle `#offlineStatusPill`, pinch-zoom guard, offline in-app Legal Reader Modal (`#legalDocModal`), `privacy.html#deletion` anchor + Cloud Saves disclosure, and styled `license.html`.
-- Completed 100% 6-language localization across all views including AI Assist drawer, Seed Studio spawn rates, AI Lab SVG chart, and the unified AI Support & Feedback Hub (**676 keys × 6 languages, 0 missing**).
-- Merged AI Assistant, Feedback submission, and Telegram Community Group into a single **AI Support & Feedback Hub** (`#chatModal`), removing the standalone live Human Support polling tab and orphan legacy modal.
-- Added SQLite `issue_inbox` + `bot_settings` tables (`db.py`), dynamic `GET /api/community/config`, full Telegram Group & Bot triage commands (`/bug`, `/idea`, `/beta`, `/summary`, `/list`, `/done`, `/ignore`, `/reopen`, `/export`, `/bindgroup`, `/setgrouplink`, `/help`), daily Telegram digest loop, `/api/admin/issues` endpoints, and `scripts/pull_issues.py` for batch upgrade workflows.
-- Added GitHub Actions CI (`.github/workflows/ci.yml`), automated VPS daily SQLite backup cron (`03:15 UTC`), regenerated 10-asset Google Play Store graphics kit (Phone + 10-inch Tablet), and complete Release Engineering documentation.
+- Official custom domain `https://2048arena.app/`, permanent package `com.newvirtunom.arena2048`, Android 16 (API 36), universal deterministic `SEQ-` spawn seeds, cloud saves optimistic locking (`409 Conflict`), Telegram unified issue inbox, and multi-provider auth (Email/OTP + Google).
 
 ## v1.0.17 (Build 171) — 2026-12-27
-- Adopted 4-part granular versioning (`v1.0.17 (Build 171)`).
-- Added Player Innovation Suite (Workshop Rule Mutators + Remix, Beam-Expectimax + Custom AI DNA + Web Worker Evolution, Seed Studio) and Save Center Pro (6 manual slots, Auto-Save live card, lock/rename, SQLite Cloud Saves, JSON export/import).
-- Resolved 9 deep-audit bugs across backups, WCAG contrast, PvP RNG fairness, and leaderboard preservation.
-
-## v16.0 – v16.1 — 2026-12-26
-- Dedicated Ranked Arena Hub, explicit AI Assist toggle, Expectimax Master (Transposition Table), Roguelike rebalance, Login/Register split + 8-char recovery codes, DM/Profile report & unblock manager, SEO sitemap/robots.
-
-## v14.0 – v15.0 — 2026-12-26
-- 5-module Guest-First IA, extracted `css/app.css`, Web Worker AI Lab (UCB1-MCTS + Wilson CI), PBKDF2-SHA256 + Session Tokens, UGC Report/Block, Modern Geometric Art System (`js/art.js` procedural `16384+` WCAG AAA tiles, 24 Relics, 12 Items, 18 Mode Emblems).
+- Player Innovation Suite (Workshop Rule Mutators, Beam-Expectimax, Custom AI DNA, Seed Studio) and Save Center Pro.

@@ -1,27 +1,36 @@
-# 2048 Arena (`v1.1.0 Stable · Build 180`)
+# 2048 Arena (`v2.0.0 — Arena Evolution · Build 200`)
 
 Official Web App: https://2048arena.app/  
 Developer Site: https://newvirtunom.com/ · Support: `support@newvirtunom.com`  
 Android Package ID: `com.newvirtunom.arena2048` (Target SDK: Android 16 / API 36)
 
-> **版本编号规范**：`v<主版本>.<阶段>.<迭代> (Build <单调递增构建号>)` — 当前 **`v1.1.0 (Build 180)`**。
+> **单一版本源**：[version.json](version.json) (`v2.0.0 · Build 200 — Arena Evolution`)，通过 `node scripts/sync_version.mjs --check` 自动校验 Web / PWA / Android / Chrome Extension / Server 全平台版本一致性。
 
-一款零第三方前端构建依赖、纯 Python 标准库 + SQLite WAL 后端、模块化前端（独立 CSS / Web Worker AI / 6 国语言）与双渠道 Android 封装（Direct APK + Google Play AAB）的免费无广告 2048 策略游戏与算法实验室。
+一款免费、无广告、轻量化、隐私友好的全栈 2048 综合策略平台——集休闲玩法、专业竞技、WebAssembly + SIMD 人工智能、12 万局强化学习研究、策略学院、无代码创意工坊与跨平台离线体验于一体。
 
-## 核心特性
-- **25+ 玩法模式**：经典 4×4（纯手打冲榜 / 自由辅助）、冲榜中心、每日同种子挑战、60s/180s 限时冲刺、极速死局、大师多尺寸（3×3 / 5×5 / 6×6）、障碍模式、残局与社区规则工坊（6 项可叠加规则词条 + 一键 Remix），以及 18 大创意玩法（万能百搭、磁力聚合、量子跃迁、幸运金块、连锁充能、引力黑洞、24 遗物肉鸽、12 大战术道具、迷雾盲棋、狂热连击、镜像反转、冰霜裂变、双棋盘、动态重力、组合目标、1v1 人机/真人联机对战、斐波那契、3D 立体棋盘）。
-- **全模式确定性出块种子 & `SEQ-` 序列排种**：每局自动绑定 `Mulberry32` 确定性种子（局内胶囊查看历史出块 + 一键「原种子重开」），种子工坊支持自定义前 64 步出块顺序编码（`SEQ-...`）与打包当前对局出块，精准复现至撤销、6 槽本地存档、云存档与 AI 同种跑分。
-- **Web Worker AI 实验室**：Expectimax Master（置换表）、Beam-Expectimax、自定义 5 维 AI DNA（含 Web Worker 2 代遗传进化）、真 UCB1-MCTS、Greedy/Random 同种子对比图与 JSON/CSV 导出，以及 95% Wilson 置信区间残局求解器。
-- **现代几何美术与无障碍**：`js/art.js` 程序化无限 `16384+` 纹样（WCAG AAA 对比度）、Okabe-Ito 色盲辅助、高对比度与 0ms 无动画模式，完整 **6 国语言（670 词条 × 6 语言，0 缺失）**。
-- **安全与 Google Play 合规**：PBKDF2-SHA256（120,000 次迭代）、可撤销会话令牌、8 位恢复码、防 IP 伪造限流、严格 CSP/HSTS、云存档并发冲突检测（HTTP 409）、UGC 举报/拉黑/审核、离线法律文档阅读与即时永久账号注销（`https://2048arena.app/privacy#deletion`）。
+## 六大核心产品模块
+1. **Home（首页）**：智能继续游戏、一键经典与每日挑战、当前赛季与 8 段位概览、基于本地隐私历史的模式推荐、最近游玩与新手 3 步交互指引。
+2. **Play（游戏中心 · 7 大分类 33+ 玩法）**：`Classic`、`Speed`、`Strategy`、`Adventure`、`Puzzle`、`Custom`、`Multiplayer`，支持收藏、最近游玩、全文搜索、分类筛选与模式横向对比。
+3. **Arena（竞技场 2.0）**：**8 段位 Glicko-2 天梯**（Bronze → Silver → Gold → Platinum → Diamond → Master → Grandmaster → Legend，含定级赛、评级历史与赛季软重置）、配置化杯赛（Daily Cup / Weekly Championship / Monthly Tournament）、**异步同种子幽灵对决**（非剧透进度里程碑 + 自动结算 + 一键再战）、1v1 实时对战、BO3/BO5 系列赛、延时观战、服务端确定性回放校验（`POST /api/replay/verify`）、比赛令牌 TTL 与人工申诉复核。
+4. **Academy（策略学院 2.0）**：12 节互动课程（含 AI 演示）、20 关全验证残局库（含 4 关 BFS 严格最优解与每日残局）、12 项专项训练、**5 章节 20 关单人战役（Campaign）**、**限时/限命残局连闯（Puzzle Rush + 独立排行榜）** 与自适应学习计划。
+5. **Lab（AI 实验室 2.0）**：**4 级性能档**（`Eco / Balanced / Performance / Research`，按设备自动适配）、真实 **WebAssembly (`arena_engine.wasm`, 32.63M NPS) + SIMD v128 (`arena_simd.wasm`)** 引擎、实时 **AI 教练 2.0**（4 方向预期盘面、短期/长期价值对比、显式认识论声明与赛后弱点报告）、**12 万局 N-Tuple 强化学习平台**（内置 359.8 KB `Standard-6x4-TC-120k` 100% 2048 / 70% 4096；按需无损加载 3.32 MB `Pro-5Tuple-TC-120k` 87% 4096 / 23% 8192）、公平独立预算 AI 锦标赛（CSV/JSON 导出）与 AI DNA 2.0。
+6. **Workshop（创意工坊 2.0）**：无代码声明式规则编辑器（零任意用户脚本）、点击摆块**残局编辑器**（BFS 严格证明 vs AI 蒙特卡洛估计明确标注）与统一社区内容 Hub（10 类内容检索、版本、Remix 溯源、举报与拉黑）。
+
+## 核心基础设施亮点
+- **全功能回放 2.0 (`js/replay_studio.js`)**：支持 `0.25× / 0.5× / 1× / 2× / 4× / 8×` 播放、拖动进度条、关键事件跳转、SVG 得分曲线、操作方向分布、逐帧 AI 推荐对比、任意步分叉练习、分享编码与服务端回放校验。
+- **数据中心 2.0 & 统一账户中心**：无限 IndexedDB 生涯记录（严格隔离 `manual / ranked / assist / ai / sandbox`）、纯无障碍 SVG 趋势/分布图与可解释公式能力指标、通知中心、隐私可见性、活跃设备会话管理、游客数据无损迁移、离线变更队列（`offline_queue`）与云存档冲突可视化对比器。
+- **安全、国际化与运维**：完整 **6 国语言（825 词条 × 6 语言 = 4,950 条，0 缺失）**、PBKDF2-SHA256、CSP (`'wasm-unsafe-eval'`)、沙盒防污染校验、SQLite 显式迁移 `v1–v6`、D1/D7/D30 真实留存（严格剔除 Bot 与测试数据）与零重启热开关 `Feature Flags`。
 
 ## 快速启动与测试
 ```bash
 cp .env.example .env
-python server.py                      # 打开 http://127.0.0.1:8248/
+python server.py                          # 启动本地服务 http://127.0.0.1:8248/
 
-node tests/test_engine.mjs            # 引擎、AI、i18n、属性测试与 Play 合规单测
-python tests/test_server_api.py       # 后端 API、安全、防重放与云存档冲突测试
+node scripts/sync_version.mjs --check     # 单一版本源一致性校验
+node tests/test_engine.mjs                # 52 项引擎、WASM/SIMD、AI、i18n 与架构测试
+python tests/test_server_api.py           # 67 项后端 API、安全、回放验证、竞技与迁移测试
+node scripts/build_wasm_engine.mjs        # 重新编译并校验 WASM + SIMD 二进制
+node scripts/train_ntuple_100k.mjs        # 12 核离线训练 12 万局 N-Tuple 检查点
 ```
 
 ## Android 构建（API 36 · 双渠道）
@@ -29,13 +38,12 @@ python tests/test_server_api.py       # 后端 API、安全、防重放与云存
 python scripts/build_apk.py --flavor direct --debug      # 测试版 Debug APK
 python scripts/build_apk.py --flavor direct              # 官网正式签名 APK
 python scripts/build_apk.py --flavor playStore --aab     # Google Play 正式签名 AAB
-node scripts/generate_store_assets.mjs                   # 生成 10 张 Play 商店素材（手机+平板）
 ```
 
 ## 文档索引
-- 架构与版本同步：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- 技术架构与模块边界：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- v2.0.0 API 文档：[docs/API_V2.md](docs/API_V2.md)
 - 安全与隐私规范：[docs/SECURITY_AND_PRIVACY.md](docs/SECURITY_AND_PRIVACY.md)
-- 运维、备份与回滚：[docs/OPERATIONS_AND_ROLLBACK.md](docs/OPERATIONS_AND_ROLLBACK.md)
-- Google Play 上架清单：[docs/GOOGLE_PLAY_CHECKLIST.md](docs/GOOGLE_PLAY_CHECKLIST.md)
-- 14 天封闭测试计划：[docs/CLOSED_TESTING_PLAN.md](docs/CLOSED_TESTING_PLAN.md)
-- 版本更新日志：[CHANGELOG.md](CHANGELOG.md)
+- 运维、备份与回滚指南：[docs/OPERATIONS_AND_ROLLBACK.md](docs/OPERATIONS_AND_ROLLBACK.md)
+- v2.0.0 发布说明：[docs/RELEASE_NOTES_V2.md](docs/RELEASE_NOTES_V2.md)
+- 完整变更日志：[CHANGELOG.md](CHANGELOG.md)
