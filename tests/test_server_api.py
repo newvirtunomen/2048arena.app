@@ -1562,9 +1562,71 @@ def run_tests():
                     req("/api/admin/feature-flags", method="POST", body={"flagKey": "sandboxMode", "enabled": True}, headers={"X-Admin-Token": admin_tok})
                     c_ret, _, b_ret = req("/api/admin/retention?days=30&env=all", headers={"X-Admin-Token": admin_tok})
                     assert c_ret == 200 and "firstGameCompletionPct" in json.loads(b_ret)["metrics"] and "dbSizeKB" in json.loads(b_ret)["metrics"]
+                    print("[PASS] 67. Notifications, Privacy, Sessions, Guest Migration, Feature Flags & D1/D7/D30 Retention verified")
+
+                    # 68. v3.0.0 Multi-Ruleset Glicko-2, Duplicate Settlement 409, Inactivity RD Decay & Extreme Value Clamping
+                    c_r1, _, b_r1 = req("/api/glicko/ruleset_match", method="POST", body={"matchId": "m3_unique_01", "ruleset": "daily_seed", "opponent": "EvoBeta", "score": 1.0}, headers={"X-Session-Token": etok1})
+                    assert c_r1 == 200 and json.loads(b_r1)["playerA"]["rating"] > 1500
+                    c_rdup, _, _ = req("/api/glicko/ruleset_match", method="POST", body={"matchId": "m3_unique_01", "ruleset": "daily_seed", "opponent": "EvoBeta", "score": 1.0}, headers={"X-Session-Token": etok1})
+                    assert c_rdup == 409, f"Duplicate match settlement must return 409, got {c_rdup}"
+                    c_gp, _, b_gp = req("/api/glicko/profile?name=EvoAlpha&ruleset=daily_seed")
+                    d_gp = json.loads(b_gp)["profile"]
+                    assert c_gp == 200 and d_gp["peakRating"] >= d_gp["rating"] and d_gp["opponentAvgRating"] == 1500.0 and d_gp["placementRemaining"] == 4
+                    # Test inactivity RD growth & extreme value bounds directly on DB layer
+                    decayed_rd = srv_mod.DB.apply_glicko_inactivity_decay(70.0, 0.06, 180)
+                    assert 70.0 < decayed_rd <= 350.0, f"Inactivity RD decay failed: {decayed_rd}"
+                    assert srv_mod.DB.apply_glicko_inactivity_decay(340.0, 0.06, 3650) == 350.0
+                    print("[PASS] 68. Arena 3.0 Multi-Ruleset Glicko-2, Duplicate 409 Guard, Inactivity Decay & Peak/Percentile verified")
+
+                    # 69. Arena 3.0 Zero-Online Async Matchmaking & Server Impossible-State Mathematical Validator
+                    c_rm, _, b_rm = req("/api/challenges/match_random", method="POST", body={"modeKey": "normal", "format": "score"}, headers={"X-Session-Token": etok1})
+                    d_rm = json.loads(b_rm)
+                    assert c_rm == 200 and d_rm["ok"] is True and d_rm["challenge"]["seed"]
+                    c_vb1, _, b_vb1 = req("/api/verify/board_state", method="POST", body={"grid": [[256,128,64,32],[16,8,4,2],[2,0,0,0],[0,0,0,0]], "score": 3200, "moves": 160, "modeKey": "normal"})
+                    assert c_vb1 == 200 and json.loads(b_vb1)["valid"] is True
+                    c_vb2, _, b_vb2 = req("/api/verify/board_state", method="POST", body={"grid": [[3,2048,2048,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], "score": 999999, "moves": 3, "modeKey": "normal"})
+                    d_vb2 = json.loads(b_vb2)
+                    assert c_vb2 == 200 and d_vb2["valid"] is False and len(d_vb2["reasons"]) >= 2
+                    print("[PASS] 69. Arena 3.0 Zero-Online Async Matchmaking & Impossible-State Validator verified")
+
+                    # 70. Expedition 3.0 Leaderboard & AI Tournament League Isolation
+                    c_ex1, _, _ = req("/api/expedition/submit", method="POST", body={"mode": "daily", "ascension": 2, "seed": "EXP-DAILY-TEST", "score": 18400, "victory": True, "archetype": "chain", "bossesDefeated": 3, "relics": ["rel_chain_spark", "rel_chain_supernova"]}, headers={"X-Session-Token": etok1})
+                    assert c_ex1 == 200
+                    c_exl, _, b_exl = req("/api/expedition/leaderboard?mode=daily&ascension=2")
+                    assert c_exl == 200 and json.loads(b_exl)["entries"][0]["score"] == 18400
+                    c_ait, _, b_ait = req("/api/ai/tournaments", method="POST", body={"title": "Expectimax vs N-Tuple Cup", "format": "round_robin", "budgetGroup": "balanced", "seeds": ["S1","S2"], "standings": [{"algo": "ntuple", "pts": 6}]})
+                    assert c_ait == 200
+                    c_aitl, _, b_aitl = req("/api/ai/tournaments")
+                    assert c_aitl == 200 and json.loads(b_aitl)["humanLeaderboardIsolated"] is True and len(json.loads(b_aitl)["tournaments"]) >= 1
+                    print("[PASS] 70. Expedition 3.0 Leaderboard & AI Tournament Isolated League verified")
+
+                    # 71. Workshop 3.0 Declarative Rule Publish, XSS/Eval Rejection, Versioning, Rating & Subscription
+                    c_ws_bad, _, _ = req("/api/workshop/v3/publish", method="POST", body={"title": "Evil Rule", "ruleSpec": {"code": "<script>alert(1)</script>"}}, headers={"X-Session-Token": etok1})
+                    assert c_ws_bad == 400, "Executable script pattern in Workshop v3 must be rejected with 400"
+                    c_ws1, _, b_ws1 = req("/api/workshop/v3/publish", method="POST", body={"title": "Toroidal Sprint", "summary": "Wrap-around 60 moves", "ruleSpec": {"topology": "toroidal", "boardSize": 4, "maxMoves": 60}, "tags": ["toroidal"]}, headers={"X-Session-Token": etok1})
+                    assert c_ws1 == 200
+                    ws_id = json.loads(b_ws1)["id"]
+                    c_ws_v2, _, b_ws_v2 = req("/api/workshop/v3/publish", method="POST", body={"id": ws_id, "title": "Toroidal Sprint v2", "summary": "Balanced 65 moves", "ruleSpec": {"topology": "toroidal", "boardSize": 4, "maxMoves": 65}}, headers={"X-Session-Token": etok1})
+                    assert c_ws_v2 == 200 and json.loads(b_ws_v2)["version"] == 2
+                    c_ws_r, _, b_ws_r = req("/api/workshop/v3/rate", method="POST", body={"ruleId": ws_id, "stars": 5}, headers={"X-Session-Token": etok2})
+                    assert c_ws_r == 200 and json.loads(b_ws_r)["avgRating"] == 5.0
+                    c_ws_s, _, b_ws_s = req("/api/workshop/v3/subscribe", method="POST", body={"ruleId": ws_id, "subscribe": True}, headers={"X-Session-Token": etok2})
+                    assert c_ws_s == 200 and json.loads(b_ws_s)["subscribers"] == 1
+                    print("[PASS] 71. Workshop 3.0 Declarative Rule Security, Versioning, Ratings & Subscriptions verified")
+
+                    # 72. Player Growth & Public Profile 3.0 (XP vs Glicko-2 Separation & Privacy Gate)
+                    c_gr, _, b_gr = req("/api/profile/growth_sync", method="POST", body={"xp": 4200, "level": 9, "bio": "Endgame specialist", "mastery": {"normal": "Master"}}, headers={"X-Session-Token": etok1})
+                    assert c_gr == 200 and json.loads(b_gr)["level"] == 9
+                    req("/api/profile/privacy", method="POST", body={"profileVisibility": "public"}, headers={"X-Session-Token": etok1})
+                    c_pub, _, b_pub = req("/api/profile/public_v3?name=EvoAlpha")
+                    d_pub = json.loads(b_pub)
+                    assert c_pub == 200 and d_pub["participation"]["xp"] == 4200 and "rating" in d_pub["competitive"]
+                    req("/api/profile/privacy", method="POST", body={"profileVisibility": "private"}, headers={"X-Session-Token": etok1})
+                    c_priv_block, _, _ = req("/api/profile/public_v3?name=EvoAlpha", headers={"X-Session-Token": etok2})
+                    assert c_priv_block == 403, "Private profile must return 403 to other viewers"
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok1})
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok2})
-                    print("[PASS] 67. Notifications, Privacy, Sessions, Guest Migration, Feature Flags & D1/D7/D30 Retention verified")
+                    print("[PASS] 72. Player Growth 3.0 (XP vs Glicko-2 Separation), Public Profile & Privacy 403 Gate verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

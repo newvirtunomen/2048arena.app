@@ -624,6 +624,113 @@ class GameDatabase:
                         description TEXT NOT NULL DEFAULT '',
                         updated_at INTEGER NOT NULL
                     );
+
+                    -- Migration v7: Arena 3.0 Multi-Ruleset Glicko-2 & Match Settlement Idempotency
+                    CREATE TABLE IF NOT EXISTS glicko_ruleset_ratings (
+                        user_key TEXT NOT NULL,
+                        ruleset TEXT NOT NULL DEFAULT 'classic_4x4',
+                        user_name TEXT NOT NULL DEFAULT '',
+                        rating REAL NOT NULL DEFAULT 1500.0,
+                        rd REAL NOT NULL DEFAULT 350.0,
+                        volatility REAL NOT NULL DEFAULT 0.06,
+                        peak_rating REAL NOT NULL DEFAULT 1500.0,
+                        opponent_rating_sum REAL NOT NULL DEFAULT 0.0,
+                        matches_played INTEGER NOT NULL DEFAULT 0,
+                        wins INTEGER NOT NULL DEFAULT 0,
+                        losses INTEGER NOT NULL DEFAULT 0,
+                        draws INTEGER NOT NULL DEFAULT 0,
+                        placement_done INTEGER NOT NULL DEFAULT 0,
+                        season_id TEXT NOT NULL DEFAULT '',
+                        last_match_at INTEGER NOT NULL DEFAULT 0,
+                        updated_at INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY (user_key, ruleset)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_glicko_rs_rank ON glicko_ruleset_ratings(ruleset, placement_done DESC, rating DESC);
+
+                    CREATE TABLE IF NOT EXISTS settled_matches (
+                        match_id TEXT PRIMARY KEY,
+                        ruleset TEXT NOT NULL DEFAULT 'classic_4x4',
+                        player_a TEXT NOT NULL,
+                        player_b TEXT NOT NULL,
+                        score_a REAL NOT NULL,
+                        settled_at INTEGER NOT NULL
+                    );
+
+                    -- Migration v8: Expedition 3.0, Workshop 3.0 Declarative Rules, AI Tournaments & Player Growth
+                    CREATE TABLE IF NOT EXISTS expedition_runs (
+                        id TEXT PRIMARY KEY,
+                        user_key TEXT NOT NULL DEFAULT '',
+                        player_name TEXT NOT NULL,
+                        mode TEXT NOT NULL DEFAULT 'standard',
+                        ascension INTEGER NOT NULL DEFAULT 0,
+                        seed TEXT NOT NULL DEFAULT '',
+                        score INTEGER NOT NULL DEFAULT 0,
+                        victory INTEGER NOT NULL DEFAULT 0,
+                        archetype TEXT NOT NULL DEFAULT 'hybrid',
+                        bosses_defeated INTEGER NOT NULL DEFAULT 0,
+                        relics_json TEXT NOT NULL DEFAULT '[]',
+                        failure_cause TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_exp_runs_board ON expedition_runs(mode, ascension, victory DESC, score DESC);
+
+                    CREATE TABLE IF NOT EXISTS workshop_rules_v3 (
+                        id TEXT PRIMARY KEY,
+                        author_key TEXT NOT NULL,
+                        author_name TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        summary TEXT NOT NULL DEFAULT '',
+                        version INTEGER NOT NULL DEFAULT 1,
+                        parent_id TEXT NOT NULL DEFAULT '',
+                        rule_spec_json TEXT NOT NULL,
+                        ai_playtest_json TEXT NOT NULL DEFAULT '{}',
+                        tags_json TEXT NOT NULL DEFAULT '[]',
+                        rating_sum INTEGER NOT NULL DEFAULT 0,
+                        rating_count INTEGER NOT NULL DEFAULT 0,
+                        subscribers INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_ws3_created ON workshop_rules_v3(updated_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS workshop_ratings_v3 (
+                        rule_id TEXT NOT NULL,
+                        user_key TEXT NOT NULL,
+                        stars INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY (rule_id, user_key)
+                    );
+
+                    CREATE TABLE IF NOT EXISTS workshop_subscriptions_v3 (
+                        rule_id TEXT NOT NULL,
+                        user_key TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY (rule_id, user_key)
+                    );
+
+                    CREATE TABLE IF NOT EXISTS ai_tournament_records (
+                        id TEXT PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        format TEXT NOT NULL DEFAULT 'round_robin',
+                        budget_group TEXT NOT NULL DEFAULT 'balanced',
+                        ruleset TEXT NOT NULL DEFAULT 'classic_4x4',
+                        seeds_json TEXT NOT NULL DEFAULT '[]',
+                        standings_json TEXT NOT NULL DEFAULT '[]',
+                        report_json TEXT NOT NULL DEFAULT '{}',
+                        created_at INTEGER NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS player_growth_v3 (
+                        user_key TEXT PRIMARY KEY,
+                        user_name TEXT NOT NULL DEFAULT '',
+                        xp INTEGER NOT NULL DEFAULT 0,
+                        level INTEGER NOT NULL DEFAULT 1,
+                        bio TEXT NOT NULL DEFAULT '',
+                        showcase_json TEXT NOT NULL DEFAULT '{}',
+                        mastery_json TEXT NOT NULL DEFAULT '{}',
+                        skill_snapshot_json TEXT NOT NULL DEFAULT '{}',
+                        updated_at INTEGER NOT NULL DEFAULT 0
+                    );
                     """
                 )
                 # Safe non-destructive migrations for existing databases
@@ -650,6 +757,10 @@ class GameDatabase:
                     "ALTER TABLE clubs ADD COLUMN join_policy TEXT NOT NULL DEFAULT 'open'",
                     "ALTER TABLE clubs ADD COLUMN internal_tournament_id TEXT NOT NULL DEFAULT ''",
                     "ALTER TABLE clubs ADD COLUMN history_json TEXT NOT NULL DEFAULT '[]'",
+                    "ALTER TABLE async_challenges ADD COLUMN challenge_type TEXT NOT NULL DEFAULT 'seed'",
+                    "ALTER TABLE async_challenges ADD COLUMN series_best_of INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE async_challenges ADD COLUMN ruleset_json TEXT NOT NULL DEFAULT '{}'",
+                    "ALTER TABLE user_privacy ADD COLUMN analytics_opt_out INTEGER NOT NULL DEFAULT 0",
                 ):
                     try:
                         conn.execute(alter_sql)
@@ -664,12 +775,14 @@ class GameDatabase:
                     (4, "platform_v2_community_hub_seed_lb_club_governance_json_mirror"),
                     (5, "evolution_v2_8tier_glicko_async_ghost_cups_tokens_appeals_puzzlerush"),
                     (6, "evolution_v2_notifications_privacy_devices_feature_flags_retention"),
+                    (7, "mastery_v3_multiruleset_glicko_idempotency_async_types"),
+                    (8, "mastery_v3_expedition_workshop_rules_ai_tournaments_growth"),
                 ):
                     conn.execute(
                         "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at, checksum) VALUES (?,?,?,?)",
                         (ver, mname, now_ts, f"v{ver}_{len(mname)}"),
                     )
-                # Seed default v2.0.0 feature flags (idempotent)
+                # Seed default v2.0.0 & v3.0.0 feature flags (idempotent)
                 for fk, fdef, fdesc in (
                     ("wasmEngine", 1, "Enable WebAssembly + SIMD v128 AI acceleration"),
                     ("proNTuple120k", 1, "Enable 120k-episode lossless Pro-5Tuple model download"),
@@ -679,6 +792,11 @@ class GameDatabase:
                     ("roguelike2", 1, "Enable Roguelike 2.0 branching Boss map"),
                     ("sandboxMode", 1, "Enable Unranked Advanced Sandbox"),
                     ("aiCoach", 1, "Enable Real-Time AI Coach & Post-Game Analysis"),
+                    ("expeditionV3", 1, "Enable Expedition 3.0 (44 Relics, 6 Bosses, Branching Map)"),
+                    ("replayStudio3", 1, "Enable Replay Studio 3.0 (6-Tier Move Quality & Curves)"),
+                    ("academySkill8", 1, "Enable Academy 3.0 8-Dimension Explainable Skill Model"),
+                    ("workshopV3", 1, "Enable Workshop 3.0 Declarative Visual Rule Creator"),
+                    ("aiTournament3", 1, "Enable AI Lab 3.0 Benchmark Studio & AI League"),
                 ):
                     conn.execute(
                         "INSERT OR IGNORE INTO feature_flags (flag_key, enabled, description, updated_at) VALUES (?,?,?,?)",
@@ -4124,4 +4242,408 @@ class GameDatabase:
             "verifiedReplaysCount": int(total_replays or 0),
             "asyncChallengesCount": int(total_challenges or 0),
             "dbSizeKB": round(db_bytes / 1024, 1),
+        }
+
+    # =========================================================================
+    # v3.0.0 MASTERY & COMPETITION — MULTI-RULESET GLICKO-2, IDEMPOTENT SETTLEMENT,
+    # IMPOSSIBLE-STATE VALIDATION, EXPEDITION, WORKSHOP v3, AI LEAGUE & GROWTH
+    # =========================================================================
+    VALID_GLICKO_RULESETS = ("classic_4x4", "daily_seed", "timed_60s", "fixed_moves", "puzzle_rush", "expedition_daily")
+
+    def apply_glicko_inactivity_decay(self, rd, vol, days_inactive):
+        """Standard Glicko-2 RD inflation across inactive rating periods (capped at 350.0)."""
+        days = max(0.0, float(days_inactive or 0.0))
+        if days < 7.0:
+            return round(min(350.0, max(30.0, float(rd))), 1)
+        periods = days / 7.0
+        phi = float(rd) / 173.7178
+        phi_new = math.sqrt(phi * phi + periods * (float(vol) ** 2))
+        return round(min(350.0, max(30.0, phi_new * 173.7178)), 1)
+
+    def update_ruleset_glicko2_match(self, match_id, ruleset, key_a, name_a, key_b, name_b, score_a, now_override=None):
+        """Idempotent per-ruleset Glicko-2 settlement with inactivity decay, clamping & duplicate-settlement guard."""
+        mid = str(match_id or "").strip()[:64]
+        rs = ruleset if ruleset in self.VALID_GLICKO_RULESETS else "classic_4x4"
+        ka = str(key_a or "").strip().lower()[:32]
+        kb = str(key_b or "").strip().lower()[:32]
+        if not ka or not kb or ka == kb:
+            return {"ok": False, "error": "Invalid distinct player keys"}
+        now = int(now_override if now_override is not None else time.time())
+        sa = 1.0 if float(score_a) > 0.75 else (0.0 if float(score_a) < 0.25 else 0.5)
+        sb = 1.0 - sa
+        season_id = time.strftime("S%Y-%m", time.gmtime(now))
+
+        with DB_LOCK:
+            with self._connect() as conn:
+                if mid:
+                    dup = conn.execute("SELECT match_id FROM settled_matches WHERE match_id=?", (mid,)).fetchone()
+                    if dup:
+                        return {"ok": False, "duplicate": True, "error": "Match already settled"}
+                ra = conn.execute("SELECT * FROM glicko_ruleset_ratings WHERE user_key=? AND ruleset=?", (ka, rs)).fetchone()
+                rb = conn.execute("SELECT * FROM glicko_ruleset_ratings WHERE user_key=? AND ruleset=?", (kb, rs)).fetchone()
+
+                def unpack(row):
+                    if not row:
+                        return (1500.0, 350.0, 0.06, 1500.0, 0.0, 0, 0, 0, 0, now)
+                    days_gap = max(0.0, (now - int(row["last_match_at"] or now)) / 86400.0)
+                    decayed_rd = self.apply_glicko_inactivity_decay(float(row["rd"]), float(row["volatility"]), days_gap)
+                    return (
+                        float(row["rating"]), decayed_rd, float(row["volatility"]),
+                        float(row["peak_rating"] or row["rating"]), float(row["opponent_rating_sum"] or 0.0),
+                        int(row["matches_played"] or 0), int(row["wins"] or 0), int(row["losses"] or 0), int(row["draws"] or 0),
+                        int(row["last_match_at"] or now),
+                    )
+
+                ca = unpack(ra)
+                cb = unpack(rb)
+                na_r, na_rd, na_v = self._glicko2_step(ca[0], ca[1], ca[2], cb[0], cb[1], sa)
+                nb_r, nb_rd, nb_v = self._glicko2_step(cb[0], cb[1], cb[2], ca[0], ca[1], sb)
+                na_r = round(max(100.0, min(3500.0, na_r)), 1)
+                nb_r = round(max(100.0, min(3500.0, nb_r)), 1)
+
+                mpa, mpb = ca[5] + 1, cb[5] + 1
+                peak_a = max(ca[3], na_r)
+                peak_b = max(cb[3], nb_r)
+                opp_sum_a = ca[4] + cb[0]
+                opp_sum_b = cb[4] + ca[0]
+
+                conn.execute(
+                    "INSERT OR REPLACE INTO glicko_ruleset_ratings "
+                    "(user_key, ruleset, user_name, rating, rd, volatility, peak_rating, opponent_rating_sum, matches_played, wins, losses, draws, placement_done, season_id, last_match_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (ka, rs, str(name_a or ka)[:24], na_r, na_rd, na_v, peak_a, opp_sum_a, mpa, ca[6] + (1 if sa == 1 else 0), ca[7] + (1 if sa == 0 else 0), ca[8] + (1 if sa == 0.5 else 0), 1 if mpa >= 5 else 0, season_id, now, now),
+                )
+                conn.execute(
+                    "INSERT OR REPLACE INTO glicko_ruleset_ratings "
+                    "(user_key, ruleset, user_name, rating, rd, volatility, peak_rating, opponent_rating_sum, matches_played, wins, losses, draws, placement_done, season_id, last_match_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (kb, rs, str(name_b or kb)[:24], nb_r, nb_rd, nb_v, peak_b, opp_sum_b, mpb, cb[6] + (1 if sb == 1 else 0), cb[7] + (1 if sb == 0 else 0), cb[8] + (1 if sb == 0.5 else 0), 1 if mpb >= 5 else 0, season_id, now, now),
+                )
+                conn.execute(
+                    "INSERT INTO glicko_history (user_key, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (ka, na_r, na_rd, round(na_r - ca[0], 1), f"{str(name_b or kb)[:18]} ({rs})", "win" if sa == 1 else ("loss" if sa == 0 else "draw"), season_id, now),
+                )
+                conn.execute(
+                    "INSERT INTO glicko_history (user_key, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (kb, nb_r, nb_rd, round(nb_r - cb[0], 1), f"{str(name_a or ka)[:18]} ({rs})", "win" if sb == 1 else ("loss" if sb == 0 else "draw"), season_id, now),
+                )
+                if mid:
+                    conn.execute(
+                        "INSERT INTO settled_matches (match_id, ruleset, player_a, player_b, score_a, settled_at) VALUES (?,?,?,?,?,?)",
+                        (mid, rs, ka, kb, sa, now),
+                    )
+        return {
+            "ok": True,
+            "ruleset": rs,
+            "matchId": mid,
+            "playerA": {"rating": na_r, "rd": na_rd, "delta": round(na_r - ca[0], 1), "peakRating": peak_a, "opponentAvgRating": round(opp_sum_a / mpa, 1), "tier": self.get_rank_tier(na_r, mpa >= 5)},
+            "playerB": {"rating": nb_r, "rd": nb_rd, "delta": round(nb_r - cb[0], 1), "peakRating": peak_b, "opponentAvgRating": round(opp_sum_b / mpb, 1), "tier": self.get_rank_tier(nb_r, mpb >= 5)},
+        }
+
+    def get_glicko_profile_full(self, user_key, ruleset="classic_4x4", now_override=None):
+        uk = str(user_key or "").strip().lower()[:32]
+        rs = ruleset if ruleset in self.VALID_GLICKO_RULESETS else "classic_4x4"
+        now = int(now_override if now_override is not None else time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM glicko_ruleset_ratings WHERE user_key=? AND ruleset=?", (uk, rs)).fetchone()
+                total_rs = conn.execute("SELECT COUNT(*) AS c FROM glicko_ruleset_ratings WHERE ruleset=?", (rs,)).fetchone()["c"]
+                higher_rs = 0
+                if r:
+                    higher_rs = conn.execute("SELECT COUNT(*) AS c FROM glicko_ruleset_ratings WHERE ruleset=? AND rating > ?", (rs, float(r["rating"]))).fetchone()["c"]
+                hist = conn.execute(
+                    "SELECT rating, rd, delta, opponent_name, result, season_id, created_at FROM glicko_history WHERE user_key=? ORDER BY created_at DESC LIMIT 30",
+                    (uk,),
+                ).fetchall()
+        if not r:
+            return {
+                "userKey": uk, "ruleset": rs, "rating": 1500.0, "rd": 350.0, "effectiveRd": 350.0,
+                "volatility": 0.06, "peakRating": 1500.0, "opponentAvgRating": None,
+                "matchesPlayed": 0, "wins": 0, "losses": 0, "draws": 0,
+                "placementDone": False, "placementRemaining": 5, "seasonPercentile": None,
+                "tier": self.get_rank_tier(1500.0, False), "history": [],
+            }
+        days_gap = max(0.0, (now - int(r["last_match_at"] or now)) / 86400.0)
+        eff_rd = self.apply_glicko_inactivity_decay(float(r["rd"]), float(r["volatility"]), days_gap)
+        mp = int(r["matches_played"] or 0)
+        pd = bool(r["placement_done"] or mp >= 5)
+        pct = round(max(1.0, (1.0 - higher_rs / max(1, total_rs)) * 100.0), 1) if total_rs > 0 else None
+        return {
+            "userKey": uk, "ruleset": rs, "name": str(r["user_name"] or uk),
+            "rating": round(float(r["rating"]), 1), "rd": round(float(r["rd"]), 1), "effectiveRd": eff_rd,
+            "volatility": round(float(r["volatility"]), 4), "peakRating": round(float(r["peak_rating"]), 1),
+            "opponentAvgRating": round(float(r["opponent_rating_sum"]) / mp, 1) if mp > 0 else None,
+            "matchesPlayed": mp, "wins": int(r["wins"]), "losses": int(r["losses"]), "draws": int(r["draws"]),
+            "placementDone": pd, "placementRemaining": max(0, 5 - mp), "seasonPercentile": pct,
+            "tier": self.get_rank_tier(float(r["rating"]), pd),
+            "history": [{"rating": round(float(h["rating"]), 1), "rd": round(float(h["rd"]), 1), "delta": round(float(h["delta"]), 1), "opponent": str(h["opponent_name"]), "result": str(h["result"]), "createdAt": int(h["created_at"])} for h in hist],
+        }
+
+    def match_async_random_opponent(self, user_key, challenge_type="random", mode_key="normal", fmt="score"):
+        """Zero-online-player async matchmaking: pairs player with an open challenge from another player or creates a clean Daily/Historical Seed Ghost challenge."""
+        uk = str(user_key or "").strip().lower()[:32]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute(
+                    "SELECT * FROM async_challenges WHERE status='open' AND expires_at > ? AND challenger_key != ? AND mode_key = ? ORDER BY created_at DESC LIMIT 1",
+                    (now, uk, str(mode_key or "normal")[:24]),
+                ).fetchone()
+        if r:
+            ch = self.get_async_challenge(challenge_id=r["id"])
+            return {"ok": True, "matched": "open_human_challenge", "challenge": ch}
+        # Zero open human challenges -> create a clean, honestly labeled Seed Benchmark Ghost (never disguised as a live human!)
+        day_seed = f"ASYNC-{time.strftime('%Y%m%d', time.gmtime(now))}-{secrets.token_hex(2).upper()}"
+        bench_ghost = [
+            {"move": 40, "score": 1200, "maxTile": 128, "elapsedSec": 28},
+            {"move": 110, "score": 4200, "maxTile": 256, "elapsedSec": 76},
+            {"move": 220, "score": 9800, "maxTile": 512, "elapsedSec": 152},
+        ]
+        ch = self.create_async_challenge(
+            challenger_key="__seed_benchmark__",
+            challenger_name="Seed Benchmark Ghost (AI)",
+            seed=day_seed,
+            mode_key=mode_key,
+            fmt=fmt,
+            score=9800,
+            max_tile=512,
+            moves=220,
+            ghost_timeline=bench_ghost,
+        )
+        return {"ok": True, "matched": "seed_benchmark_ghost", "challenge": ch}
+
+    def validate_impossible_board_state(self, grid, score, moves, mode_key="normal"):
+        """Authoritative server mathematical legality validator (distinct from external AI heuristic detection)."""
+        reasons = []
+        if not isinstance(grid, list) or len(grid) < 3 or len(grid) > 6:
+            return {"valid": False, "reasons": ["INVALID_BOARD_DIMENSIONS"], "disclosure": "Mathematical legality check only; cannot prove absence of external AI."}
+        n = len(grid)
+        tile_sum = 0
+        max_tile = 0
+        for row in grid:
+            if not isinstance(row, list) or len(row) != n:
+                reasons.append("ROW_DIMENSION_MISMATCH")
+                break
+            for val in row:
+                try:
+                    v = int(val)
+                except (TypeError, ValueError):
+                    reasons.append("NON_INTEGER_TILE")
+                    continue
+                if v < 0:
+                    if v not in (-1, -2, -3, -9):
+                        reasons.append(f"INVALID_NEGATIVE_TILE:{v}")
+                    continue
+                if v > 0:
+                    tile_sum += v
+                    if v > max_tile:
+                        max_tile = v
+                    if mode_key in ("normal", "daily", "blitz", "speeddeath") and (v < 2 or (v & (v - 1)) != 0):
+                        reasons.append(f"NON_POWER_OF_TWO:{v}")
+        mv = max(0, int(moves or 0))
+        sc = max(0, int(score or 0))
+        if mode_key in ("normal", "daily", "blitz", "speeddeath"):
+            max_sum = (2 + mv) * 4
+            if tile_sum > max_sum:
+                reasons.append(f"TILE_SUM_IMPOSSIBLE:{tile_sum}>{max_sum}")
+            max_th_score = 0
+            for row in grid:
+                for val in row:
+                    if isinstance(val, int) and val >= 4:
+                        max_th_score += int(val * (math.log2(val) - 1))
+            if sc > max(4000, int(max_th_score * 2.5) + mv * 16):
+                reasons.append(f"SCORE_EXCEEDS_MATHEMATICAL_BOUND:{sc}")
+        return {
+            "valid": len(reasons) == 0,
+            "reasons": reasons,
+            "tileSum": tile_sum,
+            "maxTile": max_tile,
+            "disclosure": "Server checks mathematical legality & deterministic replay integrity only; it does not auto-ban or claim proof of human-only input.",
+        }
+
+    def submit_expedition_run(self, user_key, player_name, mode="standard", ascension=0, seed="", score=0, victory=False, archetype="hybrid", bosses_defeated=0, relics=None, failure_cause=""):
+        rid = f"exp_{secrets.token_hex(6)}"
+        now = int(time.time())
+        md = mode if mode in ("standard", "daily", "weekly") else "standard"
+        asc = max(0, min(5, int(ascension or 0)))
+        sc = max(0, min(5000000, int(score or 0)))
+        rel_list = [str(x)[:32] for x in (relics if isinstance(relics, list) else [])[:24]]
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO expedition_runs (id, user_key, player_name, mode, ascension, seed, score, victory, archetype, bosses_defeated, relics_json, failure_cause, created_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (rid, str(user_key or "")[:32], str(player_name or "Guest")[:24], md, asc, str(seed or "")[:64], sc, 1 if victory else 0, str(archetype or "hybrid")[:24], max(0, min(3, int(bosses_defeated or 0))), json.dumps(rel_list), str(failure_cause or "")[:40], now),
+                )
+        return {"id": rid, "mode": md, "ascension": asc, "score": sc, "victory": bool(victory)}
+
+    def list_expedition_leaderboard(self, mode="standard", ascension=-1, limit=30):
+        md = mode if mode in ("standard", "daily", "weekly") else "standard"
+        lim = max(1, min(100, int(limit or 30)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if int(ascension) >= 0:
+                    rows = conn.execute(
+                        "SELECT * FROM expedition_runs WHERE mode=? AND ascension=? ORDER BY victory DESC, score DESC, created_at ASC LIMIT ?",
+                        (md, int(ascension), lim),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT * FROM expedition_runs WHERE mode=? ORDER BY victory DESC, ascension DESC, score DESC LIMIT ?",
+                        (md, lim),
+                    ).fetchall()
+        return [
+            {
+                "rank": idx + 1, "id": str(r["id"]), "name": str(r["player_name"]), "mode": str(r["mode"]),
+                "ascension": int(r["ascension"]), "seed": str(r["seed"]), "score": int(r["score"]),
+                "victory": bool(r["victory"]), "archetype": str(r["archetype"]), "bossesDefeated": int(r["bosses_defeated"]),
+                "relics": json.loads(r["relics_json"] or "[]"), "createdAt": int(r["created_at"]),
+            }
+            for idx, r in enumerate(rows)
+        ]
+
+    def publish_workshop_rule_v3(self, author_key, author_name, title, summary, rule_spec, ai_playtest=None, tags=None, parent_id="", rule_id=""):
+        """Strictly declarative rule storage — rejects any executable JS or script injection patterns."""
+        raw_json = json.dumps(rule_spec if isinstance(rule_spec, dict) else {}, ensure_ascii=False)
+        if len(raw_json) > 16384:
+            return {"ok": False, "error": "Rule spec exceeds 16KB cap"}
+        lowered = raw_json.lower()
+        for bad in ("<script", "javascript:", "eval(", "new function", "__proto__", "constructor"):
+            if bad in lowered:
+                return {"ok": False, "error": f"Executable/unsafe pattern rejected: {bad}"}
+        now = int(time.time())
+        rid = str(rule_id or "").strip()[:32] or f"wr3_{secrets.token_hex(5)}"
+        tag_list = [str(t)[:20] for t in (tags if isinstance(tags, list) else [])[:8]]
+        with DB_LOCK:
+            with self._connect() as conn:
+                existing = conn.execute("SELECT version, author_key FROM workshop_rules_v3 WHERE id=?", (rid,)).fetchone()
+                if existing:
+                    if str(existing["author_key"]) != str(author_key):
+                        return {"ok": False, "error": "Forbidden: only author can publish new version"}
+                    ver = int(existing["version"]) + 1
+                    conn.execute(
+                        "UPDATE workshop_rules_v3 SET title=?, summary=?, version=?, rule_spec_json=?, ai_playtest_json=?, tags_json=?, updated_at=? WHERE id=?",
+                        (str(title)[:60], str(summary)[:200], ver, raw_json, json.dumps(ai_playtest or {}), json.dumps(tag_list), now, rid),
+                    )
+                else:
+                    ver = 1
+                    conn.execute(
+                        "INSERT INTO workshop_rules_v3 (id, author_key, author_name, title, summary, version, parent_id, rule_spec_json, ai_playtest_json, tags_json, created_at, updated_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (rid, str(author_key)[:32], str(author_name)[:24], str(title)[:60], str(summary)[:200], ver, str(parent_id or "")[:32], raw_json, json.dumps(ai_playtest or {}), json.dumps(tag_list), now, now),
+                    )
+        return {"ok": True, "id": rid, "version": ver}
+
+    def list_workshop_rules_v3(self, query="", limit=30):
+        q = str(query or "").strip().lower()[:60]
+        lim = max(1, min(100, int(limit or 30)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if q:
+                    like = f"%{q}%"
+                    rows = conn.execute(
+                        "SELECT * FROM workshop_rules_v3 WHERE lower(title) LIKE ? OR lower(summary) LIKE ? OR lower(tags_json) LIKE ? ORDER BY subscribers DESC, updated_at DESC LIMIT ?",
+                        (like, like, like, lim),
+                    ).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM workshop_rules_v3 ORDER BY subscribers DESC, updated_at DESC LIMIT ?", (lim,)).fetchall()
+        return [
+            {
+                "id": str(r["id"]), "author": str(r["author_name"]), "title": str(r["title"]), "summary": str(r["summary"]),
+                "version": int(r["version"]), "parentId": str(r["parent_id"]),
+                "ruleSpec": json.loads(r["rule_spec_json"] or "{}"), "aiPlaytest": json.loads(r["ai_playtest_json"] or "{}"),
+                "tags": json.loads(r["tags_json"] or "[]"),
+                "avgRating": round(float(r["rating_sum"]) / r["rating_count"], 2) if int(r["rating_count"]) > 0 else 0.0,
+                "ratingCount": int(r["rating_count"]), "subscribers": int(r["subscribers"]), "updatedAt": int(r["updated_at"]),
+            }
+            for r in rows
+        ]
+
+    def rate_workshop_rule_v3(self, rule_id, user_key, stars):
+        st = max(1, min(5, int(stars or 5)))
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO workshop_ratings_v3 (rule_id, user_key, stars, created_at) VALUES (?,?,?,?)",
+                    (str(rule_id)[:32], str(user_key)[:32], st, now),
+                )
+                agg = conn.execute("SELECT COALESCE(SUM(stars),0) AS s, COUNT(*) AS c FROM workshop_ratings_v3 WHERE rule_id=?", (str(rule_id)[:32],)).fetchone()
+                conn.execute("UPDATE workshop_rules_v3 SET rating_sum=?, rating_count=? WHERE id=?", (int(agg["s"]), int(agg["c"]), str(rule_id)[:32]))
+        return {"ok": True, "avgRating": round(float(agg["s"]) / max(1, int(agg["c"])), 2), "ratingCount": int(agg["c"])}
+
+    def subscribe_workshop_rule_v3(self, rule_id, user_key, subscribe=True):
+        now = int(time.time())
+        rid = str(rule_id)[:32]
+        uk = str(user_key)[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                if subscribe:
+                    conn.execute("INSERT OR IGNORE INTO workshop_subscriptions_v3 (rule_id, user_key, created_at) VALUES (?,?,?)", (rid, uk, now))
+                else:
+                    conn.execute("DELETE FROM workshop_subscriptions_v3 WHERE rule_id=? AND user_key=?", (rid, uk))
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM workshop_subscriptions_v3 WHERE rule_id=?", (rid,)).fetchone()["c"]
+                conn.execute("UPDATE workshop_rules_v3 SET subscribers=? WHERE id=?", (int(cnt), rid))
+        return {"ok": True, "subscribers": int(cnt)}
+
+    def save_ai_tournament_record(self, title, fmt="round_robin", budget_group="balanced", ruleset="classic_4x4", seeds=None, standings=None, report=None):
+        tid = f"ait_{secrets.token_hex(5)}"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO ai_tournament_records (id, title, format, budget_group, ruleset, seeds_json, standings_json, report_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (tid, str(title or "AI League")[:64], str(fmt)[:24], str(budget_group)[:24], str(ruleset)[:24], json.dumps(seeds or []), json.dumps(standings or []), json.dumps(report or {}), now),
+                )
+        return {"ok": True, "id": tid}
+
+    def list_ai_tournament_records(self, limit=20):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM ai_tournament_records ORDER BY created_at DESC LIMIT ?", (max(1, min(50, int(limit or 20))),)).fetchall()
+        return [
+            {
+                "id": str(r["id"]), "title": str(r["title"]), "format": str(r["format"]),
+                "budgetGroup": str(r["budget_group"]), "ruleset": str(r["ruleset"]),
+                "seeds": json.loads(r["seeds_json"] or "[]"), "standings": json.loads(r["standings_json"] or "[]"),
+                "report": json.loads(r["report_json"] or "{}"), "createdAt": int(r["created_at"]),
+            }
+            for r in rows
+        ]
+
+    def sync_player_growth_v3(self, user_key, user_name, xp=0, level=1, bio="", showcase=None, mastery=None, skill_snapshot=None):
+        uk = str(user_key or "").strip().lower()[:32]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO player_growth_v3 (user_key, user_name, xp, level, bio, showcase_json, mastery_json, skill_snapshot_json, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                    (uk, str(user_name or uk)[:24], max(0, int(xp or 0)), max(1, int(level or 1)), str(bio or "")[:180], json.dumps(showcase or {}), json.dumps(mastery or {}), json.dumps(skill_snapshot or {}), now),
+                )
+        return {"ok": True, "userKey": uk, "xp": max(0, int(xp or 0)), "level": max(1, int(level or 1))}
+
+    def get_public_profile_v3(self, user_key, viewer_key=""):
+        uk = str(user_key or "").strip().lower()[:32]
+        vk = str(viewer_key or "").strip().lower()[:32]
+        priv = self.get_user_privacy(uk)
+        if priv["profileVisibility"] == "private" and vk != uk:
+            return {"ok": False, "private": True, "error": "This profile is private"}
+        with DB_LOCK:
+            with self._connect() as conn:
+                g = conn.execute("SELECT * FROM player_growth_v3 WHERE user_key=?", (uk,)).fetchone()
+                exp_cnt = conn.execute("SELECT COUNT(*) AS c, COALESCE(SUM(victory),0) AS w FROM expedition_runs WHERE user_key=?", (uk,)).fetchone()
+        glicko_classic = self.get_glicko_profile_full(uk, "classic_4x4")
+        return {
+            "ok": True,
+            "userKey": uk,
+            "name": str(g["user_name"]) if g else uk,
+            "participation": {"xp": int(g["xp"]) if g else 0, "level": int(g["level"]) if g else 1, "note": "Participation experience only — strictly separate from Glicko-2 competitive skill."},
+            "competitive": glicko_classic,
+            "bio": str(g["bio"]) if g else "",
+            "showcase": json.loads(g["showcase_json"] or "{}") if g else {},
+            "modeMastery": json.loads(g["mastery_json"] or "{}") if g else {},
+            "skillSnapshot": json.loads(g["skill_snapshot_json"] or "{}") if g else {},
+            "expeditionSummary": {"runs": int(exp_cnt["c"] or 0), "victories": int(exp_cnt["w"] or 0)},
+            "privacy": priv,
         }

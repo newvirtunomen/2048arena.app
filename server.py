@@ -2393,6 +2393,38 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "name": nm, "history": DB.get_glicko_history(nm.lower())})
             return
 
+        if parsed.path == "/api/glicko/profile":
+            qs = parse_qs(parsed.query)
+            nm = (qs.get("name", [""])[0] or "").strip()[:24]
+            rs = (qs.get("ruleset", ["classic_4x4"])[0] or "classic_4x4").strip()
+            self.send_json(200, {"ok": True, "profile": DB.get_glicko_profile_full(nm.lower(), rs)})
+            return
+
+        if parsed.path == "/api/expedition/leaderboard":
+            qs = parse_qs(parsed.query)
+            md = (qs.get("mode", ["standard"])[0] or "standard").strip()
+            asc = int((qs.get("ascension", ["-1"])[0] or "-1").strip())
+            self.send_json(200, {"ok": True, "mode": md, "entries": DB.list_expedition_leaderboard(mode=md, ascension=asc)})
+            return
+
+        if parsed.path == "/api/workshop/v3/rules":
+            qs = parse_qs(parsed.query)
+            q = (qs.get("q", [""])[0] or "").strip()
+            self.send_json(200, {"ok": True, "rules": DB.list_workshop_rules_v3(query=q)})
+            return
+
+        if parsed.path == "/api/ai/tournaments":
+            self.send_json(200, {"ok": True, "tournaments": DB.list_ai_tournament_records(), "humanLeaderboardIsolated": True})
+            return
+
+        if parsed.path == "/api/profile/public_v3":
+            qs = parse_qs(parsed.query)
+            nm = (qs.get("name", [""])[0] or "").strip()[:24]
+            vk = self._require_authed_user_key() or ""
+            res = DB.get_public_profile_v3(nm.lower(), viewer_key=vk)
+            self.send_json(200 if res.get("ok") else 403, res)
+            return
+
         if parsed.path == "/api/challenges":
             qs = parse_qs(parsed.query)
             cd = (qs.get("code", [""])[0] or "").strip().upper()[:16]
@@ -2818,6 +2850,24 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_admin_feature_flags_post()
         elif path == "/api/admin/season/soft_reset":
             self.handle_admin_season_soft_reset_post()
+        elif path == "/api/glicko/ruleset_match":
+            self.handle_glicko_ruleset_match_post()
+        elif path == "/api/challenges/match_random":
+            self.handle_challenge_match_random_post()
+        elif path == "/api/verify/board_state":
+            self.handle_verify_board_state_post()
+        elif path == "/api/expedition/submit":
+            self.handle_expedition_submit_post()
+        elif path == "/api/workshop/v3/publish":
+            self.handle_workshop_v3_publish_post()
+        elif path == "/api/workshop/v3/rate":
+            self.handle_workshop_v3_rate_post()
+        elif path == "/api/workshop/v3/subscribe":
+            self.handle_workshop_v3_subscribe_post()
+        elif path == "/api/ai/tournaments":
+            self.handle_ai_tournament_post()
+        elif path == "/api/profile/growth_sync":
+            self.handle_profile_growth_sync_post()
         else:
             self.send_json(404, {"ok": False, "error": "Not found"})
 
@@ -7143,6 +7193,176 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(401, {"ok": False, "error": "Unauthorized"})
             return
         res = DB.soft_reset_glicko_season()
+        self.send_json(200, res)
+
+    def handle_glicko_ruleset_match_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        name_a = self._get_profile_display_name(uk)
+        name_b = str(payload.get("opponent") or "").strip()[:24]
+        if not name_b or name_b.lower() == uk:
+            self.send_json(400, {"ok": False, "error": "Invalid opponent"})
+            return
+        res = DB.update_ruleset_glicko2_match(
+            match_id=payload.get("matchId", ""),
+            ruleset=payload.get("ruleset", "classic_4x4"),
+            key_a=uk, name_a=name_a,
+            key_b=name_b.lower(), name_b=name_b,
+            score_a=float(payload.get("score", 0.5)),
+        )
+        if res.get("duplicate"):
+            self.send_json(409, res)
+            return
+        self.send_json(200 if res.get("ok") else 400, res)
+
+    def handle_challenge_match_random_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            payload = {}
+        uk = self._require_authed_user_key() or str(payload.get("guestId") or "guest").strip().lower()[:32]
+        res = DB.match_async_random_opponent(
+            user_key=uk,
+            challenge_type=payload.get("challengeType", "random"),
+            mode_key=payload.get("modeKey", "normal"),
+            fmt=payload.get("format", "score"),
+        )
+        self.send_json(200, res)
+
+    def handle_verify_board_state_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.validate_impossible_board_state(
+            grid=payload.get("grid"),
+            score=payload.get("score", 0),
+            moves=payload.get("moves", 0),
+            mode_key=payload.get("modeKey", "normal"),
+        )
+        self.send_json(200, {"ok": True, **res})
+
+    def handle_expedition_submit_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        uk = self._require_authed_user_key() or ""
+        uname = self._get_profile_display_name(uk) if uk else str(payload.get("name") or "Guest").strip()[:24]
+        res = DB.submit_expedition_run(
+            user_key=uk or uname.lower(),
+            player_name=uname,
+            mode=payload.get("mode", "standard"),
+            ascension=payload.get("ascension", 0),
+            seed=payload.get("seed", ""),
+            score=payload.get("score", 0),
+            victory=bool(payload.get("victory", False)),
+            archetype=payload.get("archetype", "hybrid"),
+            bosses_defeated=payload.get("bossesDefeated", 0),
+            relics=payload.get("relics", []),
+            failure_cause=payload.get("failureCause", ""),
+        )
+        self.send_json(200, {"ok": True, "run": res})
+
+    def handle_workshop_v3_publish_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        title = str(payload.get("title") or "").strip()
+        if len(title) < 2:
+            self.send_json(400, {"ok": False, "error": "Title too short"})
+            return
+        res = DB.publish_workshop_rule_v3(
+            author_key=uk,
+            author_name=self._get_profile_display_name(uk),
+            title=title,
+            summary=payload.get("summary", ""),
+            rule_spec=payload.get("ruleSpec", {}),
+            ai_playtest=payload.get("aiPlaytest", {}),
+            tags=payload.get("tags", []),
+            parent_id=payload.get("parentId", ""),
+            rule_id=payload.get("id", ""),
+        )
+        self.send_json(200 if res.get("ok") else 400, res)
+
+    def handle_workshop_v3_rate_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.rate_workshop_rule_v3(payload.get("ruleId", ""), uk, payload.get("stars", 5))
+        self.send_json(200, res)
+
+    def handle_workshop_v3_subscribe_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.subscribe_workshop_rule_v3(payload.get("ruleId", ""), uk, bool(payload.get("subscribe", True)))
+        self.send_json(200, res)
+
+    def handle_ai_tournament_post(self):
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.save_ai_tournament_record(
+            title=payload.get("title", "AI League"),
+            fmt=payload.get("format", "round_robin"),
+            budget_group=payload.get("budgetGroup", "balanced"),
+            ruleset=payload.get("ruleset", "classic_4x4"),
+            seeds=payload.get("seeds", []),
+            standings=payload.get("standings", []),
+            report=payload.get("report", {}),
+        )
+        self.send_json(200, res)
+
+    def handle_profile_growth_sync_post(self):
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            payload = self.read_json_body()
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        res = DB.sync_player_growth_v3(
+            user_key=uk,
+            user_name=self._get_profile_display_name(uk),
+            xp=payload.get("xp", 0),
+            level=payload.get("level", 1),
+            bio=payload.get("bio", ""),
+            showcase=payload.get("showcase", {}),
+            mastery=payload.get("mastery", {}),
+            skill_snapshot=payload.get("skillSnapshot", {}),
+        )
         self.send_json(200, res)
 
     def log_message(self, fmt, *args):
