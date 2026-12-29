@@ -1071,6 +1071,60 @@ def run_tests():
                     finally:
                         srv_mod.FEEDBACK_FILE = orig_fb53
                         srv_mod.ENV_FILE = orig_env53
+
+                    # 54. 1v1 Human PvP Fair Victory Algorithm (Wait-time reset, Anti-Stall Final Chase, Comeback, Final-Move Attack, Double-KO Tie-Breaker & Server Deadlock Detection)
+                    srv_mod.API_RATE.clear()
+                    # 54a. Room waits 35s before P2 joins -> MUST NOT trigger false disconnect win for P2!
+                    c_w1, _, b_w1 = req("/api/pvp/create", method="POST", body={"playerId": "wait1", "name": "WaitHost", "ranked": False})
+                    w_code = json.loads(b_w1)["room"]["code"]
+                    with srv_mod.LOCK:
+                        srv_mod.PVP_ROOMS[w_code]["p1"]["updatedAt"] = time.time() - 35.0
+                    c_w2, _, b_w2 = req("/api/pvp/join", method="POST", body={"code": w_code, "playerId": "wait2", "name": "WaitGuest"})
+                    assert c_w2 == 200 and json.loads(b_w2)["room"]["status"] == "playing"
+                    c_ws, _, b_ws = req("/api/pvp/sync", method="POST", body={"code": w_code, "playerId": "wait2", "score": 20, "moves": 2})
+                    d_ws = json.loads(b_ws)
+                    assert c_ws == 200 and d_ws["room"]["status"] == "playing" and d_ws["room"]["winner"] == "", f"False instant disconnect win after wait: {d_ws}"
+
+                    # 54b. Anti-Stall Final Chase: P1 sends 256 attack, scores 10,000 & locks out (server auto-detects dead_grid); P2 stalls at 200 -> P1 MUST WIN!
+                    c_s1, _, b_s1 = req("/api/pvp/create", method="POST", body={"playerId": "st1", "name": "ActivePro", "ranked": False})
+                    s_code = json.loads(b_s1)["room"]["code"]
+                    req("/api/pvp/join", method="POST", body={"code": s_code, "playerId": "st2", "name": "AfkStaller"})
+                    req("/api/pvp/sync", method="POST", body={"code": s_code, "playerId": "st1", "score": 9800, "maxTile": 1024, "moves": 299, "attackPower": 256})
+                    dead_grid = [[2, 4, 8, 16], [32, 64, 128, 256], [512, 1024, 2, 4], [8, 16, 32, 64]]
+                    # Sync dead_grid WITHOUT gameOver flag -> server auto-detects deadlock & starts 45s Final Chase!
+                    c_sd, _, b_sd = req("/api/pvp/sync", method="POST", body={"code": s_code, "playerId": "st1", "score": 10000, "maxTile": 1024, "moves": 300, "grid": dead_grid})
+                    d_sd = json.loads(b_sd)
+                    assert c_sd == 200 and d_sd["room"]["meGameOver"] is True and d_sd["room"]["status"] == "playing" and d_sd["room"]["chaseLeftSec"] > 0 and d_sd["room"]["chaseTargetScore"] == 10000, f"Expected Final Chase, got {d_sd}"
+                    # P2 receives P1's 256 attack and stalls for 22s without moving -> ActivePro (10,000) MUST WIN!
+                    c_st2, _, b_st2 = req("/api/pvp/sync", method="POST", body={"code": s_code, "playerId": "st2", "score": 200, "moves": 5})
+                    d_st2 = json.loads(b_st2)
+                    assert len(d_st2["incomingObstacles"]) == 1 and d_st2["incomingObstacles"][0]["power"] == 256, f"256 attack was dropped: {d_st2}"
+                    with srv_mod.LOCK:
+                        srv_mod.PVP_ROOMS[s_code]["p2"]["lastMoveAt"] = time.time() - 22.0
+                    c_st3, _, b_st3 = req("/api/pvp/sync", method="POST", body={"code": s_code, "playerId": "st1", "score": 10000, "moves": 300})
+                    d_st3 = json.loads(b_st3)
+                    assert c_st3 == 200 and d_st3["room"]["status"] == "finished" and d_st3["room"]["winner"] == "p1" and d_st3["room"]["winReason"] == "chase_timeout_score", f"Staller stole win from 10k leader: {d_st3}"
+
+                    # 54c. Comeback Victory during Chase: P1 locks out at 4,000, P2 overtakes to 4,500 -> P2 WINS IMMEDIATELY!
+                    c_cb1, _, b_cb1 = req("/api/pvp/create", method="POST", body={"playerId": "cb1", "name": "Leader1", "ranked": False})
+                    cb_code = json.loads(b_cb1)["room"]["code"]
+                    req("/api/pvp/join", method="POST", body={"code": cb_code, "playerId": "cb2", "name": "Chaser2"})
+                    req("/api/pvp/sync", method="POST", body={"code": cb_code, "playerId": "cb2", "score": 3200, "moves": 100})
+                    c_cb_d, _, b_cb_d = req("/api/pvp/sync", method="POST", body={"code": cb_code, "playerId": "cb1", "score": 4000, "moves": 120, "gameOver": True})
+                    assert json.loads(b_cb_d)["room"]["status"] == "playing"
+                    c_cb_w, _, b_cb_w = req("/api/pvp/sync", method="POST", body={"code": cb_code, "playerId": "cb2", "score": 4500, "moves": 125})
+                    d_cb_w = json.loads(b_cb_w)
+                    assert c_cb_w == 200 and d_cb_w["room"]["status"] == "finished" and d_cb_w["room"]["winner"] == "p2" and d_cb_w["room"]["winReason"] == "survival_and_score", f"Chase comeback failed: {d_cb_w}"
+
+                    # 54d. Double-KO Score Settlement: P1 locks out at 3,200 (enters Chase), then P2 locks out at 3,000 -> P1 WINS by higher score!
+                    c_tk1, _, b_tk1 = req("/api/pvp/create", method="POST", body={"playerId": "tk1", "name": "ScoreA", "ranked": False})
+                    tk_code = json.loads(b_tk1)["room"]["code"]
+                    req("/api/pvp/join", method="POST", body={"code": tk_code, "playerId": "tk2", "name": "ScoreB"})
+                    req("/api/pvp/sync", method="POST", body={"code": tk_code, "playerId": "tk1", "score": 3200, "maxTile": 256, "moves": 90, "gameOver": True})
+                    c_tk2, _, b_tk2 = req("/api/pvp/sync", method="POST", body={"code": tk_code, "playerId": "tk2", "score": 3000, "maxTile": 512, "moves": 92, "gameOver": True})
+                    d_tk2 = json.loads(b_tk2)
+                    assert c_tk2 == 200 and d_tk2["room"]["status"] == "finished" and d_tk2["room"]["winner"] == "p1" and d_tk2["room"]["winReason"] == "higher_score", f"Double-KO higher score failed: {d_tk2}"
+                    print("[PASS] 54. 1v1 Human PvP Fair Victory Algorithm (Wait-Reset, Anti-Stall Chase, Comeback, Server Deadlock & Double-KO Score) verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

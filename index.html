@@ -14685,7 +14685,7 @@
             </div>
           </div>
           <div class="share-tip" id="pvpStageLog">${escapeHtml(p.lastLog)}</div>
-          ${state.gameOver ? `<div style="display:flex;justify-content:center;gap:8px;margin-top:8px;"><button class="btn" id="pvpBackLobbyBtn" type="button">${isEn ? "Back to 1v1 Lobby" : "返回 1v1 对战大厅"}</button></div>` : ""}`;
+          ${p.serverFinished ? `<div style="display:flex;justify-content:center;gap:8px;margin-top:8px;"><button class="btn" id="pvpBackLobbyBtn" type="button">${isEn ? "Back to 1v1 Lobby" : "返回 1v1 对战大厅"}</button></div>` : ""}`;
           p.prevMe = p.matMe.map(r => r.slice());
           p.prevOpp = oppGrid.map(r => r.slice());
           const plBtn = document.getElementById("pvpBackLobbyBtn");
@@ -14895,12 +14895,12 @@
           if (typeof checkAchievements === "function") checkAchievements({ gained: res.gained });
           if (!hasMatMoves(p.matMe)) {
             state.gameOver = true;
-            finalizeRunAnalytics();
-            p.status = "finished";
-            p.statusText = isEnP ? "Defeat" : "我方败北";
+            p.statusText = (p.scoreMe >= p.scoreOpp)
+              ? (isEnP ? "Score Locked · Opponent Chasing..." : "已定分 · 等待对手追分决胜...")
+              : (isEnP ? "Locked Out · Settling..." : "已无路可走 · 服务端结算中...");
           }
           renderExtraStage();
-          syncPvpState(res.maxMerged >= 64 ? res.maxMerged : 0);
+          syncPvpState(res.maxMerged >= 64 ? res.maxMerged : 0, true);
           return true;
         } else if (state.gameMode === "cube3d") {
           const c3 = extraState;
@@ -15146,14 +15146,17 @@
 
       let pvpSyncInFlight = false;
       let pvpQueuedAttack = 0;
+      let pvpNeedsResync = false;
 
-      async function syncPvpState(attackPower = 0) {
+      async function syncPvpState(attackPower = 0, forceRetry = false) {
         if (!extraState || state.gameMode !== "pvp" || !extraState.code) return;
         if (attackPower > pvpQueuedAttack) pvpQueuedAttack = attackPower;
+        if (forceRetry) pvpNeedsResync = true;
         if (pvpSyncInFlight) return;
         pvpSyncInFlight = true;
         const sendAtk = pvpQueuedAttack;
         pvpQueuedAttack = 0;
+        pvpNeedsResync = false;
         const p = extraState;
         try {
           const res = await apiFetch("/api/pvp/sync", {
@@ -15184,8 +15187,7 @@
             p.lastLog = rm.events[rm.events.length - 1];
           }
           const isEn = isEnUi();
-          let triggerDefeatSync = false;
-          if (Array.isArray(data.incomingObstacles) && data.incomingObstacles.length && !state.gameOver) {
+          if (Array.isArray(data.incomingObstacles) && data.incomingObstacles.length && !state.gameOver && rm.status === "playing") {
             for (const atk of data.incomingObstacles) {
               sendBattleObstacle(p.matMe, p.obsMe, Boolean(atk.permanent));
             }
@@ -15197,24 +15199,35 @@
             );
             if (!hasMatMoves(p.matMe)) {
               state.gameOver = true;
-              p.status = "finished";
-              p.statusText = isEn ? "Defeat" : "我方败北";
-              triggerDefeatSync = true;
+              p.statusText = (p.scoreMe >= p.scoreOpp)
+                ? (isEn ? "Score Locked · Opponent Chasing..." : "已定分 · 等待对手追分决胜...")
+                : (isEn ? "Locked Out · Settling..." : "已无路可走 · 服务端结算中...");
+              pvpNeedsResync = true;
             }
           }
           if (rm.status === "waiting") {
             p.statusText = isEn ? "Waiting for opponent..." : "等待对手加入...";
           } else if (rm.status === "playing") {
             const offSec = Number(rm.opponent && rm.opponent.offlineSec || 0);
-            if (!state.gameOver) {
+            const chaseLeft = Number(rm.chaseLeftSec || 0);
+            const chaseTarget = Number(rm.chaseTargetScore || 0);
+            if (chaseLeft > 0) {
+              p.statusText = (rm.chaseSlot === rm.mySlot)
+                ? (isEn ? `⚡ Final Chase ${chaseLeft}s · Beat ${chaseTarget}` : `⚡ 追分决胜 ${chaseLeft}s · 超过 ${chaseTarget} 分反超`)
+                : (isEn ? `⏳ Opponent Chasing ${chaseLeft}s (Target ${chaseTarget})` : `⏳ 对手追分中 ${chaseLeft}s（需超 ${chaseTarget} 分）`);
+            } else if (!state.gameOver) {
               p.statusText = offSec >= 5
                 ? (isEn ? `Opponent reconnecting (${offSec}s / 25s)...` : `对手断线重连中 (${offSec}s / 25s)...`)
                 : (isEn ? `1v1 Live · Seed ${String(rm.seed || "").slice(-4)}` : `1v1 同种子激战 · #${String(rm.seed || "").slice(-4)}`);
+            } else {
+              p.statusText = (p.scoreMe >= p.scoreOpp)
+                ? (isEn ? "Score Locked · Waiting for result..." : "已定分 · 等待对手追分决胜...")
+                : (isEn ? "Locked Out · Settling..." : "已无路可走 · 结算中...");
             }
           } else if (rm.status === "finished") {
             stopBattleLoop();
             state.gameOver = true;
-            finalizeRunAnalytics();
+            p.serverFinished = true;
             let eloSuffix = "";
             if (rm.eloResult) {
               const myElo = rm.mySlot === "p1" ? rm.eloResult.p1 : rm.eloResult.p2;
@@ -15225,25 +15238,33 @@
               p.statusText = (isEn ? "Draw!" : "平局！") + eloSuffix;
             } else if (rm.winner === rm.mySlot) {
               p.statusText = (isEn ? "You Win!" : "我方胜利！") + eloSuffix;
-              sound.playCelebration(true);
-              launchGrandCelebration("VICTORY!");
             } else {
               p.statusText = (isEn ? "Opponent Wins" : "对手获胜") + eloSuffix;
             }
+            if (!p.settledNotified) {
+              p.settledNotified = true;
+              finalizeRunAnalytics();
+              if (rm.winner === rm.mySlot) {
+                sound.playCelebration(true);
+                launchGrandCelebration("VICTORY!");
+              }
+            }
           }
           renderExtraStage();
-          if (triggerDefeatSync) setTimeout(() => syncPvpState(0), 60);
         } catch {
         } finally {
           pvpSyncInFlight = false;
-          if (pvpQueuedAttack > 0 && state.gameMode === "pvp" && !state.gameOver) {
-            syncPvpState(0);
+          if ((pvpQueuedAttack > 0 || pvpNeedsResync) && state.gameMode === "pvp" && extraState && !extraState.serverFinished) {
+            syncPvpState(0, false);
           }
         }
       }
 
       function enterPvpRoom(roomView) {
         stopBattleLoop();
+        pvpSyncInFlight = false;
+        pvpQueuedAttack = 0;
+        pvpNeedsResync = false;
         const isEn = isEnUi();
         state.gameMode = "pvp";
         state.boardSize = 4;

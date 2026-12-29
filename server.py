@@ -70,6 +70,8 @@ AUTH_MAX_FAILS = 5
 AUTH_LOCKOUT_SEC = 900
 RECENT_LB_NONCES = {}
 PVP_DISCONNECT_TIMEOUT = 25.0
+PVP_CHASE_DURATION = 45.0
+PVP_CHASE_IDLE_TIMEOUT = 20.0
 STARTED_AT = time.time()
 
 DEFAULT_APP_RELEASE_NOTES = {
@@ -1220,6 +1222,8 @@ def update_all_leaderboards_locked(old_key, action="rename", new_name=None, avat
 
 def update_pvp_elo_locked(p1_name, p2_name, winner_slot):
     """Update lightweight Elo rating (base 1200, K=24) for signed-in PvP players."""
+    if winner_slot not in ("p1", "p2", "draw"):
+        return None
     profiles = load_json(PROFILE_FILE, {})
     if not isinstance(profiles, dict):
         return None
@@ -3785,7 +3789,36 @@ class GameHandler(SimpleHTTPRequestHandler):
             out.append(clean_row)
         return out
 
+    @staticmethod
+    def _has_4x4_moves(grid):
+        if not isinstance(grid, list) or len(grid) != 4:
+            return True
+        for r in range(4):
+            row = grid[r]
+            if not isinstance(row, list) or len(row) != 4:
+                return True
+            for c in range(4):
+                v = row[c]
+                if v == 0:
+                    return True
+                if v < 0:
+                    continue
+                if r < 3 and grid[r + 1][c] == v:
+                    return True
+                if c < 3 and row[c + 1] == v:
+                    return True
+        return False
+
+    @staticmethod
+    def _compare_pvp_scores(slot_a, pa, slot_b, pb):
+        if pa["score"] > pb["score"]:
+            return slot_a, "higher_score"
+        if pb["score"] > pa["score"]:
+            return slot_b, "higher_score"
+        return "draw", "draw"
+
     def _make_pvp_player(self, pid, name, grid=None):
+        now = time.time()
         return {
             "playerId": pid,
             "name": name,
@@ -3794,21 +3827,31 @@ class GameHandler(SimpleHTTPRequestHandler):
             "maxTile": 2,
             "moves": 0,
             "gameOver": False,
+            "gameOverAt": 0.0,
             "pendingObstacles": [],
             "lastAttackAt": 0.0,
-            "updatedAt": time.time(),
+            "lastMoveAt": now,
+            "updatedAt": now,
         }
 
     def _pvp_public_view(self, rm, my_slot):
         opp_slot = "p2" if my_slot == "p1" else "p1"
+        me = rm.get(my_slot) or {}
         opp = rm.get(opp_slot)
         now = time.time()
+        chase_dl = float(rm.get("chaseDeadline") or 0.0)
+        chase_left = max(0, int((chase_dl - now) + 0.999)) if (rm["status"] == "playing" and chase_dl > now) else 0
         return {
             "code": rm["code"],
             "seed": rm.get("seed", ""),
             "ranked": bool(rm.get("ranked", False)),
             "status": rm["status"],
             "winner": rm["winner"],
+            "winReason": rm.get("winReason", ""),
+            "chaseLeftSec": chase_left,
+            "chaseTargetScore": int(rm.get("chaseTargetScore") or 0),
+            "chaseSlot": rm.get("chaseSlot", ""),
+            "meGameOver": bool(me.get("gameOver", False)),
             "eloResult": rm.get("eloResult"),
             "mySlot": my_slot,
             "opponent": {
@@ -3849,6 +3892,11 @@ class GameHandler(SimpleHTTPRequestHandler):
                     if rm["status"] == "waiting" and rm.get("quickMatch") and bool(rm.get("ranked", True)) == ranked and rm["p1"]["playerId"] != pid:
                         rm["p2"] = self._make_pvp_player(pid, name, grid)
                         rm["status"] = "playing"
+                        rm["startedAt"] = now
+                        rm["p1"]["updatedAt"] = now
+                        rm["p1"]["lastMoveAt"] = now
+                        rm["p2"]["updatedAt"] = now
+                        rm["p2"]["lastMoveAt"] = now
                         rm["updatedAt"] = now
                         rm["events"].append(f"{name} 加入了{'排位' if ranked else '休闲'}快速匹配，对战开始！")
                         self.send_json(200, {"ok": True, "room": self._pvp_public_view(rm, "p2")})
@@ -3870,7 +3918,12 @@ class GameHandler(SimpleHTTPRequestHandler):
                 "seed": "pvp-" + secrets.token_hex(4),
                 "ranked": ranked,
                 "status": "waiting",
+                "startedAt": 0.0,
                 "winner": "",
+                "winReason": "",
+                "chaseDeadline": 0.0,
+                "chaseTargetScore": 0,
+                "chaseSlot": "",
                 "eloResult": None,
                 "quickMatch": quick,
                 "p1": self._make_pvp_player(pid, name, grid),
@@ -3916,6 +3969,11 @@ class GameHandler(SimpleHTTPRequestHandler):
             if rm["p2"] is None:
                 rm["p2"] = self._make_pvp_player(pid, name, grid)
                 rm["status"] = "playing"
+                rm["startedAt"] = now
+                rm["p1"]["updatedAt"] = now
+                rm["p1"]["lastMoveAt"] = now
+                rm["p2"]["updatedAt"] = now
+                rm["p2"]["lastMoveAt"] = now
                 rm["events"].append(f"{name} 加入了房间，1v1 对战开始！")
             rm["updatedAt"] = now
             view = self._pvp_public_view(rm, "p2")
@@ -3951,20 +4009,35 @@ class GameHandler(SimpleHTTPRequestHandler):
 
             me = rm[my_slot]
             opp = rm.get(opp_slot)
-            if "grid" in payload:
+            was_already_over = bool(me["gameOver"])
+            prev_moves = int(me["moves"])
+            has_grid_update = "grid" in payload
+            if has_grid_update:
                 me["grid"] = self._clean_4x4_grid(payload.get("grid"))
             try:
-                me["score"] = max(0, int(payload.get("score", me["score"])))
-                me["maxTile"] = max(2, int(payload.get("maxTile", me["maxTile"])))
-                me["moves"] = max(0, int(payload.get("moves", me["moves"])))
+                if rm["status"] != "finished":
+                    inc_score = max(0, min(50000000, int(payload.get("score", me["score"]))))
+                    inc_tile = max(2, min(131072, int(payload.get("maxTile", me["maxTile"]))))
+                    inc_moves = max(0, min(500000, int(payload.get("moves", me["moves"]))))
+                    me["score"] = max(me["score"], inc_score)
+                    grid_max = max((v for row in me["grid"] for v in row if v > 0), default=2)
+                    me["maxTile"] = max(me["maxTile"], inc_tile, grid_max)
+                    me["moves"] = max(me["moves"], inc_moves)
+                    if me["moves"] > prev_moves:
+                        me["lastMoveAt"] = now
             except (TypeError, ValueError):
                 pass
-            if payload.get("gameOver"):
-                me["gameOver"] = True
+
+            # Server-verified deadlock check + explicit client gameOver flag
+            board_deadlocked = has_grid_update and me["moves"] > 0 and not self._has_4x4_moves(me["grid"])
+            if payload.get("gameOver") or board_deadlocked:
+                if not me["gameOver"]:
+                    me["gameOver"] = True
+                    me["gameOverAt"] = now
             me["updatedAt"] = now
             rm["updatedAt"] = now
 
-            # Queue obstacle attack onto opponent when merging >= 64 (valid power-of-2, cooldown guarded & blocked after game over)
+            # Queue obstacle attack onto opponent when merging >= 64 (valid power-of-2, cooldown guarded & blocked once gameOver)
             try:
                 atk = int(payload.get("attackPower", 0))
             except (TypeError, ValueError):
@@ -3977,32 +4050,79 @@ class GameHandler(SimpleHTTPRequestHandler):
                 rm["events"].append(f"{me['name']} 合成 {atk} → 向 {opp['name']} 发射 1 块{'永久' if perm else '临时'}障碍！")
                 rm["events"] = rm["events"][-12:]
 
-            # Check disconnect forfeit (>25s silence while opponent is active) & standard victory / double-KO tie-breaker
+            # Authoritative, anti-stall 1v1 PvP victory settlement:
+            # 1) Disconnect forfeit (>25s heartbeat silence from opponent)
+            # 2) Double-KO (both locked out) -> higher score > higher maxTile > draw
+            # 3) Single lockout -> if survivor already has higher score (and no undelivered final obstacle),
+            #    survivor wins immediately; otherwise enter 45s Final Chase (20s idle limit) so stalling
+            #    with a lower score can NEVER steal a victory!
             if rm["status"] == "playing" and opp:
                 opp_silence = now - float(opp.get("updatedAt", now))
-                if opp_silence >= PVP_DISCONNECT_TIMEOUT and not me["gameOver"]:
+                if opp_silence >= PVP_DISCONNECT_TIMEOUT:
                     rm["status"] = "finished"
                     rm["winner"] = my_slot
+                    rm["winReason"] = "disconnect"
                     rm["events"].append(f"{opp['name']} 断线超时，{me['name']} 自动获胜！")
-                elif me["gameOver"] and not opp["gameOver"]:
-                    rm["status"] = "finished"
-                    rm["winner"] = opp_slot
-                    rm["events"].append(f"{me['name']} 已无路可走，{opp['name']} 赢得胜利！")
-                elif opp["gameOver"] and not me["gameOver"]:
-                    rm["status"] = "finished"
-                    rm["winner"] = my_slot
-                    rm["events"].append(f"{opp['name']} 已无路可走，{me['name']} 赢得胜利！")
                 elif me["gameOver"] and opp["gameOver"]:
                     rm["status"] = "finished"
-                    if me["score"] > opp["score"]:
-                        rm["winner"] = my_slot
-                        rm["events"].append(f"双方同回合死局，{me['name']} 凭更高分获胜！")
-                    elif opp["score"] > me["score"]:
-                        rm["winner"] = opp_slot
-                        rm["events"].append(f"双方同回合死局，{opp['name']} 凭更高分获胜！")
+                    w_slot, w_reason = self._compare_pvp_scores(my_slot, me, opp_slot, opp)
+                    rm["winner"] = w_slot
+                    rm["winReason"] = w_reason
+                    if w_slot == "draw":
+                        rm["events"].append(f"双方均已锁死且分数与最大方块相同（{me['score']}），本局平局！")
                     else:
-                        rm["winner"] = "draw"
-                        rm["events"].append("双方同回合死局且分数相同，本局平局！")
+                        w_player = rm[w_slot]
+                        l_player = rm[opp_slot if w_slot == my_slot else my_slot]
+                        reason_txt = "更高分" if w_reason == "higher_score" else "更大最高方块"
+                        rm["events"].append(f"双方锁死结算：{w_player['name']} 凭{reason_txt}（{w_player['score']} vs {l_player['score']}）获胜！")
+                elif me["gameOver"] != opp["gameOver"]:
+                    dead_slot, dead = (my_slot, me) if me["gameOver"] else (opp_slot, opp)
+                    alive_slot, alive = (opp_slot, opp) if me["gameOver"] else (my_slot, me)
+                    final_obs_pending = bool(alive["pendingObstacles"]) and (now - float(dead.get("gameOverAt", now))) < 2.0
+                    if alive["score"] > dead["score"]:
+                        if not final_obs_pending:
+                            rm["status"] = "finished"
+                            rm["winner"] = alive_slot
+                            rm["winReason"] = "survival_and_score"
+                            rm["events"].append(
+                                f"{dead['name']} 已锁死（{dead['score']} 分），{alive['name']} 凭领先分数（{alive['score']} 分）赢得胜利！"
+                            )
+                    elif dead["score"] == 0 and alive["score"] == 0 and dead["moves"] == 0:
+                        rm["status"] = "finished"
+                        rm["winner"] = alive_slot
+                        rm["winReason"] = "opponent_lockout"
+                        rm["events"].append(f"{dead['name']} 已认输/锁死，{alive['name']} 赢得胜利！")
+                    else:
+                        # Leader locked out first -> Fair 45s Final Chase (anti-stall 20s idle guard)
+                        if float(rm.get("chaseDeadline") or 0.0) <= 0.0:
+                            rm["chaseDeadline"] = now + PVP_CHASE_DURATION
+                            rm["chaseSlot"] = alive_slot
+                            rm["chaseTargetScore"] = dead["score"]
+                            alive["lastMoveAt"] = max(float(alive.get("lastMoveAt", 0.0)), now)
+                            rm["events"].append(
+                                f"{dead['name']} 已定分 {dead['score']}！{alive['name']} 进入 {int(PVP_CHASE_DURATION)} 秒追分决胜（反超即胜，超时按分数结算）！"
+                            )
+                            rm["events"] = rm["events"][-12:]
+                        chase_expired = now >= float(rm["chaseDeadline"])
+                        chase_idle = (now - float(alive.get("lastMoveAt", now))) >= PVP_CHASE_IDLE_TIMEOUT
+                        if chase_expired or chase_idle:
+                            rm["status"] = "finished"
+                            if dead["score"] > alive["score"]:
+                                rm["winner"] = dead_slot
+                                rm["winReason"] = "chase_timeout_score"
+                                why = "追分消极挂机" if (chase_idle and not chase_expired) else "追分超时"
+                                rm["events"].append(
+                                    f"{why}！{dead['name']} 凭更高分（{dead['score']} vs {alive['score']}）赢得胜利！"
+                                )
+                            else:
+                                w_slot, w_reason = self._compare_pvp_scores(alive_slot, alive, dead_slot, dead)
+                                if w_slot == "draw":
+                                    w_slot, w_reason = alive_slot, "survival_tiebreak"
+                                rm["winner"] = w_slot
+                                rm["winReason"] = w_reason
+                                w_player = rm[w_slot]
+                                rm["events"].append(f"追分计时结束，{w_player['name']} 赢得胜利！")
+
                 if rm["status"] == "finished" and rm.get("eloResult") is None and rm.get("ranked", True):
                     rm["eloResult"] = update_pvp_elo_locked(rm["p1"]["name"], rm["p2"]["name"], rm["winner"])
 
