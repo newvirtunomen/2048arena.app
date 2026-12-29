@@ -5,8 +5,8 @@
 (function (root) {
   "use strict";
 
-  const ENGINE_VERSION = "2.0.0";
-  const RULES_VERSION = "2.0";
+  const ENGINE_VERSION = "3.0.0";
+  const RULES_VERSION = "3.0";
   const RUN_DESCRIPTOR_VERSION = 1;
   const MAX_SAFE_TILE = 1125899906842624; // 2^50, well within IEEE-754 exact safe integer
 
@@ -1264,11 +1264,340 @@
     return true;
   }
 
+  // -------------------------------------------------------------------------
+  // 8. CLASSIC 3.0 INFRASTRUCTURE: EVENT BUS, INPUT BUFFER, 11-METRIC HUD
+  //    TELEMETRY, RANKED ASSIST GUARD, DYNAMIC RENDER PROFILE & IMPOSSIBLE-STATE CHECK
+  // -------------------------------------------------------------------------
+  function createEventBus() {
+    const listeners = new Map();
+    const on = (event, fn) => {
+      if (typeof fn !== "function") return () => {};
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+      return () => off(event, fn);
+    };
+    const off = (event, fn) => {
+      const set = listeners.get(event);
+      if (set) set.delete(fn);
+    };
+    const once = (event, fn) => {
+      const unsub = on(event, (...args) => {
+        unsub();
+        fn(...args);
+      });
+      return unsub;
+    };
+    const emit = (event, payload) => {
+      const set = listeners.get(event);
+      if (!set || !set.size) return 0;
+      let called = 0;
+      for (const fn of Array.from(set)) {
+        try {
+          fn(payload);
+          called++;
+        } catch {}
+      }
+      return called;
+    };
+    const clear = (event) => {
+      if (event) listeners.delete(event);
+      else listeners.clear();
+    };
+    return { on, off, once, emit, clear, size: (e) => (e ? (listeners.get(e)?.size || 0) : listeners.size) };
+  }
+
+  /**
+   * Animation-decoupled FIFO input buffer: guarantees rapid swipes/key-presses
+   * execute strictly in order without state corruption, double-merge, or RNG drift.
+   */
+  function createInputBuffer(opts = {}) {
+    const maxDepth = Math.max(1, Math.min(8, Number(opts.maxDepth || 4)));
+    const minIntervalMs = Math.max(0, Number(opts.minIntervalMs || 12));
+    const queue = [];
+    let busy = false;
+    let lastAcceptedTs = -Infinity;
+    let droppedCount = 0;
+
+    return {
+      enqueue(dir, ts = Date.now()) {
+        if (!Number.isInteger(dir) || dir < 0 || dir > 5) return false;
+        if (minIntervalMs > 0 && ts - lastAcceptedTs < minIntervalMs && queue.length >= 2) {
+          droppedCount++;
+          return false;
+        }
+        if (queue.length >= maxDepth) {
+          queue.shift();
+          droppedCount++;
+        }
+        queue.push({ dir, ts });
+        lastAcceptedTs = ts;
+        return true;
+      },
+      drainOne(executor) {
+        if (busy || !queue.length || typeof executor !== "function") return null;
+        busy = true;
+        try {
+          const item = queue.shift();
+          return executor(item.dir, item.ts);
+        } finally {
+          busy = false;
+        }
+      },
+      drainAll(executor) {
+        const results = [];
+        while (queue.length) {
+          const r = this.drainOne(executor);
+          if (r !== null) results.push(r);
+          else break;
+        }
+        return results;
+      },
+      clear() { queue.length = 0; busy = false; },
+      pendingCount() { return queue.length; },
+      getStats() { return { pending: queue.length, dropped: droppedCount, maxDepth, minIntervalMs }; },
+    };
+  }
+
+  const HUD_DENSITY_PROFILES = Object.freeze({
+    minimal: {
+      id: "minimal",
+      fields: ["score", "maxTile"],
+      tacticalHintsAllowed: false,
+    },
+    standard: {
+      id: "standard",
+      fields: ["score", "maxTile", "emptyCount", "pbDelta", "pbBreakthroughPct", "lastMergeGain", "noMergeStreak"],
+      tacticalHintsAllowed: false,
+    },
+    advanced: {
+      id: "advanced",
+      fields: [
+        "score", "maxTile", "emptyCount", "legalDirs", "pbDelta", "pbBreakthroughPct",
+        "lastMergeGain", "noMergeStreak", "dangerLevel", "structuralStability",
+        "cornerState", "scoreCurve",
+      ],
+      tacticalHintsAllowed: true,
+    },
+  });
+
+  const TACTICAL_ONLY_HUD_FIELDS = new Set(["legalDirs", "dangerLevel", "structuralStability", "cornerState"]);
+
+  function computeLiveHudTelemetry(grid, ctx = {}) {
+    if (!Array.isArray(grid) || !grid.length) return null;
+    const N = grid.length;
+    const spec = defaultRuleSpec(ctx.spec || { mode: ctx.mode || "normal", boardSize: N });
+    let emptyCount = 0;
+    let maxTile = 0;
+    let maxR = 0, maxC = 0;
+    let adjMerges = 0;
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const v = Number(grid[r][c] || 0);
+        if (v === 0) emptyCount++;
+        if (v > maxTile) { maxTile = v; maxR = r; maxC = c; }
+        if (v > 0) {
+          if (c + 1 < N && grid[r][c + 1] === v) adjMerges++;
+          if (r + 1 < N && grid[r + 1][c] === v) adjMerges++;
+        }
+      }
+    }
+    const legalDirs = getLegalDirections(grid, spec);
+    const dirSyms = ["↑", "↓", "←", "→", "↗", "↙"];
+    const score = Math.max(0, Number(ctx.score || 0));
+    const bestScore = Math.max(0, Number(ctx.bestScore || 0));
+    const pbDelta = score - bestScore;
+    const pbBreakthroughPct = bestScore > 0 ? Math.min(100, Math.round((score / bestScore) * 100)) : (score > 0 ? 100 : 0);
+    const lastMergeGain = Math.max(0, Number(ctx.lastMergeGain || 0));
+    const noMergeStreak = Math.max(0, Number(ctx.noMergeStreak || 0));
+
+    // Monotonicity + smoothness structural stability (0..100%)
+    let monoGood = 0, monoTot = 0, smoothSum = 0, smoothPairs = 0;
+    for (let r = 0; r < N; r++) {
+      let inc = 0, dec = 0;
+      for (let c = 0; c < N - 1; c++) {
+        const a = grid[r][c], b = grid[r][c + 1];
+        if (a <= b) inc++;
+        if (a >= b) dec++;
+        if (a > 0 && b > 0) {
+          smoothSum += Math.max(0, 1 - Math.abs(Math.log2(a) - Math.log2(b)) / 6);
+          smoothPairs++;
+        }
+      }
+      monoGood += Math.max(inc, dec);
+      monoTot += N - 1;
+    }
+    for (let c = 0; c < N; c++) {
+      let inc = 0, dec = 0;
+      for (let r = 0; r < N - 1; r++) {
+        const a = grid[r][c], b = grid[r + 1][c];
+        if (a <= b) inc++;
+        if (a >= b) dec++;
+        if (a > 0 && b > 0) {
+          smoothSum += Math.max(0, 1 - Math.abs(Math.log2(a) - Math.log2(b)) / 6);
+          smoothPairs++;
+        }
+      }
+      monoGood += Math.max(inc, dec);
+      monoTot += N - 1;
+    }
+    const monoPct = Math.round((monoGood / Math.max(1, monoTot)) * 100);
+    const smoothPct = smoothPairs > 0 ? Math.round((smoothSum / smoothPairs) * 100) : 100;
+    const structuralStability = Math.round(monoPct * 0.65 + smoothPct * 0.35);
+
+    // Corner strategy state
+    const isCorner = (maxR === 0 || maxR === N - 1) && (maxC === 0 || maxC === N - 1);
+    const isEdge = !isCorner && (maxR === 0 || maxR === N - 1 || maxC === 0 || maxC === N - 1);
+    const cornerLabel = maxR === 0 && maxC === 0 ? "TL" : (maxR === 0 && maxC === N - 1 ? "TR" : (maxR === N - 1 && maxC === 0 ? "BL" : (maxR === N - 1 && maxC === N - 1 ? "BR" : "MID")));
+    const cornerState = maxTile < 16
+      ? { status: "forming", label: cornerLabel, anchored: true }
+      : (isCorner ? { status: "anchored", label: cornerLabel, anchored: true } : (isEdge ? { status: "drifted", label: "EDGE", anchored: false } : { status: "lost", label: "CENTER", anchored: false }));
+
+    // Danger level (0..100)
+    const totalCells = N * N;
+    const fillRatio = 1 - emptyCount / Math.max(1, totalCells);
+    let dangerScore = Math.round(fillRatio * 68 + (adjMerges === 0 ? 22 : Math.max(0, 12 - adjMerges * 3)) + (!cornerState.anchored && maxTile >= 64 ? 10 : 0));
+    if (legalDirs.length === 0) dangerScore = 100;
+    dangerScore = Math.max(0, Math.min(100, dangerScore));
+    const dangerLevel = dangerScore >= 82 ? "critical" : (dangerScore >= 60 ? "warning" : (dangerScore >= 36 ? "caution" : "safe"));
+
+    return {
+      score,
+      maxTile,
+      emptyCount,
+      legalDirs,
+      legalDirSymbols: legalDirs.map((d) => dirSyms[d] || "?"),
+      pbDelta,
+      pbBreakthroughPct,
+      pbBeaten: bestScore > 0 && score > bestScore,
+      lastMergeGain,
+      noMergeStreak,
+      dangerScore,
+      dangerLevel,
+      structuralStability,
+      monotonicityPct: monoPct,
+      smoothnessPct: smoothPct,
+      cornerState,
+      scoreCurve: Array.isArray(ctx.scoreCurve) ? ctx.scoreCurve.slice(-30) : [score],
+    };
+  }
+
+  /**
+   * Enforces Section 2.2 rule: tactical strategy hints CANNOT appear in pure ranked PvP/Ranked modes.
+   */
+  function filterHudTelemetryForCompetitive(telemetry, { density = "standard", isRanked = false } = {}) {
+    if (!telemetry) return null;
+    const prof = HUD_DENSITY_PROFILES[density] || HUD_DENSITY_PROFILES.standard;
+    const allowed = new Set(prof.fields);
+    const out = { density: prof.id, isRanked: Boolean(isRanked), restrictedTacticalHidden: false };
+    for (const k of Object.keys(telemetry)) {
+      if (isRanked && TACTICAL_ONLY_HUD_FIELDS.has(k)) {
+        out.restrictedTacticalHidden = true;
+        continue;
+      }
+      if (k === "legalDirSymbols" && (!allowed.has("legalDirs") || isRanked)) continue;
+      if (k === "dangerScore" && (!allowed.has("dangerLevel") || isRanked)) continue;
+      if ((k === "monotonicityPct" || k === "smoothnessPct") && (!allowed.has("structuralStability") || isRanked)) continue;
+      if (k === "pbBeaten" && !allowed.has("pbBreakthroughPct")) continue;
+      if (allowed.has(k) || k === "legalDirSymbols" || k === "dangerScore" || k === "monotonicityPct" || k === "smoothnessPct" || k === "pbBeaten") {
+        out[k] = telemetry[k];
+      }
+    }
+    return out;
+  }
+
+  function getDynamicRenderProfile(caps = {}) {
+    const cores = Number(caps.hardwareConcurrency ?? (typeof navigator !== "undefined" ? navigator.hardwareConcurrency : 4) ?? 4);
+    const memGb = Number(caps.deviceMemory ?? (typeof navigator !== "undefined" ? navigator.deviceMemory : 4) ?? 4);
+    const reduceMotion = Boolean(caps.reduceMotion ?? (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches));
+    if (reduceMotion) return { tier: "reduced_motion", animMs: 0, particles: false, maxParticles: 0, shadowFx: false, targetFps: 60 };
+    if (cores <= 2 || memGb <= 2) return { tier: "low_power", animMs: 65, particles: false, maxParticles: 0, shadowFx: false, targetFps: 30 };
+    if (cores <= 4 || memGb <= 4) return { tier: "balanced", animMs: 90, particles: true, maxParticles: 12, shadowFx: true, targetFps: 60 };
+    return { tier: "high", animMs: 95, particles: true, maxParticles: 28, shadowFx: true, targetFps: 120 };
+  }
+
+  /**
+   * Mathematical impossible-state detector (used both client-side & mirrored on server):
+   * Verifies power-of-2 legality, board sum conservation bounds, and score upper bound.
+   */
+  function validateImpossibleState(grid, score, moves, specInput = {}) {
+    const spec = defaultRuleSpec(specInput);
+    const reasons = [];
+    if (!Array.isArray(grid) || grid.length !== spec.boardSize) {
+      return { valid: false, reasons: ["BOARD_DIMENSION_MISMATCH"] };
+    }
+    let tileSum = 0;
+    let maxTile = 0;
+    let nonZero = 0;
+    for (let r = 0; r < grid.length; r++) {
+      if (!Array.isArray(grid[r]) || grid[r].length !== spec.boardSize) {
+        reasons.push("ROW_DIMENSION_MISMATCH");
+        break;
+      }
+      for (let c = 0; c < grid[r].length; c++) {
+        const v = Number(grid[r][c]);
+        if (!Number.isInteger(v) || v > MAX_SAFE_TILE) {
+          reasons.push(`NON_INTEGER_OR_OVERFLOW_TILE:${v}`);
+          continue;
+        }
+        if (v < 0) {
+          if (![-1, -2, -3, -9].includes(v)) reasons.push(`INVALID_NEGATIVE_TILE:${v}`);
+          continue;
+        }
+        if (v > 0) {
+          nonZero++;
+          tileSum += v;
+          if (v > maxTile) maxTile = v;
+          if (spec.mergeRule === "standard" && (v < 2 || (v & (v - 1)) !== 0)) {
+            reasons.push(`INVALID_POWER_OF_TWO:${v}`);
+          }
+        }
+      }
+    }
+    const mv = Math.max(0, Number(moves || 0));
+    const sc = Math.max(0, Number(score || 0));
+    // On classic 4x4 starting from 2 tiles (max 4 each) + 1 spawn <= 4 per move:
+    // total board tile sum cannot exceed (2 + moves) * 4
+    if (spec.mergeRule === "standard" && spec.spawnMode !== "none" && !spec.roguelikeEnabled && !spec.itemsEnabled) {
+      const maxTheoreticalSum = (2 + mv) * Math.max(4, spec.spawnMinFloor * 2);
+      if (tileSum > maxTheoreticalSum) {
+        reasons.push(`TILE_SUM_EXCEEDS_MOVE_BOUND:${tileSum}>${maxTheoreticalSum}`);
+      }
+      // Classic 2048 theoretical score bound for a tile v is at most v*(log2(v)-1); upper bound across board:
+      let maxTheoreticalScore = 0;
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < grid[r].length; c++) {
+          const v = grid[r][c];
+          if (v >= 4) maxTheoreticalScore += v * (Math.log2(v) - 1);
+        }
+      }
+      // Allow generous slack for 4-spawns (0 score) & board-size multipliers, while catching absurd 10x tampering
+      if (sc > Math.max(4000, maxTheoreticalScore * 2.5 + mv * 16)) {
+        reasons.push(`SCORE_EXCEEDS_THEORETICAL_BOUND:${sc}`);
+      }
+    }
+    return { valid: reasons.length === 0, reasons, tileSum, maxTile, nonZero };
+  }
+
+  function isLegacyReplayCompatible(descriptor) {
+    if (!descriptor || typeof descriptor !== "object") {
+      return { compatible: false, replayable: false, legacyVersion: "unknown", notice: "Invalid replay object." };
+    }
+    const rv = String(descriptor.rulesVersion || descriptor.version || "1.0");
+    if (Array.isArray(descriptor.events) && descriptor.seed) {
+      return { compatible: true, replayable: true, legacyVersion: rv, notice: rv === RULES_VERSION ? "Native v3.0 replay." : `Migrated from v${rv} deterministic events.` };
+    }
+    if (Array.isArray(descriptor.frames) && descriptor.frames.length) {
+      return { compatible: true, replayable: true, legacyVersion: rv, notice: `Legacy v${rv} frame-snapshot replay (deterministic re-hash unavailable, playback supported).` };
+    }
+    return { compatible: false, replayable: false, legacyVersion: rv, notice: `Unsupported legacy v${rv} format (missing both events and frames).` };
+  }
+
   const api = {
     ENGINE_VERSION,
     RULES_VERSION,
     RUN_DESCRIPTOR_VERSION,
     RULE_EXECUTION_PIPELINE,
+    HUD_DENSITY_PROFILES,
     MAX_SAFE_TILE,
     HEX_DIRS,
     MODE_CATALOG,
@@ -1300,6 +1629,13 @@
     replayRunDescriptor,
     validateSnapshotIntegrity,
     migrateLegacySnapshot,
+    createEventBus,
+    createInputBuffer,
+    computeLiveHudTelemetry,
+    filterHudTelemetryForCompetitive,
+    getDynamicRenderProfile,
+    validateImpossibleState,
+    isLegacyReplayCompatible,
     fnv1aHex,
   };
 

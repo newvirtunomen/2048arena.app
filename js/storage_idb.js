@@ -12,7 +12,7 @@
   "use strict";
 
   const DB_NAME = "Arena2048PlatformDB";
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const STORES = [
     "run_history",
     "saves",
@@ -24,6 +24,10 @@
     "offline_queue",
     "campaign_progress",
     "puzzle_rush_runs",
+    "expedition_runs",
+    "training_history",
+    "ai_tournaments",
+    "skill_snapshots",
   ];
 
   // Fallback in-memory store for Node.js tests or restricted/private contexts without IndexedDB
@@ -84,6 +88,24 @@
           }
           if (!db.objectStoreNames.contains("puzzle_rush_runs")) {
             const st = db.createObjectStore("puzzle_rush_runs", { keyPath: "id" });
+            st.createIndex("ts", "ts", { unique: false });
+          }
+          // v3.0.0 non-destructive additive stores
+          if (!db.objectStoreNames.contains("expedition_runs")) {
+            const st = db.createObjectStore("expedition_runs", { keyPath: "id" });
+            st.createIndex("ts", "ts", { unique: false });
+            st.createIndex("ascension", "ascension", { unique: false });
+          }
+          if (!db.objectStoreNames.contains("training_history")) {
+            const st = db.createObjectStore("training_history", { keyPath: "id" });
+            st.createIndex("ts", "ts", { unique: false });
+          }
+          if (!db.objectStoreNames.contains("ai_tournaments")) {
+            const st = db.createObjectStore("ai_tournaments", { keyPath: "id" });
+            st.createIndex("ts", "ts", { unique: false });
+          }
+          if (!db.objectStoreNames.contains("skill_snapshots")) {
+            const st = db.createObjectStore("skill_snapshots", { keyPath: "id" });
             st.createIndex("ts", "ts", { unique: false });
           }
         };
@@ -517,6 +539,60 @@
     return all;
   }
 
+  async function saveExpeditionRun(run) {
+    const rec = Object.assign({
+      id: `exp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      ts: Date.now(),
+      ascension: 0,
+      victory: false,
+      score: 0,
+      archetype: "hybrid",
+      relics: [],
+      bossesDefeated: [],
+      seed: "",
+      failureCause: "",
+    }, run || {});
+    await idbPut("expedition_runs", rec);
+    return rec;
+  }
+
+  async function listExpeditionRuns(limit = 50) {
+    const all = await idbGetAll("expedition_runs");
+    all.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    return all.slice(0, limit);
+  }
+
+  async function saveTrainingRecord(entry) {
+    const rec = Object.assign({
+      id: `trn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      ts: Date.now(),
+      kind: "endgame",
+      solved: false,
+      moves: 0,
+      skillTarget: "endgame",
+    }, entry || {});
+    await idbPut("training_history", rec);
+    return rec;
+  }
+
+  async function listTrainingRecords(limit = 100) {
+    const all = await idbGetAll("training_history");
+    all.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    return all.slice(0, limit);
+  }
+
+  async function saveSkillSnapshot(snap) {
+    const rec = Object.assign({ id: `sk_${Date.now().toString(36)}`, ts: Date.now() }, snap || {});
+    await idbPut("skill_snapshots", rec);
+    return rec;
+  }
+
+  async function listSkillSnapshots(limit = 30) {
+    const all = await idbGetAll("skill_snapshots");
+    all.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    return all.slice(-limit);
+  }
+
   const api = {
     DB_NAME,
     DB_VERSION,
@@ -545,6 +621,12 @@
     listWorkshopDrafts,
     saveSeedBookmark,
     listSeedBookmarks,
+    saveExpeditionRun,
+    listExpeditionRuns,
+    saveTrainingRecord,
+    listTrainingRecords,
+    saveSkillSnapshot,
+    listSkillSnapshots,
   };
 
   root.Game2048Storage = api;

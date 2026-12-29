@@ -260,6 +260,18 @@
       return sum;
     }
 
+    evaluateGrid(grid) {
+      if (!Array.isArray(grid) || grid.length !== 4) return 0;
+      const ranks = new Uint8Array(16);
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const v = grid[r][c];
+          ranks[r * 4 + c] = v > 1 ? Math.min(15, Math.round(Math.log2(v))) : 0;
+        }
+      }
+      return this.evaluateRanks(ranks);
+    }
+
     updateRanks(ranks, tdError, alpha) {
       const st = getStageForRanks(ranks, this.stages);
       const base = st * this.numPatterns;

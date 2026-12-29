@@ -1,11 +1,11 @@
 {
-  "version": "2.0.0",
-  "tag": "v2.0.0",
-  "codename": "Arena Evolution",
-  "build": 200,
-  "assetRev": 200,
-  "engineVersion": "2.0.0",
-  "ruleSchemaVersion": "2.0",
+  "version": "3.0.0",
+  "tag": "v3.0.0",
+  "codename": "Mastery & Competition",
+  "build": 300,
+  "assetRev": 300,
+  "engineVersion": "3.0.0",
+  "ruleSchemaVersion": "3.0",
   "packageId": "com.newvirtunom.arena2048",
   "domain": "2048arena.app"
 }

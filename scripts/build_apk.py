@@ -32,12 +32,12 @@ LATEST_APK_DEST = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 RELEASE_META_DEST = os.path.join(DOWNLOADS_DIR, "app_release.json")
 
 DEFAULT_RELEASE_NOTES = {
-    "zh": "v2.0.0 Arena Evolution (Build 200)：全新 6 大核心模块（首页/游戏/竞技/学院/实验室/工坊）+ 统一账户中心；新增 20 关战役模式、Puzzle Rush、Roguelike 2.0 分支 Boss 地图、无排位高级沙盒、全功能回放工坊 2.0、8 段 Glicko-2 赛季、异步不剧透幽灵对战、AI Coach 2.0 四档性能配置、WebAssembly+SIMD 引擎与 12 万局强化学习模型。",
-    "zh-TW": "v2.0.0 Arena Evolution (Build 200)：全新 6 大核心模組與統一帳戶中心；新增 20 關戰役模式、Puzzle Rush、Roguelike 2.0 分支 Boss 地圖、無排位沙盒、回放工坊 2.0、8 段 Glicko-2、異步幽靈對戰、AI Coach 2.0 與 WASM+SIMD 引擎。",
-    "en": "v2.0.0 Arena Evolution (Build 200): New 6-module IA (Home/Play/Arena/Academy/Lab/Workshop) & unified Account Center; 20-stage Campaign, Puzzle Rush, Roguelike 2.0 Boss Map, Unranked Sandbox, Replay Studio 2.0, 8-Tier Glicko-2, Non-Spoiling Async Ghost Duels, AI Coach 2.0, WASM+SIMD engine & 120k-episode N-Tuple RL.",
-    "ja": "v2.0.0 Arena Evolution (Build 200)：新6モジュール構成＆アカウントセンター、20ステージキャンペーン、Puzzle Rush、Roguelike 2.0、サンドボックス、リプレイ2.0、8ティアGlicko-2、非同期ゴースト対戦、AI Coach 2.0、WASM+SIMD対応。",
-    "ko": "v2.0.0 Arena Evolution (Build 200): 새 6모듈 아키텍처 및 계정 센터, 20스테이지 캠페인, Puzzle Rush, Roguelike 2.0, 샌드박스, 리플레이 2.0, 8티어 Glicko-2, 비동기 고스트 대전, AI Coach 2.0, WASM+SIMD 지원.",
-    "es": "v2.0.0 Arena Evolution (Build 200): Nueva arquitectura de 6 módulos y Centro de Cuenta; Campaña de 20 fases, Puzzle Rush, Roguelike 2.0, Sandbox, Replay 2.0, Glicko-2 de 8 niveles, duelos fantasma asíncronos, AI Coach 2.0 y motor WASM+SIMD.",
+    "zh": "v3.0.0 Mastery & Competition (Build 300)：全新旗舰肉鸽远征 Expedition 3.0（3 幕分支地图、8 类节点、44 平衡遗物、6 大流派、6 位预告式 Boss）；Classic 3.0 三档局内信息密度与排位辅助硬隔离；Arena 3.0 多规则 Glicko-2 与零等待异步对战；AI Lab 3.0 10 算法基准台与 AI 联赛；Replay Studio 3.0 六级走法评级；Academy 3.0 八维可解释技能画像与 5 模式 Puzzle Rush；Workshop 3.0 声明式规则创作与 AI 自动试玩。",
+    "zh-TW": "v3.0.0 Mastery & Competition (Build 300)：全新肉鴿遠征 Expedition 3.0（44 平衡遺物、6 位預告式 Boss、3 幕分支地圖）；Classic 3.0 三檔資訊密度與排位硬隔離；Arena 3.0 多規則 Glicko-2 與零等待異步對戰；AI Lab 3.0、Replay Studio 3.0、Academy 3.0 八維技能畫像與 Workshop 3.0 聲明式工坊。",
+    "en": "v3.0.0 Mastery & Competition (Build 300): Flagship Expedition 3.0 (3-Act branching map, 8 node types, 44 balanced relics, 6 archetypes, 6 telegraphed bosses); Classic 3.0 3-tier HUD density & ranked assist lock; Arena 3.0 per-ruleset Glicko-2 & zero-wait async matchmaking; AI Lab 3.0 10-agent Benchmark Studio & AI League; Replay Studio 3.0 6-tier move quality; Academy 3.0 8-dim explainable skills & 5-mode Puzzle Rush; Workshop 3.0 declarative rule creator & AI auto-playtest.",
+    "ja": "v3.0.0 Mastery & Competition (Build 300)：新フラッグシップ遠征モード Expedition 3.0（44遺物・6ボス・分岐マップ）、3段階HUD密度＆ランク戦アシスト制限、ルール別Glicko-2＆即座の非同期対戦、AI Lab 3.0・Replay 3.0・8次元スキル分析・Workshop 3.0 搭載。",
+    "ko": "v3.0.0 Mastery & Competition (Build 300): 플래그십 원정대 Expedition 3.0(44유물·6보스·분기 맵), 3단계 HUD 밀도 및 랭크 보조 차단, 규칙별 Glicko-2·즉시 비동기 대전, AI Lab 3.0·Replay 3.0·8차원 스킬 분석·Workshop 3.0 출시.",
+    "es": "v3.0.0 Mastery & Competition (Build 300): Expedición 3.0 (mapa ramificado, 44 reliquias, 6 jefes anunciados), 3 densidades HUD con bloqueo competitivo, Glicko-2 por reglamento, AI Lab 3.0, Replay 3.0, modelo de 8 habilidades y Workshop 3.0 declarativo.",
 }
 
 
@@ -296,6 +296,12 @@ def main():
                 "base/assets/public/js/core.js",
                 "base/assets/public/js/engine.js",
                 "base/assets/public/js/evolution.js",
+                "base/assets/public/js/expedition.js",
+                "base/assets/public/js/ai_lab_v3.js",
+                "base/assets/public/js/academy_v3.js",
+                "base/assets/public/js/workshop_v3.js",
+                "base/assets/public/js/growth_v3.js",
+                "base/assets/public/js/mastery_ui.js",
                 "base/assets/public/js/replay_studio.js",
                 "base/assets/public/js/coach.js",
                 "base/assets/public/js/campaign.js",
@@ -316,6 +322,12 @@ def main():
                 "assets/public/js/core.js",
                 "assets/public/js/engine.js",
                 "assets/public/js/evolution.js",
+                "assets/public/js/expedition.js",
+                "assets/public/js/ai_lab_v3.js",
+                "assets/public/js/academy_v3.js",
+                "assets/public/js/workshop_v3.js",
+                "assets/public/js/growth_v3.js",
+                "assets/public/js/mastery_ui.js",
                 "assets/public/js/replay_studio.js",
                 "assets/public/js/coach.js",
                 "assets/public/js/campaign.js",
