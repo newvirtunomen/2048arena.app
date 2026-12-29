@@ -21,6 +21,8 @@ const DynamicWorlds = require(path.join(ROOT, "js/dynamic_worlds.js"));
 const Tactics = require(path.join(ROOT, "js/tactics.js"));
 const ExpV4 = require(path.join(ROOT, "js/expedition_v4.js"));
 const Campaign = require(path.join(ROOT, "js/campaign.js"));
+const Foundry = require(path.join(ROOT, "js/puzzle_foundry.js"));
+const ARL = require(path.join(ROOT, "js/arl.js"));
 const Storage = require(path.join(ROOT, "js/storage_idb.js"));
 const AI = require(path.join(ROOT, "js/ai.js"));
 const Lab3 = require(path.join(ROOT, "js/ai_lab_v3.js"));
@@ -489,6 +491,85 @@ test("Phase 5: Campaign 4.0 6-Region Strategic World preserves legacy IDs & prog
   // Legacy c1_1..c5_4 IDs remain intact
   assert.ok(Campaign.ALL_LEVELS.some((l) => l.id === "c5_4"));
   assert.ok(Campaign.ALL_LEVELS.some((l) => l.id === "c6_4" && l.isBoss));
+});
+
+// =========================================================================
+// PHASE 6: PUZZLE FOUNDRY & ARENA RULE LANGUAGE (ARL 4.0)
+// =========================================================================
+test("Phase 6: Puzzle Foundry 9 Archetypes, Exact Solvers (BFS/DFS/IDA*/DP), D4 Symmetry Dedup & Epistemic Honesty", () => {
+  assert.equal(Foundry.PUZZLE_ARCHETYPES.length, 9);
+  const gBase = [[32, 0, 0, 0], [0, 16, 0, 0], [0, 0, 8, 4], [0, 0, 0, 4]];
+  const gRot90 = [[0, 0, 0, 32], [0, 0, 16, 0], [0, 8, 0, 0], [4, 4, 0, 0]];
+  assert.equal(Foundry.canonicalBoardHashD4(gBase), Foundry.canonicalBoardHashD4(gRot90), "D4 canonical hash MUST identify 90-deg rotation as identical!");
+
+  const bfs = Foundry.solveDeterministicBFS(gBase, 64, 8);
+  const dfs = Foundry.solveDeterministicDFS(gBase, 64, 8);
+  const ida = Foundry.solveDeterministicIDAStar(gBase, 64, 8);
+  const dp = Foundry.solveMaxScoreDP(gBase, 4);
+  assert.equal(bfs.solved, true);
+  assert.equal(bfs.verificationStatus, "exact_proof");
+  assert.equal(dfs.solved, true);
+  assert.equal(ida.solved, true);
+  assert.equal(ida.optimalMoves, bfs.optimalMoves, "IDA* with admissible heuristic must match BFS optimal length");
+  assert.ok(dp.maxExactScore >= 64);
+
+  // Stochastic solver MUST NOT claim mathematical proof!
+  const stoch = Foundry.solveStochasticEstimate(gBase, 64, 15, { trials: 6 });
+  assert.equal(stoch.verificationStatus, "statistical_estimate");
+  assert.equal(stoch.isMathematicalProof, false);
+
+  // Deduplication filter rejects rotated duplicate
+  const seen = new Set();
+  const p1 = Foundry.generateProceduralPuzzle("min_moves_optimal", "PF-S1", { seenHashes: seen });
+  assert.ok(p1 && p1.verification.solved);
+  const dupCheck = Foundry.qualityFilterPuzzle({ grid: gRot90, archetype: "min_moves_optimal", verification: bfs }, new Set([Foundry.canonicalBoardHashD4(gBase)]));
+  assert.equal(dupCheck.accepted, false);
+  assert.ok(dupCheck.reasons.includes("DUPLICATE_D4_SYMMETRY"));
+
+  // Generate Nexus, Dynamic Terrain & Tactics Foundry puzzles cleanly
+  for (const arch of ["unique_first_move", "nexus_coop", "dynamic_terrain", "tactics_resource"]) {
+    const pz = Foundry.generateProceduralPuzzle(arch, `SEED-${arch}`);
+    assert.ok(pz && pz.grid && pz.difficulty.difficultyBasis === "algorithm_estimated");
+  }
+});
+
+test("Phase 6: Arena Rule Language (ARL 4.0) Security Sandbox, Cycle Rejection, Graph Compiler & Playtest", () => {
+  // Reject arbitrary JS / prototype pollution
+  const evil1 = ARL.defaultARLDocument({ title: "x", extra: "eval('alert(1)')" });
+  assert.equal(ARL.validateARL(evil1).valid, false);
+  const evil2 = ARL.defaultARLDocument({ rules: [{ id: "r1", trigger: "on_move", effect: { type: "bonus_score", amount: 10 }, chainToRuleId: "r1" }] });
+  assert.equal(ARL.validateARL(evil2).valid, false);
+
+  // Reject cyclic visual node graph
+  const cyclic = ARL.compileGraphToARL({
+    nodes: [{ id: "n1", type: "event" }, { id: "n2", type: "condition" }],
+    edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n1" }],
+  });
+  assert.equal(cyclic.ok, false);
+  assert.ok(cyclic.validation.errors.some((e) => e.code === "GRAPH_CYCLE_DETECTED"));
+
+  // Compile valid DAG visual graph -> ARL -> run automated playability & resource conservation check
+  const compiled = ARL.compileGraphToARL({
+    nodes: [
+      { id: "ev1", type: "event", config: { trigger: "on_merge" } },
+      { id: "c1", type: "condition", config: { metric: "merges", op: "gte", value: 2 } },
+      { id: "ef1", type: "effect", config: { type: "gain_energy", amount: 2 } },
+      { id: "g1", type: "goal", config: { goalType: "tile", target: 64 } },
+    ],
+    edges: [
+      { from: "ev1", to: "c1" },
+      { from: "c1", to: "ef1" },
+    ],
+  }, { title: "Double-Merge Energy Forge" });
+  assert.equal(compiled.ok, true);
+  assert.equal(compiled.arl.rules.length, 1);
+
+  const evalRes = ARL.evaluateARLPlayability(compiled.arl, { trials: 3 });
+  assert.equal(evalRes.ok, true);
+  assert.equal(evalRes.runnable, true);
+  assert.equal(evalRes.loopFree, true);
+  assert.equal(evalRes.resourceBalanced, true);
+  assert.ok(evalRes.humanFunDisclaimer.includes("Human playtest"));
 });
 
 console.log(`\nALL_V4_PHASE_TESTS_PASSED (${passed} suites)`);
