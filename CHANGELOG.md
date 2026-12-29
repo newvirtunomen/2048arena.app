@@ -3,6 +3,29 @@
 All notable changes follow the single-source version manifest (`version.json`):
 `v<Major>.<Minor>.<Patch> (Build <MonotonicVersionCode>)`
 
+## v3.0.0 — Mastery & Competition (Build 300) — 2026-12-29
+**Full Strategic Mastery & Competitive Platform: Classic 3.0, Flagship Expedition 3.0, Multi-Ruleset Arena 3.0, AI Lab 3.0, Replay 3.0, Academy 3.0, Workshop 3.0 & Growth 3.0**
+
+### Classic 3.0 Engine & Storage Infrastructure
+- Upgraded `js/engine.js` (`ENGINE_VERSION = 3.0.0`, `RULES_VERSION = 3.0`) with decoupled `EventBus`, FIFO animation-decoupled `InputBuffer`, dynamic device render scaling, 11-metric live telemetry, **3 In-Game HUD Densities (`Minimal / Standard / Advanced`)**, strict **Ranked Tactical Hint Lock**, mathematical impossible-state validation, and legacy replay compatibility adapter.
+- Upgraded `js/storage_idb.js` non-destructively to **IndexedDB v3** (`+4` stores: `expedition_runs`, `training_history`, `ai_tournaments`, `skill_snapshots`).
+
+### Expedition 3.0 Flagship Roguelike (`js/expedition.js`)
+- Procedural seeded 3-Act branching DAG map with all **8 node types** (`standard`, `elite`, `boss`, `shop`, `event`, `rest`, `treasure`, `risk_trade`).
+- **44 balanced relics** across 5 rarities (`common`/`rare`/`epic`/`legendary`/`curse`) and 6 non-dominant archetypes (`chain`, `space`, `high_tile`, `resource`, `risk_reward`, `rule_bend`) with explicit stacking caps and conflict exclusions.
+- **6 predictable telegraphed Bosses**, Ascension 0–5, Daily/Weekly seeded Expeditions, Relic & Boss Compendium, failure analysis, and paired-seed balance verification (`dominanceRatio = 1.71` across 176 Ascension 0 encounters, `2.64` across 94 Ascension 3 encounters, `0` infinite loops).
+
+### Arena 3.0 Backend & Verification (`db.py` v7–v8, `server.py`)
+- Additive SQLite migrations `v7` & `v8` adding `glicko_ruleset_ratings`, `settled_matches` (HTTP `409` duplicate-settlement guard), `expedition_runs`, `workshop_rules_v3`, `workshop_ratings_v3`, `workshop_subscriptions_v3`, `ai_tournament_records`, `player_growth_v3`, and `user_privacy.analytics_opt_out`.
+- Added per-ruleset Glicko-2 (`classic_4x4`, `daily_seed`, `timed_60s`, `fixed_moves`, `puzzle_rush`, `expedition_daily`) with inactivity RD decay, extreme-value clamping, peak/opponent-avg/percentile analytics, zero-online random async matchmaking, and server impossible-state math validation.
+
+### AI Lab 3.0, Replay Studio 3.0, Academy 3.0, Workshop 3.0 & Growth 3.0
+- Added `js/ai_lab_v3.js`: unified 10-algorithm agent registry, Benchmark Studio 3.0 (CI95/P95/NPS/pause-resume/CSV), multi-algorithm disagreement Explainability, and isolated AI Tournament League (Round-Robin & Knockout).
+- Upgraded `js/replay_studio.js` to Replay Studio 3.0: 6-tier move quality (`Best/Good/Suboptimal/Blunder/HighRisk/Uncertain`), dual Eval & Risk SVG curves, What-If branch simulation, Key Clip share, and Auto Post-Game Reports with 1-click Mistake Training.
+- Added `js/academy_v3.js`: 8-Dimension Explainable Skill Model (explicit formulas & `insufficient_data` guard for `<3` games), mistake-extracted training plans, and 5-format Puzzle Rush 3.0 with deterministic vs stochastic tags.
+- Added `js/workshop_v3.js` & `js/growth_v3.js`: declarative visual rule creator (zero executable JS), AI Auto-Playtest, ratings/subscriptions/Remix, strictly separated XP/Level vs Glicko-2 vs 8-Dim Skills vs Mode Mastery, Weekly/Monthly reports, and analytics opt-out.
+- Integrated via `js/mastery_ui.js` with complete 6-language i18n (**843 × 6 = 5,058 strings, 0 missing**), verified across **58/58** engine tests, **72/72** server API tests, security/120-concurrency stress, Headless Chrome 3-viewport E2E (`0px` overflow), itch.io ZIP, and signed Android Direct APK + Google Play AAB (Build 300).
+
 ## v2.0.0 — Arena Evolution (Build 200) — 2026-12-29
 **Full Platform Evolution: 6-Module IA, Engine 2.0, WASM+SIMD AI, 120k N-Tuple 4096/8192, Campaign, Puzzle Rush, Async Ghost Duels & Data Center 2.0**
 

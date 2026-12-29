@@ -1,49 +1,31 @@
-# 2048 Arena (`v2.0.0 — Arena Evolution · Build 200`)
+# 2048 Arena `v3.0.0 — Mastery & Competition` (Build 300)
 
-Official Web App: https://2048arena.app/  
-Developer Site: https://newvirtunom.com/ · Support: `support@newvirtunom.com`  
-Android Package ID: `com.newvirtunom.arena2048` (Target SDK: Android 16 / API 36)
+> **Free · Ad-Free · Guest-First · Cross-Platform Strategy, Competitive, Roguelike & AI Research Platform**
+> Live Web & PWA: https://2048arena.app · Developer: https://newvirtunom.com
 
-> **单一版本源**：[version.json](version.json) (`v2.0.0 · Build 200 — Arena Evolution`)，通过 `node scripts/sync_version.mjs --check` 自动校验 Web / PWA / Android / Chrome Extension / Server 全平台版本一致性。
+## Highlights of `v3.0.0 — Mastery & Competition`
+- **Classic 3.0 Core Engine (`js/engine.js`)**: Decoupled `EventBus` & FIFO `InputBuffer`, dynamic device render scaling, 11-metric live telemetry, **3 In-Game HUD Densities (`Minimal / Standard / Advanced`)**, and **strict Ranked Tactical Hint Lock**.
+- **Expedition 3.0 Flagship Roguelike (`js/expedition.js`)**: Procedural 3-Act branching DAG map (**8 node types**), **44 balanced relics** across **5 rarities & 6 build archetypes** (with explicit conflict/stacking caps), **6 predictable telegraphed Bosses**, Ascension `0–5`, Daily & Weekly Expeditions, Compendium, failure analysis, and paired-seed balance verification (`dominanceRatio = 1.71` across 176 encounters, zero infinite loops).
+- **Arena 3.0 Professional Competition**: Multi-ruleset Glicko-2 (`classic_4x4`, `daily_seed`, `timed_60s`, `fixed_moves`, `puzzle_rush`, `expedition_daily`) with inactivity RD decay, peak/percentile tracking, `409` duplicate-settlement idempotency, zero-online-player instant async matchmaking, non-spoiling ghost duels, impossible-state math validation, honest anti-cheat disclosure, and Appeals.
+- **AI Lab 3.0 (`js/ai_lab_v3.js`)**: Unified **10-algorithm agent registry**, **Benchmark Studio 3.0** (paired seeds, 95% CI, P95 latency, NPS, pause/resume, CSV export), **Multi-Algorithm Explainability 3.0** (disagreement detection + explicit epistemic tags), **AI Tournament 3.0** (Round-Robin/Knockout, strictly isolated from human leaderboards), **WebAssembly + SIMD `v128` (32.63M NPS)**, and **120k-episode N-Tuple RL (`87% 4096 / 23% 8192`)**.
+- **Replay Studio 3.0 (`js/replay_studio.js`)**: 6-tier move quality classification (`Best / Good / Suboptimal / Blunder / HighRisk / Uncertain`), Eval & Risk SVG curves, What-If branch simulation, Key Clip share, and structured Auto Post-Game Reports with 1-click **"Train This Blunder"**.
+- **Academy 3.0 (`js/academy_v3.js`)**: **8-Dimension Explainable Skill Model** (explicit mathematical formulas, sample size, `insufficient_data` guard for `<3` games), mistake-extracted personalized training plans, **Puzzle Rush 3.0** (5 formats + deterministic/stochastic tags), 10-track curriculum, 20 verified endgames & 20-stage Campaign.
+- **Workshop 3.0 (`js/workshop_v3.js`) & Growth 3.0 (`js/growth_v3.js`)**: Declarative visual rule creator (zero arbitrary JS), **AI Auto-Playtest**, versioned publishing/ratings/subscriptions/Remix, and strictly separated Player XP/Level ≠ Glicko-2 Rating ≠ 8-Dim Skills ≠ Mode Mastery (zero pay-to-win, zero check-in streaks).
+- **6 Languages & Cross-Platform**: Complete `zh`, `zh-TW`, `en`, `ja`, `ko`, `es` parity (**843 × 6 = 5,058 strings, 0 missing**); Web, PWA (`IndexedDB v3`), Android Direct APK, Google Play AAB (API 36), Chrome MV3 Extension, Embed Widget & itch.io offline bundle.
 
-一款免费、无广告、轻量化、隐私友好的全栈 2048 综合策略平台——集休闲玩法、专业竞技、WebAssembly + SIMD 人工智能、12 万局强化学习研究、策略学院、无代码创意工坊与跨平台离线体验于一体。
-
-## 六大核心产品模块
-1. **Home（首页）**：智能继续游戏、一键经典与每日挑战、当前赛季与 8 段位概览、基于本地隐私历史的模式推荐、最近游玩与新手 3 步交互指引。
-2. **Play（游戏中心 · 7 大分类 33+ 玩法）**：`Classic`、`Speed`、`Strategy`、`Adventure`、`Puzzle`、`Custom`、`Multiplayer`，支持收藏、最近游玩、全文搜索、分类筛选与模式横向对比。
-3. **Arena（竞技场 2.0）**：**8 段位 Glicko-2 天梯**（Bronze → Silver → Gold → Platinum → Diamond → Master → Grandmaster → Legend，含定级赛、评级历史与赛季软重置）、配置化杯赛（Daily Cup / Weekly Championship / Monthly Tournament）、**异步同种子幽灵对决**（非剧透进度里程碑 + 自动结算 + 一键再战）、1v1 实时对战、BO3/BO5 系列赛、延时观战、服务端确定性回放校验（`POST /api/replay/verify`）、比赛令牌 TTL 与人工申诉复核。
-4. **Academy（策略学院 2.0）**：12 节互动课程（含 AI 演示）、20 关全验证残局库（含 4 关 BFS 严格最优解与每日残局）、12 项专项训练、**5 章节 20 关单人战役（Campaign）**、**限时/限命残局连闯（Puzzle Rush + 独立排行榜）** 与自适应学习计划。
-5. **Lab（AI 实验室 2.0）**：**4 级性能档**（`Eco / Balanced / Performance / Research`，按设备自动适配）、真实 **WebAssembly (`arena_engine.wasm`, 32.63M NPS) + SIMD v128 (`arena_simd.wasm`)** 引擎、实时 **AI 教练 2.0**（4 方向预期盘面、短期/长期价值对比、显式认识论声明与赛后弱点报告）、**12 万局 N-Tuple 强化学习平台**（内置 359.8 KB `Standard-6x4-TC-120k` 100% 2048 / 70% 4096；按需无损加载 3.32 MB `Pro-5Tuple-TC-120k` 87% 4096 / 23% 8192）、公平独立预算 AI 锦标赛（CSV/JSON 导出）与 AI DNA 2.0。
-6. **Workshop（创意工坊 2.0）**：无代码声明式规则编辑器（零任意用户脚本）、点击摆块**残局编辑器**（BFS 严格证明 vs AI 蒙特卡洛估计明确标注）与统一社区内容 Hub（10 类内容检索、版本、Remix 溯源、举报与拉黑）。
-
-## 核心基础设施亮点
-- **全功能回放 2.0 (`js/replay_studio.js`)**：支持 `0.25× / 0.5× / 1× / 2× / 4× / 8×` 播放、拖动进度条、关键事件跳转、SVG 得分曲线、操作方向分布、逐帧 AI 推荐对比、任意步分叉练习、分享编码与服务端回放校验。
-- **数据中心 2.0 & 统一账户中心**：无限 IndexedDB 生涯记录（严格隔离 `manual / ranked / assist / ai / sandbox`）、纯无障碍 SVG 趋势/分布图与可解释公式能力指标、通知中心、隐私可见性、活跃设备会话管理、游客数据无损迁移、离线变更队列（`offline_queue`）与云存档冲突可视化对比器。
-- **安全、国际化与运维**：完整 **6 国语言（825 词条 × 6 语言 = 4,950 条，0 缺失）**、PBKDF2-SHA256、CSP (`'wasm-unsafe-eval'`)、沙盒防污染校验、SQLite 显式迁移 `v1–v6`、D1/D7/D30 真实留存（严格剔除 Bot 与测试数据）与零重启热开关 `Feature Flags`。
-
-## 快速启动与测试
+## Quick Start & Verification
 ```bash
-cp .env.example .env
-python server.py                          # 启动本地服务 http://127.0.0.1:8248/
+# Run local server (http://127.0.0.1:8248)
+python server.py 8248 127.0.0.1
 
-node scripts/sync_version.mjs --check     # 单一版本源一致性校验
-node tests/test_engine.mjs                # 52 项引擎、WASM/SIMD、AI、i18n 与架构测试
-python tests/test_server_api.py           # 67 项后端 API、安全、回放验证、竞技与迁移测试
-node scripts/build_wasm_engine.mjs        # 重新编译并校验 WASM + SIMD 二进制
-node scripts/train_ntuple_100k.mjs        # 12 核离线训练 12 万局 N-Tuple 检查点
+# Verify single-source version parity + full automated test suites
+node scripts/sync_version.mjs --check
+node tests/test_engine.mjs            # 58 / 58 PASS
+python tests/test_server_api.py       # 72 / 72 PASS
 ```
 
-## Android 构建（API 36 · 双渠道）
-```bash
-python scripts/build_apk.py --flavor direct --debug      # 测试版 Debug APK
-python scripts/build_apk.py --flavor direct              # 官网正式签名 APK
-python scripts/build_apk.py --flavor playStore --aab     # Google Play 正式签名 AAB
-```
-
-## 文档索引
-- 技术架构与模块边界：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- v2.0.0 API 文档：[docs/API_V2.md](docs/API_V2.md)
-- 安全与隐私规范：[docs/SECURITY_AND_PRIVACY.md](docs/SECURITY_AND_PRIVACY.md)
-- 运维、备份与回滚指南：[docs/OPERATIONS_AND_ROLLBACK.md](docs/OPERATIONS_AND_ROLLBACK.md)
-- v2.0.0 发布说明：[docs/RELEASE_NOTES_V2.md](docs/RELEASE_NOTES_V2.md)
-- 完整变更日志：[CHANGELOG.md](CHANGELOG.md)
+## Documentation Suite
+- [Technical Architecture](docs/ARCHITECTURE.md) · [Game Design v3](docs/GAME_DESIGN_V3.md) · [Competitive Rules v3](docs/COMPETITIVE_RULES_V3.md)
+- [AI Benchmark Report v3](docs/AI_BENCHMARK_REPORT_V3.md) · [Expedition Balance Report v3](docs/EXPEDITION_BALANCE_REPORT_V3.md)
+- [REST API v3](docs/API_V3.md) · [Database Migrations v1–v8](docs/DB_MIGRATIONS_V3.md) · [Cross-Platform Report v3](docs/CROSS_PLATFORM_REPORT_V3.md)
+- [Operations & Rollback](docs/OPERATIONS_AND_ROLLBACK.md) · [Security & Privacy](docs/SECURITY_AND_PRIVACY.md) · [Changelog](CHANGELOG.md)
