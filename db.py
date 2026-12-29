@@ -34,6 +34,7 @@ class GameDatabase:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
         try:
             yield conn
             conn.commit()
@@ -318,6 +319,176 @@ class GameDatabase:
                         created_at INTEGER NOT NULL
                     );
                     CREATE INDEX IF NOT EXISTS idx_aiexp_time ON ai_experiments(created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS schema_migrations (
+                        version INTEGER PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        applied_at INTEGER NOT NULL,
+                        checksum TEXT NOT NULL DEFAULT ''
+                    );
+
+                    CREATE TABLE IF NOT EXISTS idempotency_keys (
+                        idem_key TEXT PRIMARY KEY,
+                        endpoint TEXT NOT NULL,
+                        status_code INTEGER NOT NULL DEFAULT 200,
+                        response_json TEXT NOT NULL,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_idem_time ON idempotency_keys(created_at);
+
+                    CREATE TABLE IF NOT EXISTS verified_replays (
+                        id TEXT PRIMARY KEY,
+                        user_key TEXT NOT NULL DEFAULT '',
+                        user_name TEXT NOT NULL DEFAULT 'Guest',
+                        mode_key TEXT NOT NULL DEFAULT 'normal',
+                        board_size INTEGER NOT NULL DEFAULT 4,
+                        seed TEXT NOT NULL DEFAULT '',
+                        score INTEGER NOT NULL DEFAULT 0,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        moves INTEGER NOT NULL DEFAULT 0,
+                        verified INTEGER NOT NULL DEFAULT 0,
+                        verify_detail TEXT NOT NULL DEFAULT '',
+                        descriptor_json TEXT NOT NULL,
+                        created_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_vrep_user_time ON verified_replays(user_key, created_at DESC);
+                    CREATE INDEX IF NOT EXISTS idx_vrep_mode_score ON verified_replays(mode_key, score DESC);
+
+                    CREATE TABLE IF NOT EXISTS anomaly_audits (
+                        id TEXT PRIMARY KEY,
+                        user_key TEXT NOT NULL DEFAULT '',
+                        user_name TEXT NOT NULL DEFAULT '',
+                        board TEXT NOT NULL DEFAULT 'normal',
+                        score INTEGER NOT NULL DEFAULT 0,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        moves INTEGER NOT NULL DEFAULT 0,
+                        reason TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'flagged',
+                        reviewer_note TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL,
+                        resolved_at INTEGER NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_anom_status ON anomaly_audits(status, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS glicko_ratings (
+                        user_key TEXT PRIMARY KEY,
+                        user_name TEXT NOT NULL DEFAULT '',
+                        rating REAL NOT NULL DEFAULT 1500.0,
+                        rd REAL NOT NULL DEFAULT 350.0,
+                        volatility REAL NOT NULL DEFAULT 0.06,
+                        matches_played INTEGER NOT NULL DEFAULT 0,
+                        wins INTEGER NOT NULL DEFAULT 0,
+                        losses INTEGER NOT NULL DEFAULT 0,
+                        draws INTEGER NOT NULL DEFAULT 0,
+                        placement_done INTEGER NOT NULL DEFAULT 0,
+                        updated_at INTEGER NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_glicko_rank ON glicko_ratings(rating DESC);
+
+                    CREATE TABLE IF NOT EXISTS series_matches (
+                        id TEXT PRIMARY KEY,
+                        best_of INTEGER NOT NULL DEFAULT 3,
+                        player_a TEXT NOT NULL,
+                        player_b TEXT NOT NULL,
+                        mode_key TEXT NOT NULL DEFAULT 'normal',
+                        seeds_json TEXT NOT NULL DEFAULT '[]',
+                        wins_a INTEGER NOT NULL DEFAULT 0,
+                        wins_b INTEGER NOT NULL DEFAULT 0,
+                        games_json TEXT NOT NULL DEFAULT '[]',
+                        status TEXT NOT NULL DEFAULT 'active',
+                        winner TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_series_status ON series_matches(status, updated_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS tournament_registrations (
+                        tournament_id TEXT NOT NULL,
+                        player_key TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        ready INTEGER NOT NULL DEFAULT 0,
+                        eligible INTEGER NOT NULL DEFAULT 1,
+                        joined_at INTEGER NOT NULL,
+                        PRIMARY KEY (tournament_id, player_key),
+                        FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE
+                    );
+
+                    CREATE TABLE IF NOT EXISTS club_applications (
+                        club_id TEXT NOT NULL,
+                        user_key TEXT NOT NULL,
+                        user_name TEXT NOT NULL,
+                        message TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY (club_id, user_key),
+                        FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+                    );
+
+                    CREATE TABLE IF NOT EXISTS club_announcements (
+                        id TEXT PRIMARY KEY,
+                        club_id TEXT NOT NULL,
+                        author_name TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        pinned INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_clb_ann ON club_announcements(club_id, pinned DESC, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS seed_leaderboard (
+                        seed TEXT NOT NULL,
+                        mode_key TEXT NOT NULL DEFAULT 'normal',
+                        player_key TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        avatar TEXT NOT NULL DEFAULT 'tile2048',
+                        score INTEGER NOT NULL DEFAULT 0,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        moves INTEGER NOT NULL DEFAULT 0,
+                        verified INTEGER NOT NULL DEFAULT 0,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY (seed, mode_key, player_key)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_seedlb_rank ON seed_leaderboard(seed, mode_key, score DESC);
+
+                    CREATE TABLE IF NOT EXISTS community_items (
+                        id TEXT PRIMARY KEY,
+                        kind TEXT NOT NULL,
+                        author_key TEXT NOT NULL DEFAULT '',
+                        author_name TEXT NOT NULL DEFAULT 'Guest',
+                        title TEXT NOT NULL,
+                        summary TEXT NOT NULL DEFAULT '',
+                        tags_json TEXT NOT NULL DEFAULT '[]',
+                        version INTEGER NOT NULL DEFAULT 1,
+                        visibility TEXT NOT NULL DEFAULT 'public',
+                        payload_json TEXT NOT NULL DEFAULT '{}',
+                        likes INTEGER NOT NULL DEFAULT 0,
+                        views INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_comm_kind_time ON community_items(kind, created_at DESC);
+                    CREATE INDEX IF NOT EXISTS idx_comm_likes ON community_items(likes DESC, created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS migrated_profiles (
+                        user_key TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        payload_json TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS migrated_leaderboard_entries (
+                        board TEXT NOT NULL,
+                        bucket TEXT NOT NULL DEFAULT 'all',
+                        player_key TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        score INTEGER NOT NULL DEFAULT 0,
+                        max_tile INTEGER NOT NULL DEFAULT 2,
+                        moves INTEGER NOT NULL DEFAULT 0,
+                        payload_json TEXT NOT NULL DEFAULT '{}',
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY (board, bucket, player_key)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_miglb_rank ON migrated_leaderboard_entries(board, bucket, score DESC);
                     """
                 )
                 # Safe non-destructive migrations for existing databases
@@ -333,11 +504,32 @@ class GameDatabase:
                     "ALTER TABLE workshop_levels ADD COLUMN rating_count INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE workshop_levels ADD COLUMN featured INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE workshop_levels ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE tournaments ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE tournaments ADD COLUMN min_elo INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE tournaments ADD COLUMN settled_at INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE tournaments ADD COLUMN archived_at INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE tournament_entries ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE tournament_entries ADD COLUMN replay_id TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE clubs ADD COLUMN join_policy TEXT NOT NULL DEFAULT 'open'",
+                    "ALTER TABLE clubs ADD COLUMN internal_tournament_id TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE clubs ADD COLUMN history_json TEXT NOT NULL DEFAULT '[]'",
                 ):
                     try:
                         conn.execute(alter_sql)
                     except sqlite3.OperationalError:
                         pass
+                # Record schema migrations explicitly
+                now_ts = int(time.time())
+                for ver, mname in (
+                    (1, "core_tables_and_auth_identities"),
+                    (2, "ecosystem_tournaments_clubs_workshop_v2"),
+                    (3, "platform_v2_glicko2_verified_replays_anomalies_series"),
+                    (4, "platform_v2_community_hub_seed_lb_club_governance_json_mirror"),
+                ):
+                    conn.execute(
+                        "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at, checksum) VALUES (?,?,?,?)",
+                        (ver, mname, now_ts, f"v{ver}_{len(mname)}"),
+                    )
 
     def prune_old_records(self, retention_days=90):
         cutoff = int(time.time()) - max(1, int(retention_days or 90)) * 86400
@@ -2220,3 +2412,925 @@ class GameDatabase:
                 "createdAt": int(r["created_at"] or 0),
             })
         return out
+
+    # =========================================================
+    # PLATFORM V2: SCHEMA MIGRATIONS, IDEMPOTENCY, BACKUP VERIFY
+    # =========================================================
+    def get_schema_migrations(self):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT version, name, applied_at, checksum FROM schema_migrations ORDER BY version ASC").fetchall()
+        return [dict(r) for r in rows]
+
+    def get_idempotent_response(self, idem_key, endpoint):
+        k = str(idem_key or "").strip()[:80]
+        ep = str(endpoint or "").strip()[:80]
+        if not k:
+            return None
+        cutoff = int(time.time()) - 86400
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM idempotency_keys WHERE created_at < ?", (cutoff,))
+                r = conn.execute(
+                    "SELECT status_code, response_json FROM idempotency_keys WHERE idem_key=? AND endpoint=?",
+                    (k, ep),
+                ).fetchone()
+        if not r:
+            return None
+        try:
+            return int(r["status_code"]), json.loads(r["response_json"])
+        except Exception:
+            return None
+
+    def save_idempotent_response(self, idem_key, endpoint, status_code, payload):
+        k = str(idem_key or "").strip()[:80]
+        ep = str(endpoint or "").strip()[:80]
+        if not k:
+            return
+        now = int(time.time())
+        raw = json.dumps(payload, ensure_ascii=False)[:16000]
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO idempotency_keys (idem_key, endpoint, status_code, response_json, created_at) VALUES (?,?,?,?,?)",
+                    (k, ep, int(status_code or 200), raw, now),
+                )
+
+    def migrate_legacy_json_to_sqlite(self, base_dir=BASE_DIR):
+        """Idempotently mirror legacy JSON profiles & leaderboards into SQLite without deleting JSON files."""
+        migrated_profiles = 0
+        migrated_lb = 0
+        now = int(time.time())
+        prof_path = os.path.join(base_dir, "profiles.json")
+        lb_files = [
+            ("normal", os.path.join(base_dir, "leaderboard.json"), False),
+            ("speeddeath", os.path.join(base_dir, "leaderboard_speeddeath.json"), False),
+            ("blitz", os.path.join(base_dir, "leaderboard_blitz.json"), False),
+            ("daily", os.path.join(base_dir, "leaderboard_daily.json"), True),
+            ("weekly", os.path.join(base_dir, "leaderboard_weekly.json"), True),
+        ]
+        with DB_LOCK:
+            with self._connect() as conn:
+                if os.path.exists(prof_path):
+                    try:
+                        with open(prof_path, "r", encoding="utf-8") as f:
+                            pdata = json.load(f)
+                        if isinstance(pdata, dict):
+                            for uk, rec in pdata.items():
+                                if not isinstance(rec, dict):
+                                    continue
+                                clean_k = str(uk).strip().lower()[:32]
+                                dname = str(rec.get("name") or clean_k)[:24]
+                                # Strip secrets before mirroring if ever exported; keep full compatible payload internally
+                                conn.execute(
+                                    "INSERT OR REPLACE INTO migrated_profiles (user_key, display_name, payload_json, updated_at) VALUES (?,?,?,?)",
+                                    (clean_k, dname, json.dumps(rec, ensure_ascii=False), now),
+                                )
+                                migrated_profiles += 1
+                    except Exception:
+                        pass
+                for bname, path, is_map in lb_files:
+                    if not os.path.exists(path):
+                        continue
+                    try:
+                        with open(path, "r", encoding="utf-8") as f:
+                            ldata = json.load(f)
+                        buckets = ldata.items() if (is_map and isinstance(ldata, dict)) else [("all", ldata if isinstance(ldata, list) else [])]
+                        for bkey, entries in buckets:
+                            if not isinstance(entries, list):
+                                continue
+                            for e in entries:
+                                if not isinstance(e, dict):
+                                    continue
+                                pn = str(e.get("name") or "").strip()[:24]
+                                if not pn:
+                                    continue
+                                conn.execute(
+                                    "INSERT OR REPLACE INTO migrated_leaderboard_entries "
+                                    "(board, bucket, player_key, player_name, score, max_tile, moves, payload_json, updated_at) "
+                                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                                    (
+                                        bname,
+                                        str(bkey)[:24],
+                                        pn.lower(),
+                                        pn,
+                                        int(e.get("score") or 0),
+                                        int(e.get("maxTile") or 2),
+                                        int(e.get("moves") or 0),
+                                        json.dumps(e, ensure_ascii=False),
+                                        now,
+                                    ),
+                                )
+                                migrated_lb += 1
+                    except Exception:
+                        pass
+        return {"migratedProfiles": migrated_profiles, "migratedLeaderboardEntries": migrated_lb}
+
+    def verify_backup_restore(self, backup_path):
+        """Create an atomic SQLite online backup and run PRAGMA integrity_check on the backup copy."""
+        os.makedirs(os.path.dirname(os.path.abspath(backup_path)), exist_ok=True)
+        with DB_LOCK:
+            src = sqlite3.connect(self.db_path, timeout=10.0, check_same_thread=False)
+            dst = sqlite3.connect(backup_path, timeout=10.0, check_same_thread=False)
+            try:
+                src.backup(dst)
+                chk = dst.execute("PRAGMA integrity_check;").fetchone()
+                mig_cnt = dst.execute("SELECT COUNT(*) FROM schema_migrations;").fetchone()[0]
+                ok = bool(chk and str(chk[0]).lower() == "ok")
+            finally:
+                dst.close()
+                src.close()
+        return {"ok": ok, "backupPath": backup_path, "migrationsCount": int(mig_cnt or 0)}
+
+    # =========================================================
+    # SERVER-AUTHORITATIVE DETERMINISTIC REPLAY VERIFIER (Sec 13.3)
+    # =========================================================
+    @staticmethod
+    def _imul32(a, b):
+        return ((a & 0xFFFFFFFF) * (b & 0xFFFFFFFF)) & 0xFFFFFFFF
+
+    @classmethod
+    def _make_mulberry32(cls, seed_str):
+        h = 2166136261
+        for ch in str(seed_str or "2048"):
+            h ^= ord(ch)
+            h = cls._imul32(h, 16777619)
+        state = [h & 0xFFFFFFFF]
+
+        def rng_exact():
+            a = (state[0] + 0x6D2B79F5) & 0xFFFFFFFF
+            state[0] = a
+            t = cls._imul32(a ^ (a >> 15), 1 | a)
+            inner = cls._imul32(t ^ (t >> 7), 61 | t)
+            t = ((t + inner) & 0xFFFFFFFF) ^ t
+            return ((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296.0
+
+        return rng_exact
+
+    @staticmethod
+    def _move_matrix_server(mat, direction, mode="normal"):
+        n = len(mat)
+        g = [row[:] for row in mat]
+        vecs = ((-1, 0), (1, 0), (0, -1), (0, 1))
+        if direction not in (0, 1, 2, 3):
+            return g, False, 0
+        dr, dc = vecs[direction]
+        r_ord = range(n - 1, -1, -1) if dr == 1 else range(n)
+        c_ord = range(n - 1, -1, -1) if dc == 1 else range(n)
+        merged = [[False] * n for _ in range(n)]
+        fib_seq = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711, 28657, 46368, 75025, 121393, 196418, 317811, 514229]
+        fib_idx = {v: i for i, v in enumerate(fib_seq)}
+        moved = False
+        gained = 0
+        for r in r_ord:
+            for c in c_ord:
+                v = g[r][c]
+                if v <= 0 and v != -3:
+                    continue
+                nr, nc = r, c
+                while True:
+                    tr, tc = nr + dr, nc + dc
+                    if tr < 0 or tr >= n or tc < 0 or tc >= n or g[tr][tc] != 0:
+                        break
+                    nr, nc = tr, tc
+                xr, xc = nr + dr, nc + dc
+                mv = 0
+                if 0 <= xr < n and 0 <= xc < n and not merged[xr][xc]:
+                    tv = g[xr][xc]
+                    if v == -3 or tv == -3:
+                        if v == -3 and tv == -3:
+                            mv = 64
+                        elif v == -3 and 0 < tv <= 512:
+                            mv = tv * 2
+                        elif tv == -3 and 0 < v <= 512:
+                            mv = v * 2
+                    elif v > 0 and tv > 0:
+                        if mode == "fibonacci":
+                            if v == 1 and tv == 1:
+                                mv = 2
+                            elif v in fib_idx and tv in fib_idx and abs(fib_idx[v] - fib_idx[tv]) == 1:
+                                mv = v + tv
+                        elif v == tv:
+                            mv = v * 2
+                if mv > 0:
+                    g[r][c] = 0
+                    g[xr][xc] = mv
+                    merged[xr][xc] = True
+                    gained += mv
+                    moved = True
+                elif nr != r or nc != c:
+                    g[r][c] = 0
+                    g[nr][nc] = v
+                    moved = True
+        return g, moved, gained
+
+    def verify_replay_descriptor(self, desc):
+        """Server-authoritative deterministic replay verification (checks legality, spawns & final score)."""
+        if not isinstance(desc, dict):
+            return False, "Descriptor must be a JSON object", {}
+        mode = str(desc.get("mode") or "normal").strip().lower()[:24]
+        board_size = max(3, min(6, int(desc.get("boardSize") or 4)))
+        seed = str(desc.get("seed") or "").strip()[:120]
+        events = desc.get("events")
+        if not isinstance(events, list) or len(events) > 25000:
+            return False, "Missing or oversized events list (max 25,000)", {}
+        prob4 = max(0.0, min(0.5, float((desc.get("rules") or {}).get("spawnProb4", desc.get("spawnProb4", 0.1)))))
+        rng = self._make_mulberry32(seed) if seed else None
+
+        init_board = desc.get("initialBoard")
+        if isinstance(init_board, list) and len(init_board) == board_size and all(isinstance(r, list) and len(r) == board_size for r in init_board):
+            grid = [[int(cell) for cell in r] for r in init_board]
+            # Advance PRNG cursor if requested
+            skip = max(0, min(50000, int(desc.get("rngCursorStart") or 0)))
+            if rng:
+                for _ in range(skip):
+                    rng()
+        elif rng:
+            grid = [[0] * board_size for _ in range(board_size)]
+            for _ in range(2):
+                emp = [(r, c) for r in range(board_size) for c in range(board_size) if grid[r][c] == 0]
+                if emp:
+                    rr, cc = emp[int(rng() * len(emp))]
+                    grid[rr][cc] = 4 if rng() < prob4 else 2
+        else:
+            return False, "Either initialBoard or seed must be provided", {}
+
+        score = 0
+        moves = 0
+        max_tile = max(max(row) for row in grid) if grid else 2
+        for ev in events:
+            if not isinstance(ev, dict) or ev.get("t") != "move":
+                continue
+            d = int(ev.get("d", -1))
+            grid, moved, gained = self._move_matrix_server(grid, d, mode)
+            if not moved:
+                return False, f"Illegal move dir={d} at step {moves + 1}", {"moves": moves, "score": score}
+            score += gained
+            moves += 1
+            sp = ev.get("sp")
+            if isinstance(sp, list) and len(sp) == 3:
+                sr, sc, sv = int(sp[0]), int(sp[1]), int(sp[2])
+                if not (0 <= sr < board_size and 0 <= sc < board_size) or grid[sr][sc] != 0:
+                    return False, f"Invalid recorded spawn at step {moves}", {"moves": moves, "score": score}
+                if sv not in (1, 2, 3, 4, -3):
+                    return False, f"Illegal spawned tile value {sv} at step {moves}", {"moves": moves, "score": score}
+                grid[sr][sc] = sv
+            elif rng:
+                emp = [(r, c) for r in range(board_size) for c in range(board_size) if grid[r][c] == 0]
+                if emp:
+                    rr, cc = emp[int(rng() * len(emp))]
+                    grid[rr][cc] = 4 if rng() < prob4 else 2
+            cur_max = max(max(row) for row in grid)
+            if cur_max > max_tile:
+                max_tile = cur_max
+
+        claimed_score = desc.get("finalScore")
+        claimed_max = desc.get("finalMaxTile")
+        if claimed_score is not None and int(claimed_score) != score:
+            return False, f"Score mismatch: replayed {score} != claimed {claimed_score}", {"score": score, "maxTile": max_tile, "moves": moves}
+        if claimed_max is not None and int(claimed_max) != max_tile:
+            return False, f"MaxTile mismatch: replayed {max_tile} != claimed {claimed_max}", {"score": score, "maxTile": max_tile, "moves": moves}
+        return True, "ok", {"score": score, "maxTile": max_tile, "moves": moves, "mode": mode, "boardSize": board_size, "seed": seed}
+
+    def store_verified_replay(self, user_key, user_name, desc):
+        ok, detail, stats = self.verify_replay_descriptor(desc)
+        rid = "vrep_" + uuid.uuid4().hex[:10]
+        now = int(time.time())
+        raw_json = json.dumps(desc, ensure_ascii=False, separators=(",", ":"))
+        if len(raw_json.encode("utf-8")) > 512000:
+            return False, "Replay payload exceeds 512KB limit", None
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO verified_replays (id, user_key, user_name, mode_key, board_size, seed, score, max_tile, moves, verified, verify_detail, descriptor_json, created_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        rid,
+                        str(user_key or "").strip().lower()[:32],
+                        str(user_name or "Guest").strip()[:24],
+                        str(stats.get("mode") or desc.get("mode") or "normal")[:24],
+                        int(stats.get("boardSize") or desc.get("boardSize") or 4),
+                        str(stats.get("seed") or desc.get("seed") or "")[:80],
+                        int(stats.get("score") or 0),
+                        int(stats.get("maxTile") or 2),
+                        int(stats.get("moves") or 0),
+                        1 if ok else 0,
+                        str(detail)[:200],
+                        raw_json,
+                        now,
+                    ),
+                )
+        return ok, detail, {
+            "id": rid,
+            "verified": ok,
+            "detail": detail,
+            "score": int(stats.get("score") or 0),
+            "maxTile": int(stats.get("maxTile") or 2),
+            "moves": int(stats.get("moves") or 0),
+            "createdAt": now,
+        }
+
+    def get_verified_replay(self, replay_id):
+        rid = str(replay_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM verified_replays WHERE id=?", (rid,)).fetchone()
+        if not r:
+            return None
+        return {
+            "id": str(r["id"]),
+            "userName": str(r["user_name"]),
+            "modeKey": str(r["mode_key"]),
+            "boardSize": int(r["board_size"]),
+            "seed": str(r["seed"]),
+            "score": int(r["score"]),
+            "maxTile": int(r["max_tile"]),
+            "moves": int(r["moves"]),
+            "verified": bool(r["verified"]),
+            "detail": str(r["verify_detail"]),
+            "descriptor": json.loads(r["descriptor_json"] or "{}"),
+            "createdAt": int(r["created_at"]),
+        }
+
+    # =========================================================
+    # NON-AUTO-BAN ANOMALY AUDIT QUEUE (Sec 13.3)
+    # =========================================================
+    def flag_score_anomaly(self, user_key, user_name, board, score, max_tile, moves, reason):
+        aid = "anom_" + uuid.uuid4().hex[:10]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO anomaly_audits (id, user_key, user_name, board, score, max_tile, moves, reason, status, created_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,'flagged',?)",
+                    (aid, str(user_key or "").lower()[:32], str(user_name or "")[:24], str(board or "normal")[:24], int(score or 0), int(max_tile or 2), int(moves or 0), str(reason or "")[:200], now),
+                )
+        return aid
+
+    def list_anomaly_audits(self, status="flagged", limit=50):
+        lim = max(1, min(100, int(limit or 50)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                if status in ("flagged", "approved", "rejected"):
+                    rows = conn.execute("SELECT * FROM anomaly_audits WHERE status=? ORDER BY created_at DESC LIMIT ?", (status, lim)).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM anomaly_audits ORDER BY created_at DESC LIMIT ?", (lim,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def resolve_anomaly_audit(self, audit_id, status="approved", note=""):
+        st = "rejected" if status == "rejected" else "approved"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "UPDATE anomaly_audits SET status=?, reviewer_note=?, resolved_at=? WHERE id=?",
+                    (st, str(note or "")[:200], now, str(audit_id or "")[:32]),
+                )
+                return cur.rowcount > 0
+
+    # =========================================================
+    # GLICKO-2 RATING ENGINE (Sec 13.2 — suited for low-activity pools)
+    # =========================================================
+    @staticmethod
+    def _glicko2_step(rating, rd, vol, opp_rating, opp_rd, score, tau=0.5):
+        scale = 173.7178
+        mu = (rating - 1500.0) / scale
+        phi = rd / scale
+        mu_j = (opp_rating - 1500.0) / scale
+        phi_j = opp_rd / scale
+
+        g_j = 1.0 / math.sqrt(1.0 + 3.0 * (phi_j ** 2) / (math.pi ** 2))
+        e_j = 1.0 / (1.0 + math.exp(-g_j * (mu - mu_j)))
+        v = 1.0 / max(1e-9, (g_j ** 2) * e_j * (1.0 - e_j))
+        delta = v * g_j * (score - e_j)
+
+        a = math.log(max(1e-6, vol ** 2))
+
+        def f(x):
+            ex = math.exp(x)
+            num = ex * (delta ** 2 - phi ** 2 - v - ex)
+            den = 2.0 * ((phi ** 2 + v + ex) ** 2)
+            return (num / den) - ((x - a) / (tau ** 2))
+
+        A = a
+        if delta ** 2 > phi ** 2 + v:
+            B = math.log(delta ** 2 - phi ** 2 - v)
+        else:
+            k = 1
+            while f(a - k * tau) < 0 and k < 20:
+                k += 1
+            B = a - k * tau
+
+        fA, fB = f(A), f(B)
+        for _ in range(30):
+            if abs(B - A) < 1e-6:
+                break
+            C = A + (A - B) * fA / (fB - fA) if abs(fB - fA) > 1e-12 else (A + B) / 2.0
+            fC = f(C)
+            if fC * fB <= 0:
+                A, fA = B, fB
+            else:
+                fA /= 2.0
+            B, fB = C, fC
+        new_vol = max(0.02, min(0.15, math.exp(A / 2.0)))
+        phi_star = math.sqrt(phi ** 2 + new_vol ** 2)
+        new_phi = 1.0 / math.sqrt((1.0 / (phi_star ** 2)) + (1.0 / v))
+        new_mu = mu + (new_phi ** 2) * g_j * (score - e_j)
+        new_rating = max(400.0, min(3200.0, 1500.0 + scale * new_mu))
+        new_rd = max(35.0, min(350.0, scale * new_phi))
+        return round(new_rating, 1), round(new_rd, 1), round(new_vol, 5)
+
+    def get_glicko_rating(self, user_key, user_name=""):
+        uk = str(user_key or "").strip().lower()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM glicko_ratings WHERE user_key=?", (uk,)).fetchone()
+        if not r:
+            return {
+                "userKey": uk,
+                "name": user_name or uk,
+                "rating": 1500.0,
+                "rd": 350.0,
+                "volatility": 0.06,
+                "matchesPlayed": 0,
+                "wins": 0,
+                "losses": 0,
+                "draws": 0,
+                "placementDone": False,
+                "placementRemaining": 5,
+            }
+        mp = int(r["matches_played"] or 0)
+        return {
+            "userKey": str(r["user_key"]),
+            "name": str(r["user_name"] or uk),
+            "rating": float(r["rating"]),
+            "rd": float(r["rd"]),
+            "volatility": float(r["volatility"]),
+            "matchesPlayed": mp,
+            "wins": int(r["wins"] or 0),
+            "losses": int(r["losses"] or 0),
+            "draws": int(r["draws"] or 0),
+            "placementDone": bool(r["placement_done"] or mp >= 5),
+            "placementRemaining": max(0, 5 - mp),
+        }
+
+    def update_glicko2_match(self, key_a, name_a, key_b, name_b, score_a):
+        """Record a ranked match result (score_a in {1.0, 0.5, 0.0}) and update both players' Glicko-2 ratings."""
+        ka = str(key_a or "").strip().lower()[:32]
+        kb = str(key_b or "").strip().lower()[:32]
+        if not ka or not kb or ka == kb:
+            return None
+        sa = 1.0 if score_a > 0.75 else (0.0 if score_a < 0.25 else 0.5)
+        sb = 1.0 - sa
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                ra = conn.execute("SELECT * FROM glicko_ratings WHERE user_key=?", (ka,)).fetchone()
+                rb = conn.execute("SELECT * FROM glicko_ratings WHERE user_key=?", (kb,)).fetchone()
+                cur_a = (float(ra["rating"]), float(ra["rd"]), float(ra["volatility"]), int(ra["matches_played"]), int(ra["wins"]), int(ra["losses"]), int(ra["draws"])) if ra else (1500.0, 350.0, 0.06, 0, 0, 0, 0)
+                cur_b = (float(rb["rating"]), float(rb["rd"]), float(rb["volatility"]), int(rb["matches_played"]), int(rb["wins"]), int(rb["losses"]), int(rb["draws"])) if rb else (1500.0, 350.0, 0.06, 0, 0, 0, 0)
+
+                na_r, na_rd, na_v = self._glicko2_step(cur_a[0], cur_a[1], cur_a[2], cur_b[0], cur_b[1], sa)
+                nb_r, nb_rd, nb_v = self._glicko2_step(cur_b[0], cur_b[1], cur_b[2], cur_a[0], cur_a[1], sb)
+
+                mp_a, mp_b = cur_a[3] + 1, cur_b[3] + 1
+                wa, la, da = cur_a[4] + (1 if sa == 1.0 else 0), cur_a[5] + (1 if sa == 0.0 else 0), cur_a[6] + (1 if sa == 0.5 else 0)
+                wb, lb, db_cnt = cur_b[4] + (1 if sb == 1.0 else 0), cur_b[5] + (1 if sb == 0.0 else 0), cur_b[6] + (1 if sb == 0.5 else 0)
+
+                conn.execute(
+                    "INSERT OR REPLACE INTO glicko_ratings (user_key, user_name, rating, rd, volatility, matches_played, wins, losses, draws, placement_done, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (ka, str(name_a or ka)[:24], na_r, na_rd, na_v, mp_a, wa, la, da, 1 if mp_a >= 5 else 0, now),
+                )
+                conn.execute(
+                    "INSERT OR REPLACE INTO glicko_ratings (user_key, user_name, rating, rd, volatility, matches_played, wins, losses, draws, placement_done, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (kb, str(name_b or kb)[:24], nb_r, nb_rd, nb_v, mp_b, wb, lb, db_cnt, 1 if mp_b >= 5 else 0, now),
+                )
+        return {
+            "playerA": {"rating": na_r, "rd": na_rd, "delta": round(na_r - cur_a[0], 1), "matchesPlayed": mp_a, "placementDone": mp_a >= 5},
+            "playerB": {"rating": nb_r, "rd": nb_rd, "delta": round(nb_r - cur_b[0], 1), "matchesPlayed": mp_b, "placementDone": mp_b >= 5},
+        }
+
+    def list_glicko_leaderboard(self, limit=50):
+        lim = max(1, min(100, int(limit or 50)))
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT * FROM glicko_ratings ORDER BY placement_done DESC, rating DESC LIMIT ?",
+                    (lim,),
+                ).fetchall()
+        return [
+            {
+                "name": str(r["user_name"] or r["user_key"]),
+                "rating": round(float(r["rating"]), 1),
+                "rd": round(float(r["rd"]), 1),
+                "matchesPlayed": int(r["matches_played"]),
+                "wins": int(r["wins"]),
+                "losses": int(r["losses"]),
+                "draws": int(r["draws"]),
+                "placementDone": bool(r["placement_done"]),
+            }
+            for r in rows
+        ]
+
+    # =========================================================
+    # BO3 / BO5 MULTI-GAME FIXED-SEED SERIES MATCHES (Sec 13.1)
+    # =========================================================
+    def create_series_match(self, player_a, player_b, best_of=3, mode_key="normal", seeds=None):
+        sid = "ser_" + uuid.uuid4().hex[:8]
+        bo = 5 if int(best_of or 3) >= 5 else 3
+        mk = str(mode_key or "normal").strip()[:24]
+        pa = str(player_a or "PlayerA").strip()[:24]
+        pb = str(player_b or "PlayerB").strip()[:24]
+        seed_list = []
+        if isinstance(seeds, list) and len(seeds) >= bo:
+            seed_list = [str(s).strip()[:40] for s in seeds[:bo]]
+        else:
+            for i in range(bo):
+                seed_list.append(f"SER-{sid[-4:].upper()}-G{i+1}")
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO series_matches (id, best_of, player_a, player_b, mode_key, seeds_json, wins_a, wins_b, games_json, status, winner, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,0,0,'[]','active','',?,?)",
+                    (sid, bo, pa, pb, mk, json.dumps(seed_list), now, now),
+                )
+        return self.get_series_match(sid)
+
+    def get_series_match(self, series_id):
+        sid = str(series_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM series_matches WHERE id=?", (sid,)).fetchone()
+        if not r:
+            return None
+        return {
+            "id": str(r["id"]),
+            "bestOf": int(r["best_of"]),
+            "neededWins": (int(r["best_of"]) // 2) + 1,
+            "playerA": str(r["player_a"]),
+            "playerB": str(r["player_b"]),
+            "modeKey": str(r["mode_key"]),
+            "seeds": json.loads(r["seeds_json"] or "[]"),
+            "winsA": int(r["wins_a"]),
+            "winsB": int(r["wins_b"]),
+            "games": json.loads(r["games_json"] or "[]"),
+            "status": str(r["status"]),
+            "winner": str(r["winner"]),
+            "createdAt": int(r["created_at"]),
+            "updatedAt": int(r["updated_at"]),
+        }
+
+    def record_series_game(self, series_id, score_a, score_b, max_a=2, max_b=2):
+        sid = str(series_id or "").strip()[:32]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM series_matches WHERE id=?", (sid,)).fetchone()
+                if not r:
+                    return False, "系列赛不存在", None
+                if r["status"] != "active":
+                    return False, "系列赛已结束", None
+                games = json.loads(r["games_json"] or "[]")
+                seeds = json.loads(r["seeds_json"] or "[]")
+                bo = int(r["best_of"])
+                needed = (bo // 2) + 1
+                sa, sb = int(score_a or 0), int(score_b or 0)
+                wa, wb = int(r["wins_a"]), int(r["wins_b"])
+                g_win = "A" if sa > sb else ("B" if sb > sa else "draw")
+                if g_win == "A":
+                    wa += 1
+                elif g_win == "B":
+                    wb += 1
+                game_idx = len(games) + 1
+                games.append({
+                    "game": game_idx,
+                    "seed": seeds[game_idx - 1] if game_idx - 1 < len(seeds) else f"G{game_idx}",
+                    "scoreA": sa,
+                    "scoreB": sb,
+                    "maxA": int(max_a or 2),
+                    "maxB": int(max_b or 2),
+                    "winner": g_win,
+                    "ts": now,
+                })
+                status = "active"
+                winner = ""
+                if wa >= needed:
+                    status = "finished"
+                    winner = str(r["player_a"])
+                elif wb >= needed:
+                    status = "finished"
+                    winner = str(r["player_b"])
+                elif len(games) >= bo:
+                    status = "finished"
+                    winner = str(r["player_a"]) if wa > wb else (str(r["player_b"]) if wb > wa else "draw")
+                conn.execute(
+                    "UPDATE series_matches SET wins_a=?, wins_b=?, games_json=?, status=?, winner=?, updated_at=? WHERE id=?",
+                    (wa, wb, json.dumps(games), status, winner, now, sid),
+                )
+        return True, "", self.get_series_match(sid)
+
+    # =========================================================
+    # TOURNAMENT LIFECYCLE (REGISTER -> READY -> ACTIVE -> SETTLE -> ARCHIVE)
+    # =========================================================
+    def register_tournament_player(self, tournament_id, player_key, player_name, player_elo=1200):
+        tid = str(tournament_id or "").strip()[:32]
+        pk = str(player_key or "").strip().lower()[:32]
+        pn = str(player_name or pk).strip()[:24]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                t = conn.execute("SELECT status, min_elo, end_at FROM tournaments WHERE id=?", (tid,)).fetchone()
+                if not t:
+                    return False, "赛事不存在"
+                if t["status"] in ("settled", "archived") or int(t["end_at"] or 0) < now:
+                    return False, "赛事已结束报名"
+                min_elo = int(t["min_elo"] or 0)
+                if min_elo > 0 and int(player_elo or 0) < min_elo:
+                    return False, f"参赛资格不满足：需排位分 ≥ {min_elo}"
+                conn.execute(
+                    "INSERT OR REPLACE INTO tournament_registrations (tournament_id, player_key, player_name, ready, eligible, joined_at) VALUES (?,?,?,1,1,?)",
+                    (tid, pk, pn, now),
+                )
+        return True, ""
+
+    def settle_or_archive_tournament(self, tournament_id, target_status="settled"):
+        tid = str(tournament_id or "").strip()[:32]
+        st = "archived" if target_status == "archived" else "settled"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                t = conn.execute("SELECT * FROM tournaments WHERE id=?", (tid,)).fetchone()
+                if not t:
+                    return False, "赛事不存在", None
+                if st == "settled":
+                    conn.execute("UPDATE tournaments SET status='settled', settled_at=? WHERE id=?", (now, tid))
+                else:
+                    conn.execute("UPDATE tournaments SET status='archived', archived_at=? WHERE id=?", (now, tid))
+                t2 = conn.execute("SELECT * FROM tournaments WHERE id=?", (tid,)).fetchone()
+                hydrated = self._hydrate_tournament_row(conn, t2)
+        return True, "", hydrated
+
+    # =========================================================
+    # CLUB GOVERNANCE (ROLES, APPLICATIONS, ANNOUNCEMENTS) (Sec 19)
+    # =========================================================
+    def set_club_member_role(self, club_id, actor_key, target_key, new_role):
+        cid = str(club_id or "").strip()[:32]
+        ak = str(actor_key or "").strip().lower()[:32]
+        tk = str(target_key or "").strip().lower()[:32]
+        role = str(new_role or "member").strip().lower()
+        if role not in ("officer", "member"):
+            return False, "角色只能为 officer 或 member"
+        with DB_LOCK:
+            with self._connect() as conn:
+                actor = conn.execute("SELECT role FROM club_members WHERE club_id=? AND user_key=?", (cid, ak)).fetchone()
+                if not actor or str(actor["role"]) != "owner":
+                    return False, "仅战队创始人可调整成员职位"
+                target = conn.execute("SELECT role FROM club_members WHERE club_id=? AND user_key=?", (cid, tk)).fetchone()
+                if not target:
+                    return False, "目标成员不在战队中"
+                if str(target["role"]) == "owner":
+                    return False, "不能修改创始人角色"
+                conn.execute("UPDATE club_members SET role=? WHERE club_id=? AND user_key=?", (role, cid, tk))
+        return True, ""
+
+    def apply_to_club(self, club_id, user_key, user_name, message=""):
+        cid = str(club_id or "").strip()[:32]
+        uk = str(user_key or "").strip().lower()[:32]
+        un = str(user_name or uk).strip()[:24]
+        msg = str(message or "").strip()[:160]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                if not conn.execute("SELECT 1 FROM clubs WHERE id=?", (cid,)).fetchone():
+                    return False, "战队不存在"
+                if conn.execute("SELECT 1 FROM club_members WHERE club_id=? AND user_key=?", (cid, uk)).fetchone():
+                    return False, "你已是该战队成员"
+                conn.execute(
+                    "INSERT OR REPLACE INTO club_applications (club_id, user_key, user_name, message, status, created_at) VALUES (?,?,?,?,'pending',?)",
+                    (cid, uk, un, msg, now),
+                )
+        return True, ""
+
+    def review_club_application(self, club_id, actor_key, applicant_key, approve=True):
+        cid = str(club_id or "").strip()[:32]
+        ak = str(actor_key or "").strip().lower()[:32]
+        tk = str(applicant_key or "").strip().lower()[:32]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                actor = conn.execute("SELECT role FROM club_members WHERE club_id=? AND user_key=?", (cid, ak)).fetchone()
+                if not actor or str(actor["role"]) not in ("owner", "officer"):
+                    return False, "需要队长或管理员权限"
+                app = conn.execute("SELECT user_name FROM club_applications WHERE club_id=? AND user_key=? AND status='pending'", (cid, tk)).fetchone()
+                if not app:
+                    return False, "未找到待审批申请"
+                new_st = "approved" if approve else "rejected"
+                conn.execute("UPDATE club_applications SET status=? WHERE club_id=? AND user_key=?", (new_st, cid, tk))
+                if approve:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO club_members (club_id, user_key, user_name, role, weekly_score, joined_at) VALUES (?,?,?,'member',0,?)",
+                        (cid, tk, str(app["user_name"]), now),
+                    )
+        return True, ""
+
+    def list_club_applications(self, club_id, actor_key):
+        cid = str(club_id or "").strip()[:32]
+        ak = str(actor_key or "").strip().lower()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                actor = conn.execute("SELECT role FROM club_members WHERE club_id=? AND user_key=?", (cid, ak)).fetchone()
+                if not actor or str(actor["role"]) not in ("owner", "officer"):
+                    return False, "权限不足", []
+                rows = conn.execute(
+                    "SELECT user_key, user_name, message, status, created_at FROM club_applications WHERE club_id=? AND status='pending' ORDER BY created_at DESC LIMIT 50",
+                    (cid,),
+                ).fetchall()
+        return True, "", [dict(r) for r in rows]
+
+    def post_club_announcement(self, club_id, actor_key, actor_name, content, pinned=False):
+        cid = str(club_id or "").strip()[:32]
+        ak = str(actor_key or "").strip().lower()[:32]
+        txt = str(content or "").strip()[:300]
+        if not txt:
+            return False, "公告内容不能为空", None
+        aid = "ann_" + uuid.uuid4().hex[:8]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                actor = conn.execute("SELECT role FROM club_members WHERE club_id=? AND user_key=?", (cid, ak)).fetchone()
+                if not actor or str(actor["role"]) not in ("owner", "officer"):
+                    return False, "仅队长或管理员可发布战队公告", None
+                conn.execute(
+                    "INSERT INTO club_announcements (id, club_id, author_name, content, pinned, created_at) VALUES (?,?,?,?,?,?)",
+                    (aid, cid, str(actor_name or ak)[:24], txt, 1 if pinned else 0, now),
+                )
+        return True, "", {"id": aid, "clubId": cid, "author": actor_name, "content": txt, "pinned": bool(pinned), "createdAt": now}
+
+    def list_club_announcements(self, club_id, limit=20):
+        cid = str(club_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT id, author_name, content, pinned, created_at FROM club_announcements WHERE club_id=? ORDER BY pinned DESC, created_at DESC LIMIT ?",
+                    (cid, max(1, min(50, int(limit or 20)))),
+                ).fetchall()
+        return [{"id": str(r["id"]), "author": str(r["author_name"]), "content": str(r["content"]), "pinned": bool(r["pinned"]), "createdAt": int(r["created_at"])} for r in rows]
+
+    # =========================================================
+    # SEED CHALLENGE LEADERBOARD & UNIFIED COMMUNITY CONTENT HUB
+    # =========================================================
+    def submit_seed_score(self, seed, mode_key, player_key, player_name, avatar, score, max_tile, moves, verified=False):
+        sd = str(seed or "").strip()[:120]
+        if not sd:
+            return False, "种子不能为空"
+        mk = str(mode_key or "normal").strip().lower()[:24]
+        pk = str(player_key or player_name or "guest").strip().lower()[:32]
+        pn = str(player_name or "Guest").strip()[:24]
+        sc = max(0, int(score or 0))
+        mt = max(2, int(max_tile or 2))
+        mv = max(0, int(moves or 0))
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                prev = conn.execute(
+                    "SELECT score, verified FROM seed_leaderboard WHERE seed=? AND mode_key=? AND player_key=?",
+                    (sd, mk, pk),
+                ).fetchone()
+                if not prev or sc > int(prev["score"] or 0) or (verified and not prev["verified"]):
+                    conn.execute(
+                        "INSERT OR REPLACE INTO seed_leaderboard (seed, mode_key, player_key, player_name, avatar, score, max_tile, moves, verified, updated_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (sd, mk, pk, pn, str(avatar or "tile2048")[:128], sc, mt, mv, 1 if verified else 0, now),
+                    )
+        return True, ""
+
+    def get_seed_leaderboard(self, seed, mode_key="normal", limit=30):
+        sd = str(seed or "").strip()[:120]
+        mk = str(mode_key or "normal").strip().lower()[:24]
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT player_name, avatar, score, max_tile, moves, verified, updated_at FROM seed_leaderboard "
+                    "WHERE seed=? AND mode_key=? ORDER BY score DESC, max_tile DESC, moves ASC LIMIT ?",
+                    (sd, mk, max(1, min(100, int(limit or 30)))),
+                ).fetchall()
+        return [
+            {
+                "rank": idx + 1,
+                "name": str(r["player_name"]),
+                "avatar": str(r["avatar"]),
+                "score": int(r["score"]),
+                "maxTile": int(r["max_tile"]),
+                "moves": int(r["moves"]),
+                "verified": bool(r["verified"]),
+                "updatedAt": int(r["updated_at"]),
+            }
+            for idx, r in enumerate(rows)
+        ]
+
+    VALID_COMMUNITY_KINDS = ("ruleset", "endgame", "seed", "replay", "ai_dna", "ai_model", "experiment", "challenge", "tournament", "theme")
+
+    def create_community_item(self, kind, author_key, author_name, title, summary="", tags=None, payload=None, visibility="public"):
+        kd = str(kind or "").strip().lower()
+        if kd not in self.VALID_COMMUNITY_KINDS:
+            return False, "不支持的内容类型", None
+        ti = str(title or "").strip()[:60]
+        if len(ti) < 2:
+            return False, "标题至少需要 2 个字符", None
+        sm = str(summary or "").strip()[:240]
+        vis = "unlisted" if visibility == "unlisted" else "public"
+        clean_tags = [str(t).strip()[:16] for t in (tags or [])[:8] if str(t).strip()] if isinstance(tags, list) else []
+        pjson = json.dumps(payload if isinstance(payload, (dict, list)) else {}, ensure_ascii=False, separators=(",", ":"))
+        if len(pjson.encode("utf-8")) > 128000:
+            return False, "内容体积超过 128KB 安全上限", None
+        cid = "hub_" + uuid.uuid4().hex[:10]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO community_items (id, kind, author_key, author_name, title, summary, tags_json, version, visibility, payload_json, likes, views, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,1,?,?,0,0,?,?)",
+                    (cid, kd, str(author_key or "").lower()[:32], str(author_name or "Guest")[:24], ti, sm, json.dumps(clean_tags, ensure_ascii=False), vis, pjson, now, now),
+                )
+        return True, "", self.get_community_item(cid)
+
+    def get_community_item(self, item_id):
+        cid = str(item_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                r = conn.execute("SELECT * FROM community_items WHERE id=?", (cid,)).fetchone()
+        if not r:
+            return None
+        return {
+            "id": str(r["id"]),
+            "kind": str(r["kind"]),
+            "author": str(r["author_name"]),
+            "title": str(r["title"]),
+            "summary": str(r["summary"]),
+            "tags": json.loads(r["tags_json"] or "[]"),
+            "version": int(r["version"]),
+            "visibility": str(r["visibility"]),
+            "payload": json.loads(r["payload_json"] or "{}"),
+            "likes": int(r["likes"]),
+            "views": int(r["views"]),
+            "createdAt": int(r["created_at"]),
+            "updatedAt": int(r["updated_at"]),
+        }
+
+    def list_community_items(self, kind="all", query="", sort="new", page=1, page_size=24):
+        kd = str(kind or "all").strip().lower()
+        q = str(query or "").strip().lower()
+        pg = max(1, int(page or 1))
+        ps = max(1, min(60, int(page_size or 24)))
+        where = ["visibility = 'public'"]
+        params = []
+        if kd in self.VALID_COMMUNITY_KINDS:
+            where.append("kind = ?")
+            params.append(kd)
+        if q:
+            where.append("(LOWER(title) LIKE ? OR LOWER(summary) LIKE ? OR LOWER(author_name) LIKE ? OR LOWER(tags_json) LIKE ?)")
+            like = f"%{q}%"
+            params.extend([like, like, like, like])
+        order_sql = "likes DESC, views DESC, created_at DESC" if sort == "hot" else "created_at DESC"
+        where_sql = "WHERE " + " AND ".join(where)
+        with DB_LOCK:
+            with self._connect() as conn:
+                total = conn.execute(f"SELECT COUNT(*) AS c FROM community_items {where_sql}", tuple(params)).fetchone()["c"]
+                rows = conn.execute(
+                    f"SELECT id, kind, author_name, title, summary, tags_json, version, likes, views, created_at, updated_at "
+                    f"FROM community_items {where_sql} ORDER BY {order_sql} LIMIT ? OFFSET ?",
+                    tuple(params) + (ps, (pg - 1) * ps),
+                ).fetchall()
+        return {
+            "total": int(total or 0),
+            "page": pg,
+            "pageSize": ps,
+            "items": [
+                {
+                    "id": str(r["id"]),
+                    "kind": str(r["kind"]),
+                    "author": str(r["author_name"]),
+                    "title": str(r["title"]),
+                    "summary": str(r["summary"]),
+                    "tags": json.loads(r["tags_json"] or "[]"),
+                    "version": int(r["version"]),
+                    "likes": int(r["likes"]),
+                    "views": int(r["views"]),
+                    "createdAt": int(r["created_at"]),
+                }
+                for r in rows
+            ],
+        }
+
+    def like_community_item(self, item_id):
+        cid = str(item_id or "").strip()[:32]
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute("UPDATE community_items SET likes = likes + 1 WHERE id=?", (cid,))
+                if cur.rowcount <= 0:
+                    return False, 0
+                row = conn.execute("SELECT likes FROM community_items WHERE id=?", (cid,)).fetchone()
+        return True, int(row["likes"]) if row else 0

@@ -1350,6 +1350,134 @@ def run_tests():
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok1})
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok2})
                     print("[PASS] 57. Ecosystem APIs (Embed CSP, Seasons, Async Tournaments, Monthly/Mode Boards, World Records, Clubs, Follows, Workshop Ratings/Bookmarks/v2, Compare & AI Experiments) verified")
+
+                    # 58. API v1 Versioning, Schema Migrations, JSON->SQLite Migration & Atomic Backup Integrity Verify
+                    admin_tok = os.environ["ADMIN_TOKEN"]
+                    c_v1, h_v1, b_v1 = req("/api/v1/health")
+                    assert c_v1 == 200 and json.loads(b_v1)["ok"] is True and h_v1.get("X-API-Version") == "1"
+                    c_mig, _, b_mig = req("/api/admin/migrations", headers={"X-Admin-Token": admin_tok})
+                    migs = json.loads(b_mig)["migrations"]
+                    assert c_mig == 200 and len(migs) >= 4
+                    c_jm, _, b_jm = req("/api/admin/migrate_json", method="POST", body={}, headers={"X-Admin-Token": admin_tok})
+                    assert c_jm == 200 and json.loads(b_jm)["ok"] is True
+                    c_bk, _, b_bk = req("/api/admin/backup_verify", method="POST", body={}, headers={"X-Admin-Token": admin_tok})
+                    assert c_bk == 200 and json.loads(b_bk)["verification"]["ok"] is True
+                    print("[PASS] 58. API /api/v1/ Versioning, Schema Migrations, JSON->SQLite Mirror & Backup Integrity Verify verified")
+
+                    # 59. Server-Authoritative Deterministic Replay Verification, Idempotency Key, Tamper Rejection & Non-Auto-Ban Anomaly Queue
+                    # Re-simulate exact 5 moves on seed VERIFY-SRV-1 using db._make_mulberry32 + _move_matrix_server
+                    rng_s = srv_mod.DB._make_mulberry32("VERIFY-SRV-1")
+                    g_s = [[0] * 4 for _ in range(4)]
+                    for _ in range(2):
+                        emp = [(r, c) for r in range(4) for c in range(4) if g_s[r][c] == 0]
+                        rr, cc = emp[int(rng_s() * len(emp))]
+                        g_s[rr][cc] = 4 if rng_s() < 0.1 else 2
+                    sc_s = 0
+                    evs_s = []
+                    for step_i in range(8):
+                        for d_cand in (0, 2, 1, 3):
+                            ng, mv_ok, gain_s = srv_mod.DB._move_matrix_server(g_s, d_cand, "normal")
+                            if mv_ok:
+                                g_s = ng
+                                sc_s += gain_s
+                                evs_s.append({"t": "move", "d": d_cand})
+                                emp = [(r, c) for r in range(4) for c in range(4) if g_s[r][c] == 0]
+                                if emp:
+                                    rr, cc = emp[int(rng_s() * len(emp))]
+                                    g_s[rr][cc] = 4 if rng_s() < 0.1 else 2
+                                break
+                    mt_s = max(max(row) for row in g_s)
+                    valid_desc = {"mode": "normal", "boardSize": 4, "seed": "VERIFY-SRV-1", "events": evs_s, "finalScore": sc_s, "finalMaxTile": mt_s}
+                    c_rv1, _, b_rv1 = req("/api/replay/verify", method="POST", body={"descriptor": valid_desc}, headers={"X-Idempotency-Key": "idem-rep-001"})
+                    d_rv1 = json.loads(b_rv1)
+                    assert c_rv1 == 200 and d_rv1["verified"] is True and d_rv1["replay"]["score"] == sc_s
+                    # Same idempotency key returns identical replay ID without duplicate insert
+                    c_rv_idem, _, b_rv_idem = req("/api/replay/verify", method="POST", body={"descriptor": valid_desc}, headers={"X-Idempotency-Key": "idem-rep-001"})
+                    assert c_rv_idem == 200 and json.loads(b_rv_idem)["replay"]["id"] == d_rv1["replay"]["id"]
+                    # Tampered score must fail verification cleanly
+                    bad_desc = dict(valid_desc, finalScore=sc_s + 128)
+                    c_rv_bad, _, b_rv_bad = req("/api/replay/verify", method="POST", body={"descriptor": bad_desc})
+                    assert c_rv_bad == 200 and json.loads(b_rv_bad)["verified"] is False
+                    # Extreme unverified manual score -> accepted (no auto-ban!) AND logged to anomaly audit queue
+                    c_ex_lb, _, _ = req("/api/leaderboard", method="POST", body={"board": "normal", "name": "HighSkillUser", "score": 140000, "maxTile": 8192, "moves": 3200, "manual": True})
+                    assert c_ex_lb == 200
+                    c_an, _, b_an = req("/api/admin/anomalies?status=flagged", headers={"X-Admin-Token": admin_tok})
+                    anoms = json.loads(b_an)["anomalies"]
+                    assert c_an == 200 and any(a["user_name"] == "HighSkillUser" for a in anoms)
+                    c_ar, _, _ = req("/api/admin/anomalies/resolve", method="POST", body={"id": anoms[0]["id"], "status": "approved", "note": "Verified clean"}, headers={"X-Admin-Token": admin_tok})
+                    assert c_ar == 200
+                    print("[PASS] 59. Server-Authoritative Replay Verification, Idempotency Key, Tamper Detection & Non-Auto-Ban Anomaly Audit verified")
+
+                    # 60. Glicko-2 Rating Math, BO3 Fixed-Seed Series, Tournament Lifecycle & Anti-Cheat Delayed Spectate
+                    c_g1, _, b_g1 = req("/api/sync", method="POST", body={"name": "GlickoOne", "pin": "glicko11", "data": {"bestScore": 8000}})
+                    c_g2, _, b_g2 = req("/api/sync", method="POST", body={"name": "GlickoTwo", "pin": "glicko22", "data": {"bestScore": 7000}})
+                    gtok1, gtok2 = json.loads(b_g1)["sessionToken"], json.loads(b_g2)["sessionToken"]
+                    c_gm, _, b_gm = req("/api/glicko/match", method="POST", body={"opponent": "GlickoTwo", "score": 1.0}, headers={"X-Session-Token": gtok1})
+                    d_gm = json.loads(b_gm)["result"]
+                    assert c_gm == 200 and d_gm["playerA"]["rating"] > 1500.0 and d_gm["playerB"]["rating"] < 1500.0 and d_gm["playerA"]["rd"] < 350.0
+                    c_gl, _, b_gl = req("/api/glicko/leaderboard")
+                    assert c_gl == 200 and len(json.loads(b_gl)["ratings"]) >= 2
+                    c_ser1, _, b_ser1 = req("/api/series/create", method="POST", body={"playerB": "GlickoTwo", "bestOf": 3, "modeKey": "normal"}, headers={"X-Session-Token": gtok1})
+                    ser_id = json.loads(b_ser1)["series"]["id"]
+                    assert c_ser1 == 200 and len(json.loads(b_ser1)["series"]["seeds"]) == 3
+                    req("/api/series/record", method="POST", body={"seriesId": ser_id, "scoreA": 9000, "scoreB": 4000})
+                    c_ser2, _, b_ser2 = req("/api/series/record", method="POST", body={"seriesId": ser_id, "scoreA": 8500, "scoreB": 5000})
+                    assert c_ser2 == 200 and json.loads(b_ser2)["series"]["status"] == "finished" and json.loads(b_ser2)["series"]["winner"] == "GlickoOne"
+                    # Tournament register + settle + archive lifecycle
+                    c_tc2, _, b_tc2 = req("/api/tournaments/create", method="POST", body={"title": "Lifecycle Cup", "creator": "GlickoOne", "modeKey": "normal"})
+                    t_life_id = json.loads(b_tc2)["tournament"]["id"]
+                    c_treg, _, _ = req("/api/tournaments/register", method="POST", body={"tournamentId": t_life_id}, headers={"X-Session-Token": gtok2})
+                    assert c_treg == 200
+                    c_tset, _, b_tset = req("/api/tournaments/lifecycle", method="POST", body={"tournamentId": t_life_id, "status": "settled"}, headers={"X-Session-Token": gtok1})
+                    assert c_tset == 200 and json.loads(b_tset)["tournament"]["status"] == "settled"
+                    # Anti-cheat delayed spectate
+                    req("/api/live/push", method="POST", body={"roomId": "delay_room_1", "name": "GlickoOne", "score": 100, "maxTile": 16, "moves": 5, "grid": [[16,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], "spectateDelaySec": 20, "allowSpectate": True})
+                    req("/api/live/push", method="POST", body={"roomId": "delay_room_1", "name": "GlickoOne", "score": 500, "maxTile": 64, "moves": 20, "grid": [[64,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], "spectateDelaySec": 20, "allowSpectate": True})
+                    c_lr, _, b_lr = req("/api/live/room?roomId=delay_room_1&viewerId=viewer_x")
+                    d_lr = json.loads(b_lr)["room"]
+                    assert c_lr == 200 and d_lr["spectateDelaySec"] == 20 and d_lr["score"] == 100, "Delayed spectate must serve past frame to prevent live sniping"
+                    print("[PASS] 60. Glicko-2 Ratings, BO3 Fixed-Seed Series, Tournament Lifecycle & Anti-Cheat Delayed Spectate verified")
+
+                    # 61. Club Governance RBAC (Applications, Approval, Officer Promotion, Forbidden Escalation & Announcements)
+                    c_cl2, _, b_cl2 = req("/api/clubs/create", method="POST", body={"clubName": "Governance Guild", "tag": "GOV", "description": "RBAC test"}, headers={"X-Session-Token": gtok1})
+                    cid2 = json.loads(b_cl2)["club"]["id"]
+                    c_ap, _, _ = req("/api/clubs/apply", method="POST", body={"clubId": cid2, "message": "Let me join!"}, headers={"X-Session-Token": gtok2})
+                    assert c_ap == 200
+                    c_ap_forbid, _, _ = req(f"/api/clubs/applications?clubId={cid2}", headers={"X-Session-Token": gtok2})
+                    assert c_ap_forbid == 403, "Non-member/non-officer must NOT view club applications"
+                    c_ap_list, _, b_ap_list = req(f"/api/clubs/applications?clubId={cid2}", headers={"X-Session-Token": gtok1})
+                    assert c_ap_list == 200 and len(json.loads(b_ap_list)["applications"]) == 1
+                    c_rev, _, b_rev = req("/api/clubs/review", method="POST", body={"clubId": cid2, "applicantKey": "glickotwo", "approve": True}, headers={"X-Session-Token": gtok1})
+                    assert c_rev == 200 and json.loads(b_rev)["club"]["memberCount"] == 2
+                    # Member cannot post announcement -> 403; after owner promotes to officer -> 200!
+                    c_ann_no, _, _ = req("/api/clubs/announcements", method="POST", body={"clubId": cid2, "content": "Hello"}, headers={"X-Session-Token": gtok2})
+                    assert c_ann_no == 403
+                    c_prom, _, _ = req("/api/clubs/role", method="POST", body={"clubId": cid2, "targetKey": "glickotwo", "role": "officer"}, headers={"X-Session-Token": gtok1})
+                    assert c_prom == 200
+                    c_ann_ok, _, _ = req("/api/clubs/announcements", method="POST", body={"clubId": cid2, "content": "Weekly seed is live!", "pinned": True}, headers={"X-Session-Token": gtok2})
+                    assert c_ann_ok == 200
+                    c_ann_get, _, b_ann_get = req(f"/api/clubs/announcements?clubId={cid2}")
+                    assert c_ann_get == 200 and len(json.loads(b_ann_get)["announcements"]) == 1
+                    print("[PASS] 61. Club Governance RBAC (Applications, Approval, Officer Promotion, 403 Guards & Announcements) verified")
+
+                    # 62. Seed Challenge Leaderboard & Unified Community Content Hub (Pagination/Search/Like/Size Cap)
+                    c_ss, _, b_ss = req("/api/seed/submit", method="POST", body={"seed": "VERIFY-SRV-1", "modeKey": "normal", "score": sc_s, "maxTile": mt_s, "moves": len(evs_s), "verifiedReplayId": d_rv1["replay"]["id"]}, headers={"X-Session-Token": gtok1})
+                    assert c_ss == 200 and json.loads(b_ss)["verified"] is True
+                    c_slb, _, b_slb = req("/api/seed/leaderboard?seed=VERIFY-SRV-1&modeKey=normal")
+                    assert c_slb == 200 and len(json.loads(b_slb)["entries"]) == 1 and json.loads(b_slb)["entries"][0]["verified"] is True
+                    c_ch1, _, b_ch1 = req("/api/community/items", method="POST", body={"kind": "seed", "title": "Golden Toroidal Seed", "summary": "High 4-rate challenge", "tags": ["hard", "seed"], "payload": {"seed": "GOLD-999"}}, headers={"X-Session-Token": gtok1})
+                    assert c_ch1 == 200
+                    hid = json.loads(b_ch1)["item"]["id"]
+                    c_ch2, _, b_ch2 = req("/api/community/items?kind=seed&q=Toroidal&page=1&pageSize=10")
+                    assert c_ch2 == 200 and json.loads(b_ch2)["total"] >= 1
+                    c_chl, _, b_chl = req("/api/community/like", method="POST", body={"id": hid})
+                    assert c_chl == 200 and json.loads(b_chl)["likes"] == 1
+                    # Oversized >128KB payload must be rejected cleanly
+                    c_ch_big, _, _ = req("/api/community/items", method="POST", body={"kind": "theme", "title": "Huge Payload", "payload": {"blob": "x" * 135000}}, headers={"X-Session-Token": gtok1})
+                    assert c_ch_big == 400
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": gtok1})
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": gtok2})
+                    print("[PASS] 62. Seed Challenge Leaderboard & Unified Community Content Hub (CRUD/Search/Like/128KB Guard) verified")
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

@@ -1,18 +1,53 @@
-/* 2048 Arena — Real TD(0) N-Tuple Network Learning AI, Decision Tree Inspector,
- * Board Structural Heatmap & Game-Over Failure Root-Cause Analyzer.
- * Shared across Main Thread UI, Web Worker (js/ai_worker.js) and Node.js test suite.
+/* 2048 Arena v2.0 — Research-Grade N-Tuple Reinforcement Learning Platform:
+ * - Afterstate TD(0), Exact Multi-Step Backward TD(λ), Temporal Coherence (TC) Learning
+ * - 2-Stage Value Functions (Stage 0: <1024, Stage 1: >=1024)
+ * - 3 Network Architectures: light_4x4 (1MB), standard_6x4 (1.5MB), pro_5tuple (9MB)
+ * - 8-Fold D4 Dihedral Symmetry Sharing + Optimistic Initialization + Adaptive Learning Rate
+ * - Hybrid N-Tuple + Expectimax Search
+ * - Lossless Float32Array Binary Serialization + Checksum + Validation-Seed Benchmark
+ * - Explainable Decision Tree (4-dir afterstates + chance probabilities + feature attribution)
+ * - Structural Heatmap & Game-Over Failure Diagnosis
  */
 (function (root) {
   "use strict";
 
-  const BASE_TUPLES = [
-    [0, 1, 2, 3],   // Outer edge line
-    [4, 5, 6, 7],   // Inner line
-    [0, 1, 4, 5],   // Corner 2x2 block
-    [1, 2, 5, 6],   // Edge-center 2x2 bridge
-  ];
+  const ARCH_CONFIGS = {
+    light_4x4: {
+      id: "light_4x4",
+      label: "Light 4×4-Tuple (1 MB)",
+      patterns: [
+        [0, 1, 2, 3],
+        [4, 5, 6, 7],
+        [0, 1, 4, 5],
+        [1, 2, 5, 6],
+      ],
+    },
+    standard_6x4: {
+      id: "standard_6x4",
+      label: "Standard 6×4-Tuple (1.5 MB)",
+      patterns: [
+        [0, 1, 2, 3], // Outer edge row
+        [4, 5, 6, 7], // Inner row
+        [0, 1, 4, 5], // Corner 2x2
+        [1, 2, 5, 6], // Edge-center 2x2
+        [0, 1, 2, 4], // Corner L-hook
+        [5, 6, 9, 10], // Center 2x2
+      ],
+    },
+    pro_5tuple: {
+      id: "pro_5tuple",
+      label: "Pro 2×5-Tuple + 4×4-Tuple (9 MB)",
+      patterns: [
+        [0, 1, 2, 4, 5], // 5-tuple corner axe (classic Matsuzaki / Jaśkowski shape)
+        [1, 2, 5, 6, 9], // 5-tuple edge-inner bridge
+        [0, 1, 2, 3],
+        [4, 5, 6, 7],
+        [0, 1, 4, 5],
+        [5, 6, 9, 10],
+      ],
+    },
+  };
 
-  // Build all 8 dihedral (D4) symmetries of a 4x4 board (indices 0..15)
   function buildSymmetryMaps() {
     const maps = [];
     for (let flip = 0; flip < 2; flip++) {
@@ -37,9 +72,20 @@
   }
 
   const SYM_MAPS = buildSymmetryMaps();
-  const SYM_TUPLES = BASE_TUPLES.map((pat) =>
-    SYM_MAPS.map((m) => Uint8Array.from(pat.map((idx) => m[idx])))
-  );
+  const ARCH_SYM_CACHE = {};
+
+  function getArchMeta(archId) {
+    const id = ARCH_CONFIGS[archId] ? archId : "standard_6x4";
+    if (!ARCH_SYM_CACHE[id]) {
+      const cfg = ARCH_CONFIGS[id];
+      const symTuples = cfg.patterns.map((pat) =>
+        SYM_MAPS.map((m) => Uint8Array.from(pat.map((idx) => m[idx])))
+      );
+      const tableSizes = cfg.patterns.map((pat) => 1 << (pat.length * 4));
+      ARCH_SYM_CACHE[id] = { cfg, symTuples, tableSizes };
+    }
+    return ARCH_SYM_CACHE[id];
+  }
 
   function valToRank(v) {
     if (!v || v < 2) return 0;
@@ -56,9 +102,7 @@
     const arr = new Uint8Array(16);
     for (let r = 0; r < 4; r++) {
       const row = grid[r];
-      for (let c = 0; c < 4; c++) {
-        arr[r * 4 + c] = valToRank(row[c]);
-      }
+      for (let c = 0; c < 4; c++) arr[r * 4 + c] = valToRank(row[c]);
     }
     return arr;
   }
@@ -104,12 +148,12 @@
     return { ranks: out, moved, reward };
   }
 
-  function spawnRank(ranks, rng) {
+  function spawnRank(ranks, rng, prob4 = 0.1) {
     const empties = [];
     for (let i = 0; i < 16; i++) if (ranks[i] === 0) empties.push(i);
     if (!empties.length) return false;
     const cell = empties[Math.floor(rng() * empties.length)];
-    ranks[cell] = rng() < 0.9 ? 1 : 2;
+    ranks[cell] = rng() < prob4 ? 2 : 1;
     return true;
   }
 
@@ -130,39 +174,116 @@
     };
   }
 
+  function computeTablesChecksum(tables) {
+    let h = 2166136261 >>> 0;
+    for (const lut of tables) {
+      const stride = Math.max(1, Math.floor(lut.length / 2048));
+      for (let i = 0; i < lut.length; i += stride) {
+        const q = Math.round(lut[i] * 100) | 0;
+        h ^= q & 0xff;
+        h = Math.imul(h, 16777619);
+        h ^= (q >>> 8) & 0xff;
+        h = Math.imul(h, 16777619);
+      }
+    }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function getStageForRanks(ranks, numStages) {
+    if (numStages <= 1) return 0;
+    for (let i = 0; i < 16; i++) {
+      if (ranks[i] >= 10) return 1; // >= 1024 enters Stage 1!
+    }
+    return 0;
+  }
+
+  function tupleIndex(ranks, t) {
+    if (t.length === 5) {
+      return ranks[t[0]] | (ranks[t[1]] << 4) | (ranks[t[2]] << 8) | (ranks[t[3]] << 12) | (ranks[t[4]] << 16);
+    }
+    return ranks[t[0]] | (ranks[t[1]] << 4) | (ranks[t[2]] << 8) | (ranks[t[3]] << 12);
+  }
+
   class NTupleTDNetwork {
-    constructor() {
-      // 4 tables x 65,536 floats = 1 MB total memory
-      this.tables = BASE_TUPLES.map(() => new Float32Array(65536));
+    constructor(opts = {}) {
+      this.arch = ARCH_CONFIGS[opts.arch] ? opts.arch : "standard_6x4";
+      this.stages = opts.stages === 2 ? 2 : 1;
+      this.algo = ["td0", "td_lambda", "tc"].includes(opts.algo) ? opts.algo : "tc";
+      this.optimisticInit = Number(opts.optimisticInit || 0);
+      this.meta = getArchMeta(this.arch);
+      this.numPatterns = this.meta.cfg.patterns.length;
+      this.featureCount = this.numPatterns * 8;
+      this.initTables();
       this.episodes = 0;
       this.bestTrainScore = 0;
       this.bestTrainTile = 2;
       this.history = [];
+      this.validationSummary = null;
+    }
+
+    initTables() {
+      const totalTables = this.stages * this.numPatterns;
+      this.tables = [];
+      const initVal = this.optimisticInit / Math.max(1, this.featureCount);
+      for (let s = 0; s < this.stages; s++) {
+        for (let p = 0; p < this.numPatterns; p++) {
+          const arr = new Float32Array(this.meta.tableSizes[p]);
+          if (initVal !== 0) arr.fill(initVal);
+          this.tables.push(arr);
+        }
+      }
+      // Temporal Coherence auxiliary tables E (signed error sum) & A (abs error sum)
+      if (this.algo === "tc") {
+        this.tcE = [];
+        this.tcA = [];
+        for (let i = 0; i < totalTables; i++) {
+          this.tcE.push(new Float32Array(this.tables[i].length));
+          this.tcA.push(new Float32Array(this.tables[i].length));
+        }
+      } else {
+        this.tcE = null;
+        this.tcA = null;
+      }
     }
 
     evaluateRanks(ranks) {
+      const st = getStageForRanks(ranks, this.stages);
+      const base = st * this.numPatterns;
       let sum = 0;
-      for (let p = 0; p < 4; p++) {
-        const lut = this.tables[p];
-        const syms = SYM_TUPLES[p];
+      for (let p = 0; p < this.numPatterns; p++) {
+        const lut = this.tables[base + p];
+        const syms = this.meta.symTuples[p];
         for (let s = 0; s < 8; s++) {
-          const t = syms[s];
-          const idx = ranks[t[0]] | (ranks[t[1]] << 4) | (ranks[t[2]] << 8) | (ranks[t[3]] << 12);
-          sum += lut[idx];
+          sum += lut[tupleIndex(ranks, syms[s])];
         }
       }
       return sum;
     }
 
-    updateRanks(ranks, delta) {
-      const step = delta / 32.0; // 4 patterns x 8 symmetries = 32 features
-      for (let p = 0; p < 4; p++) {
-        const lut = this.tables[p];
-        const syms = SYM_TUPLES[p];
+    updateRanks(ranks, tdError, alpha) {
+      const st = getStageForRanks(ranks, this.stages);
+      const base = st * this.numPatterns;
+      const baseStep = (alpha * tdError) / this.featureCount;
+      const useTc = this.algo === "tc" && this.tcE && this.tcA;
+
+      for (let p = 0; p < this.numPatterns; p++) {
+        const ti = base + p;
+        const lut = this.tables[ti];
+        const syms = this.meta.symTuples[p];
+        const eArr = useTc ? this.tcE[ti] : null;
+        const aArr = useTc ? this.tcA[ti] : null;
+
         for (let s = 0; s < 8; s++) {
-          const t = syms[s];
-          const idx = ranks[t[0]] | (ranks[t[1]] << 4) | (ranks[t[2]] << 8) | (ranks[t[3]] << 12);
-          lut[idx] += step;
+          const idx = tupleIndex(ranks, syms[s]);
+          if (useTc) {
+            const A = aArr[idx];
+            const coh = A > 1e-6 ? Math.abs(eArr[idx]) / A : 1.0;
+            lut[idx] += baseStep * Math.max(0.05, coh);
+            eArr[idx] += tdError;
+            aArr[idx] += Math.abs(tdError);
+          } else {
+            lut[idx] += baseStep;
+          }
         }
       }
     }
@@ -186,23 +307,22 @@
       return { bestDir, bestVal, bestAfter, bestReward };
     }
 
-    // 2-ply expectimax with N-Tuple afterstate leaf evaluator (stronger online play)
-    findBestMove(grid, useExpectimax2Ply = true) {
+    findBestMove(grid, useExpectimax2Ply = true, opts = {}) {
       const ranks = gridToRanks(grid);
       const dirVals = [null, null, null, null];
       let bestDir = -1;
       let bestScore = -Infinity;
       let nodes = 0;
+      const maxNodes = Number(opts.maxNodes || Infinity);
 
       for (let dir = 0; dir < 4; dir++) {
         const mv = simMoveRanks(ranks, dir);
-        if (!mv.moved) continue;
         nodes++;
+        if (!mv.moved) continue;
         let val;
-        if (!useExpectimax2Ply) {
+        if (!useExpectimax2Ply || nodes >= maxNodes) {
           val = mv.reward + this.evaluateRanks(mv.ranks);
         } else {
-          // Sample expectation over empty cells (capped to keep < 4ms/move)
           const empties = [];
           for (let i = 0; i < 16; i++) if (mv.ranks[i] === 0) empties.push(i);
           if (!empties.length) {
@@ -212,8 +332,8 @@
             const stride = empties.length > 8 ? 2 : 1;
             let count = 0;
             for (let ei = 0; ei < empties.length; ei += stride) {
+              if (nodes >= maxNodes) break;
               const cell = empties[ei];
-              // Spawn 2 (0.9) and 4 (0.1)
               mv.ranks[cell] = 1;
               const r2 = this.selectActionRanks(mv.ranks);
               nodes += 4;
@@ -228,66 +348,157 @@
               expSum += 0.9 * v2 + 0.1 * v4;
               count++;
             }
-            val = mv.reward + expSum / Math.max(1, count);
+            val = mv.reward + (count > 0 ? expSum / count : this.evaluateRanks(mv.ranks));
           }
         }
         dirVals[dir] = Number(val.toFixed(1));
-        if (val > bestScore) {
-          bestScore = val;
-          bestDir = dir;
-        }
+        if (val > bestScore) { bestScore = val; bestDir = dir; }
       }
-      return { bestDir, score: bestScore, dirVals, nodes, episodes: this.episodes };
+      return { bestDir, score: bestScore, dirVals, nodes, depth: useExpectimax2Ply ? 2 : 1, episodes: this.episodes };
     }
 
-    trainEpisodes(count = 150, alpha = 0.08, seed = "ntuple-v1", onProgress = null) {
+    // Hybrid N-Tuple + Adaptive Depth Expectimax (Sec 7.1)
+    findBestMoveHybrid(grid, opts = {}) {
+      const ranks = gridToRanks(grid);
+      let empties0 = 0;
+      for (let i = 0; i < 16; i++) if (ranks[i] === 0) empties0++;
+      const depth = Number(opts.fixedDepth || (empties0 <= 4 ? 3 : 2));
+      const maxNodes = Number(opts.maxNodes || 12000);
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const deadline = t0 + Number(opts.timeBudgetMs || 35);
+      let nodes = 0;
+
+      const chanceEval = (rks, d, cumProb) => {
+        nodes++;
+        if (d <= 0 || cumProb < 0.01 || nodes >= maxNodes || ((nodes & 127) === 0 && (typeof performance !== "undefined" ? performance.now() : Date.now()) > deadline)) {
+          return this.evaluateRanks(rks);
+        }
+        const emp = [];
+        for (let i = 0; i < 16; i++) if (rks[i] === 0) emp.push(i);
+        if (!emp.length) return this.evaluateRanks(rks);
+        const stride = (d >= 2 && emp.length > 5) ? 2 : 1;
+        let acc = 0, cnt = 0;
+        const pCell = cumProb / emp.length;
+        for (let ei = 0; ei < emp.length; ei += stride) {
+          const c = emp[ei];
+          rks[c] = 1;
+          const v2 = maxEval(rks, d - 1, pCell * 0.9);
+          rks[c] = 2;
+          const v4 = (pCell * 0.1 >= 0.01 && nodes < maxNodes) ? maxEval(rks, d - 1, pCell * 0.1) : this.evaluateRanks(rks);
+          rks[c] = 0;
+          acc += 0.9 * v2 + 0.1 * v4;
+          cnt++;
+        }
+        return cnt > 0 ? acc / cnt : this.evaluateRanks(rks);
+      };
+
+      const maxEval = (rks, d, cumProb) => {
+        nodes++;
+        let best = -Infinity, any = false;
+        for (let dir = 0; dir < 4; dir++) {
+          const mv = simMoveRanks(rks, dir);
+          if (!mv.moved) continue;
+          any = true;
+          const v = mv.reward + (d <= 0 ? this.evaluateRanks(mv.ranks) : chanceEval(mv.ranks, d, cumProb));
+          if (v > best) best = v;
+        }
+        return any ? best : 0;
+      };
+
+      let bestDir = -1, bestScore = -Infinity;
+      const dirVals = [null, null, null, null];
+      for (let dir = 0; dir < 4; dir++) {
+        const mv = simMoveRanks(ranks, dir);
+        nodes++;
+        if (!mv.moved) continue;
+        const val = mv.reward + chanceEval(mv.ranks, depth - 1, 1.0);
+        dirVals[dir] = Number(val.toFixed(1));
+        if (val > bestScore) { bestScore = val; bestDir = dir; }
+      }
+      return { bestDir, score: bestScore, dirVals, nodes, depth, episodes: this.episodes };
+    }
+
+    /**
+     * Train episodes using TD(0), Exact Multi-Step Backward TD(λ), or Temporal Coherence Learning.
+     * Supports pause/cancel via `opts.shouldCancel()`, validation-seed checkpoints, and adaptive alpha.
+     */
+    trainEpisodes(count = 200, alpha = 0.1, seed = "ntuple-v2", onProgress = null, opts = {}) {
       const rng = mulberry32(`${seed}::ep${this.episodes}`);
-      const nEp = Math.max(1, Math.min(3000, Number(count) || 150));
-      const baseAlpha = Math.max(0.005, Math.min(0.25, Number(alpha) || 0.08));
-      const batchSize = Math.max(10, Math.floor(nEp / 10));
+      const nEp = Math.max(1, Math.min(25000, Number(count) || 200));
+      const baseAlpha = Math.max(0.002, Math.min(0.4, Number(alpha) || 0.1));
+      const algo = opts.algo || this.algo;
+      const lambda = Math.max(0, Math.min(0.92, Number(opts.lambda ?? (algo === "td_lambda" ? 0.5 : 0))));
+      const shouldCancel = typeof opts.shouldCancel === "function" ? opts.shouldCancel : null;
+      const batchSize = Math.max(10, Math.min(200, Math.floor(nEp / 10) || 10));
+
       let batchScoreSum = 0;
       let batchMaxTile = 2;
       let batchTdAbs = 0;
       let batchSteps = 0;
+      let completedEps = 0;
+      let cancelled = false;
       const curve = [];
 
       for (let ep = 1; ep <= nEp; ep++) {
+        if (shouldCancel && shouldCancel()) {
+          cancelled = true;
+          break;
+        }
         const board = new Uint8Array(16);
         spawnRank(board, rng);
         spawnRank(board, rng);
-        let prevAfter = null;
-        let epScore = 0;
         let cur = board;
-        const curAlpha = baseAlpha * (1 - 0.35 * (ep / nEp));
+        let epScore = 0;
+        const curAlpha = this.algo === "tc" ? baseAlpha : baseAlpha * (1 - 0.35 * (ep / nEp));
 
-        for (let step = 0; step < 3000; step++) {
+        // Record episode trajectory of (afterstate, nextReward) for exact backward TD(0)/TD(λ)/TC updates
+        const trajAfter = [];
+        const trajReward = [];
+
+        for (let step = 0; step < 6000; step++) {
           const act = this.selectActionRanks(cur);
-          if (act.bestDir < 0) {
-            if (prevAfter) {
-              const tdErr = 0 - this.evaluateRanks(prevAfter);
-              this.updateRanks(prevAfter, curAlpha * tdErr);
-              batchTdAbs += Math.abs(tdErr);
-              batchSteps++;
+          if (act.bestDir < 0) break;
+          epScore += act.bestReward;
+          trajAfter.push(act.bestAfter);
+          trajReward.push(act.bestReward);
+          cur = new Uint8Array(act.bestAfter);
+          spawnRank(cur, rng);
+        }
+
+        // Backward sweep over afterstates (exact TD(0) when lambda=0; exact TD(λ) return when lambda>0!)
+        if (trajAfter.length > 0) {
+          let nextVal = 0;
+          let gLambda = 0;
+          for (let t = trajAfter.length - 1; t >= 0; t--) {
+            const after = trajAfter[t];
+            const vCur = this.evaluateRanks(after);
+            let target;
+            if (t === trajAfter.length - 1) {
+              target = 0; // terminal afterstate transitions directly to game over
+              gLambda = 0;
+            } else {
+              const rNext = trajReward[t + 1];
+              const td1Target = rNext + nextVal;
+              if (lambda > 0) {
+                gLambda = rNext + (1 - lambda) * nextVal + lambda * gLambda;
+                target = gLambda;
+              } else {
+                target = td1Target;
+              }
             }
-            break;
-          }
-          if (prevAfter) {
-            const target = act.bestReward + this.evaluateRanks(act.bestAfter);
-            const tdErr = target - this.evaluateRanks(prevAfter);
-            this.updateRanks(prevAfter, curAlpha * tdErr);
+            const tdErr = target - vCur;
+            this.updateRanks(after, tdErr, curAlpha);
+            nextVal = this.evaluateRanks(after);
             batchTdAbs += Math.abs(tdErr);
             batchSteps++;
           }
-          epScore += act.bestReward;
-          prevAfter = act.bestAfter;
-          cur = new Uint8Array(act.bestAfter);
-          spawnRank(cur, rng);
         }
 
         let maxR = 1;
         for (let i = 0; i < 16; i++) if (cur[i] > maxR) maxR = cur[i];
         const maxTile = 1 << maxR;
         this.episodes++;
+        completedEps++;
         if (epScore > this.bestTrainScore) this.bestTrainScore = epScore;
         if (maxTile > this.bestTrainTile) this.bestTrainTile = maxTile;
         batchScoreSum += epScore;
@@ -303,7 +514,7 @@
           };
           curve.push(pt);
           this.history.push(pt);
-          if (this.history.length > 60) this.history = this.history.slice(-60);
+          if (this.history.length > 120) this.history = this.history.slice(-120);
           if (typeof onProgress === "function") onProgress(pt, ep, nEp);
           batchScoreSum = 0;
           batchMaxTile = 2;
@@ -311,15 +522,166 @@
           batchSteps = 0;
         }
       }
+
       return {
         episodes: this.episodes,
+        completedEps,
+        cancelled,
+        arch: this.arch,
+        algo: this.algo,
+        stages: this.stages,
         bestTrainScore: this.bestTrainScore,
         bestTrainTile: this.bestTrainTile,
         curve,
       };
     }
 
+    // Independent Validation-Seed Evaluation (Sec 7.2 — strictly separate from training seeds!)
+    evaluateValidation(valSeeds = null, use2Ply = false, maxMoves = 3500) {
+      const seeds = Array.isArray(valSeeds) && valSeeds.length
+        ? valSeeds
+        : Array.from({ length: 10 }, (_, i) => `val-holdout-${i + 1}`);
+      const scores = [];
+      const tiles = [];
+      const movesArr = [];
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+
+      for (const sd of seeds) {
+        const rng = mulberry32(sd);
+        const board = new Uint8Array(16);
+        spawnRank(board, rng);
+        spawnRank(board, rng);
+        let sc = 0, mv = 0;
+        while (mv < maxMoves) {
+          let chosenDir = -1;
+          if (!use2Ply) {
+            const a = this.selectActionRanks(board);
+            chosenDir = a.bestDir;
+          } else {
+            const g = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+            for (let i = 0; i < 16; i++) g[i >> 2][i & 3] = board[i] ? (1 << board[i]) : 0;
+            chosenDir = this.findBestMove(g, true).bestDir;
+          }
+          if (chosenDir < 0) break;
+          const res = simMoveRanks(board, chosenDir);
+          if (!res.moved) break;
+          for (let i = 0; i < 16; i++) board[i] = res.ranks[i];
+          spawnRank(board, rng);
+          sc += res.reward;
+          mv++;
+        }
+        let maxR = 1;
+        for (let i = 0; i < 16; i++) if (board[i] > maxR) maxR = board[i];
+        scores.push(sc);
+        tiles.push(1 << maxR);
+        movesArr.push(mv);
+      }
+
+      const sorted = scores.slice().sort((a, b) => a - b);
+      const n = scores.length;
+      const avg = Math.round(scores.reduce((a, b) => a + b, 0) / n);
+      const median = n % 2 ? sorted[Math.floor(n / 2)] : Math.round((sorted[n / 2 - 1] + sorted[n / 2]) / 2);
+      const variance = scores.reduce((acc, s) => acc + (s - avg) ** 2, 0) / Math.max(1, n);
+      const pct = (thr) => Math.round((tiles.filter((v) => v >= thr).length / n) * 100);
+      const summary = {
+        seedsCount: n,
+        use2Ply,
+        avgScore: avg,
+        medianScore: median,
+        stdScore: Math.round(Math.sqrt(variance)),
+        maxScore: Math.max(...scores),
+        maxTile: Math.max(...tiles),
+        rate512: pct(512),
+        rate1024: pct(1024),
+        rate2048: pct(2048),
+        rate4096: pct(4096),
+        avgMoves: Math.round(movesArr.reduce((a, b) => a + b, 0) / n),
+        elapsedMs: Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0),
+      };
+      this.validationSummary = summary;
+      return summary;
+    }
+
+    // Lossless Full-Weight Export/Import (Sec 7.2 — zero truncation!)
+    exportLosslessBundle(id = "", name = "") {
+      const checksum = computeTablesChecksum(this.tables);
+      return {
+        id: id || `nt_${this.arch}_${this.algo}_ep${this.episodes}`,
+        name: name || `${ARCH_CONFIGS[this.arch].label} · ${this.algo.toUpperCase()} (${this.episodes} ep)`,
+        format: "arena2048-ntuple-lossless-v2",
+        arch: this.arch,
+        algo: this.algo,
+        stages: this.stages,
+        episodes: this.episodes,
+        bestTrainScore: this.bestTrainScore,
+        bestTrainTile: this.bestTrainTile,
+        validationSummary: this.validationSummary,
+        history: this.history.slice(-120),
+        checksum,
+        tables: this.tables.map((t) => new Float32Array(t)),
+        auxTables: this.tcE && this.tcA
+          ? this.tcE.map((t) => new Float32Array(t)).concat(this.tcA.map((t) => new Float32Array(t)))
+          : null,
+      };
+    }
+
+    importLosslessBundle(bundle) {
+      if (!bundle || bundle.format !== "arena2048-ntuple-lossless-v2") return { ok: false, error: "Unsupported model format" };
+      if (!ARCH_CONFIGS[bundle.arch]) return { ok: false, error: `Unknown architecture: ${bundle.arch}` };
+      const meta = getArchMeta(bundle.arch);
+      const stages = bundle.stages === 2 ? 2 : 1;
+      const expectedTables = stages * meta.cfg.patterns.length;
+      if (!Array.isArray(bundle.tables) || bundle.tables.length !== expectedTables) {
+        return { ok: false, error: `Table count mismatch: expected ${expectedTables}` };
+      }
+      // Security & integrity check: verify exact lengths, finite values, and checksum
+      let totalBytes = 0;
+      const loaded = [];
+      for (let i = 0; i < expectedTables; i++) {
+        const expectedLen = meta.tableSizes[i % meta.cfg.patterns.length];
+        const raw = bundle.tables[i];
+        const arr = raw instanceof Float32Array ? new Float32Array(raw) : Float32Array.from(raw || []);
+        if (arr.length !== expectedLen) return { ok: false, error: `Table ${i} size mismatch` };
+        totalBytes += arr.byteLength;
+        if (totalBytes > 32 * 1024 * 1024) return { ok: false, error: "Model exceeds 32MB safety cap" };
+        for (let k = 0; k < arr.length; k++) {
+          if (!Number.isFinite(arr[k])) arr[k] = 0;
+        }
+        loaded.push(arr);
+      }
+      const actualCksum = computeTablesChecksum(loaded);
+      if (bundle.checksum && bundle.checksum !== actualCksum) {
+        return { ok: false, error: `Checksum mismatch (${actualCksum} != ${bundle.checksum})` };
+      }
+
+      this.arch = bundle.arch;
+      this.stages = stages;
+      this.algo = ["td0", "td_lambda", "tc"].includes(bundle.algo) ? bundle.algo : "tc";
+      this.meta = meta;
+      this.numPatterns = meta.cfg.patterns.length;
+      this.featureCount = this.numPatterns * 8;
+      this.tables = loaded;
+      this.episodes = Math.max(0, Number(bundle.episodes) || 0);
+      this.bestTrainScore = Math.max(0, Number(bundle.bestTrainScore) || 0);
+      this.bestTrainTile = Math.max(2, Number(bundle.bestTrainTile) || 2);
+      this.history = Array.isArray(bundle.history) ? bundle.history.slice(-120) : [];
+      this.validationSummary = bundle.validationSummary || null;
+      if (this.algo === "tc" && Array.isArray(bundle.auxTables) && bundle.auxTables.length === expectedTables * 2) {
+        this.tcE = bundle.auxTables.slice(0, expectedTables).map((t) => new Float32Array(t));
+        this.tcA = bundle.auxTables.slice(expectedTables).map((t) => new Float32Array(t));
+      } else if (this.algo === "tc") {
+        this.tcE = loaded.map((t) => new Float32Array(t.length));
+        this.tcA = loaded.map((t) => new Float32Array(t.length));
+      } else {
+        this.tcE = null;
+        this.tcA = null;
+      }
+      return { ok: true, checksum: actualCksum };
+    }
+
+    // Lightweight sparse share format (backward compatible with v1 + extended to v2 archs)
     exportSparseWeights(maxEntriesPerTable = 2500) {
+      const cap = Math.max(100, Math.min(20000, Number(maxEntriesPerTable) || 2500));
       const tables = this.tables.map((lut) => {
         const pairs = [];
         for (let i = 0; i < lut.length; i++) {
@@ -327,48 +689,81 @@
           if (Math.abs(v) > 0.05) pairs.push([i, Math.round(v * 10) / 10]);
         }
         pairs.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-        return pairs.slice(0, maxEntriesPerTable);
+        return pairs.slice(0, cap);
       });
       return {
-        format: "arena2048-ntuple-v1",
+        format: this.arch === "light_4x4" && this.stages === 1 ? "arena2048-ntuple-v1" : "arena2048-ntuple-sparse-v2",
+        arch: this.arch,
+        algo: this.algo,
+        stages: this.stages,
         episodes: this.episodes,
         bestTrainScore: this.bestTrainScore,
         bestTrainTile: this.bestTrainTile,
+        validationSummary: this.validationSummary,
         tables,
       };
     }
 
     importSparseWeights(obj) {
-      if (!obj || obj.format !== "arena2048-ntuple-v1" || !Array.isArray(obj.tables) || obj.tables.length !== 4) {
+      if (!obj || !Array.isArray(obj.tables)) return false;
+      if (obj.format === "arena2048-ntuple-v1" && obj.tables.length === 4) {
+        this.arch = "light_4x4";
+        this.stages = 1;
+        this.meta = getArchMeta("light_4x4");
+        this.numPatterns = 4;
+        this.featureCount = 32;
+        this.initTables();
+      } else if (obj.format === "arena2048-ntuple-sparse-v2" && ARCH_CONFIGS[obj.arch]) {
+        this.arch = obj.arch;
+        this.stages = obj.stages === 2 ? 2 : 1;
+        this.algo = ["td0", "td_lambda", "tc"].includes(obj.algo) ? obj.algo : "tc";
+        this.meta = getArchMeta(this.arch);
+        this.numPatterns = this.meta.cfg.patterns.length;
+        this.featureCount = this.numPatterns * 8;
+        if (obj.tables.length !== this.stages * this.numPatterns) return false;
+        this.initTables();
+      } else {
         return false;
       }
-      for (let p = 0; p < 4; p++) {
+
+      for (let p = 0; p < this.tables.length; p++) {
         this.tables[p].fill(0);
         const pairs = obj.tables[p];
         if (!Array.isArray(pairs)) continue;
+        const maxLen = this.tables[p].length;
         for (const pair of pairs) {
           if (Array.isArray(pair) && pair.length >= 2) {
             const idx = Number(pair[0]) | 0;
             const val = Number(pair[1]);
-            if (idx >= 0 && idx < 65536 && Number.isFinite(val)) this.tables[p][idx] = val;
+            if (idx >= 0 && idx < maxLen && Number.isFinite(val)) this.tables[p][idx] = val;
           }
         }
       }
       this.episodes = Math.max(0, Number(obj.episodes) || 0);
       this.bestTrainScore = Math.max(0, Number(obj.bestTrainScore) || 0);
       this.bestTrainTile = Math.max(2, Number(obj.bestTrainTile) || 2);
+      this.validationSummary = obj.validationSummary || null;
       return true;
     }
   }
 
-  // Singleton warm-started network (lazy-bootstrapped with 120 quick TD(0) episodes on first call)
   let sharedNet = null;
   function getSharedNTupleNet(autoWarm = true) {
-    if (!sharedNet) sharedNet = new NTupleTDNetwork();
+    if (!sharedNet) {
+      sharedNet = new NTupleTDNetwork({ arch: "standard_6x4", algo: "tc", stages: 1 });
+      // Auto-load official pre-trained weights if bundled
+      if (root.ARENA_NTUPLE_PRETRAINED && sharedNet.importSparseWeights(root.ARENA_NTUPLE_PRETRAINED)) {
+        return sharedNet;
+      }
+    }
     if (autoWarm && sharedNet.episodes === 0) {
-      sharedNet.trainEpisodes(120, 0.1, "arena-warm-v1");
+      sharedNet.trainEpisodes(160, 0.12, "arena-warm-tc-v2");
     }
     return sharedNet;
+  }
+
+  function setSharedNTupleNet(net) {
+    if (net instanceof NTupleTDNetwork) sharedNet = net;
   }
 
   // =========================================================
@@ -376,8 +771,7 @@
   // =========================================================
   function computeBoardHeatmap(grid) {
     const n = Array.isArray(grid) ? grid.length : 4;
-    let maxVal = 0;
-    let emptyCount = 0;
+    let maxVal = 0, emptyCount = 0;
     const dist = {};
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
@@ -389,8 +783,7 @@
     }
 
     const cells = [];
-    let trappedCount = 0;
-    let mergePairs = 0;
+    let trappedCount = 0, mergePairs = 0;
     for (let r = 0; r < n; r++) {
       const rowOut = [];
       for (let c = 0; c < n; c++) {
@@ -411,8 +804,7 @@
         const isTrapped = v < maxVal / 4 && neigh.every((x) => x > 0 && x >= v * 4);
         if (isTrapped) trappedCount++;
 
-        let tag = "neutral";
-        let heat = 0.35;
+        let tag = "neutral", heat = 0.35;
         if (v === maxVal && isCorner) { tag = "anchor_good"; heat = 0.95; }
         else if (v === maxVal && !isCorner) { tag = "anchor_risk"; heat = 0.85; }
         else if (isTrapped) { tag = "trapped"; heat = 0.9; }
@@ -451,11 +843,11 @@
     for (const d of dirs) {
       const mv = AI.simMove4(grid, d.id);
       if (!mv.moved) {
-        branches.push({ dir: d.id, label: d.label, zh: d.zh, en: d.en, legal: false, expectedVal: -Infinity, gain: 0, children: [] });
+        branches.push({ dir: d.id, label: d.label, zh: d.zh, en: d.en, legal: false, expectedVal: -Infinity, gain: 0, children: [], afterstate: null, features: null });
         continue;
       }
       const afterEval = AI.analyzeBoardMetrics(mv.grid);
-      // Sample 2-ply response branches (worst-case 4-spawn vs typical 2-spawn)
+      const features = AI.computeFeatureContributions ? AI.computeFeatureContributions(mv.grid, AI.DEFAULT_AI_DNA) : null;
       const empties = [];
       for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (mv.grid[r][c] === 0) empties.push([r, c]);
       const children = [];
@@ -463,11 +855,11 @@
       if (empties.length) {
         const sample = empties.slice(0, 4);
         let acc = 0;
+        const cellProb = 1 / empties.length;
         for (const [er, ec] of sample) {
           const g2 = mv.grid.map((row) => row.slice());
           g2[er][ec] = 2;
-          let bestResp = -Infinity;
-          let bestRespDir = -1;
+          let bestResp = -Infinity, bestRespDir = -1;
           for (let d2 = 0; d2 < 4; d2++) {
             const m2 = AI.simMove4(g2, d2);
             if (!m2.moved) continue;
@@ -478,28 +870,40 @@
           acc += score2;
           children.push({
             spawn: `(${er + 1},${ec + 1})=2`,
+            probPct: Number((cellProb * 90).toFixed(1)),
             bestReply: bestRespDir >= 0 ? dirs[bestRespDir].label : "✕",
             score: Math.round(score2),
           });
         }
         expVal = mv.gained + acc / sample.length;
       }
+      const riskScore = Math.max(0, Math.min(100,
+        (afterEval.empties <= 1 ? 55 : afterEval.empties <= 3 ? 30 : 5) +
+        (afterEval.inCorner ? 0 : 30) +
+        Math.max(0, 20 - Math.round(afterEval.monotonicity * 0.2))
+      ));
       branches.push({
         dir: d.id,
         label: d.label,
         zh: d.zh,
         en: d.en,
         legal: true,
+        epistemic: "search_estimate",
         expectedVal: Math.round(expVal),
         gain: mv.gained,
+        afterstate: mv.grid,
         deltaEmpty: afterEval.empties - baseEval.empties,
         deltaMono: Math.round(afterEval.monotonicity - baseEval.monotonicity),
+        deltaSmooth: Math.round(afterEval.smoothness - baseEval.smoothness),
         cornerSafe: afterEval.inCorner,
+        riskScore,
+        features,
         children,
       });
     }
     branches.sort((a, b) => (b.legal - a.legal) || (b.expectedVal - a.expectedVal));
-    return { baseEval, heatmap: computeBoardHeatmap(grid), branches };
+    const multiAlgo = AI.compareAlgosOnPosition ? AI.compareAlgosOnPosition(grid) : [];
+    return { baseEval, heatmap: computeBoardHeatmap(grid), branches, multiAlgo, epistemic: "search_estimate" };
   }
 
   function diagnoseFailureCauses(grid) {
@@ -541,8 +945,11 @@
   }
 
   const api = {
+    ARCH_CONFIGS,
     NTupleTDNetwork,
     getSharedNTupleNet,
+    setSharedNTupleNet,
+    computeTablesChecksum,
     computeBoardHeatmap,
     buildSearchTreeExplanation,
     diagnoseFailureCauses,

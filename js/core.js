@@ -67,22 +67,25 @@
 
   function parseSequenceSeed(seedStr) {
     const s = String(seedStr || "").trim().toUpperCase();
-    const m = s.match(/^SEQ-([124]{1,64})(?:-([A-Z0-9]{1,12}))?$/);
+    // Support up to 256 values (1/2/3/4) plus optional repeat flag (R) and salt
+    const m = s.match(/^SEQ(R?)-([1234]{1,256})(?:-([A-Z0-9]{1,12}))?$/);
     if (!m) return null;
-    const digits = m[1];
-    const salt = m[2] || "SEQ";
+    const repeat = m[1] === "R";
+    const digits = m[2];
+    const salt = m[3] || "SEQ";
     const values = [];
     for (let i = 0; i < digits.length; i++) values.push(Number(digits[i]));
-    return { values, salt, digits, raw: `SEQ-${digits}-${salt}` };
+    return { values, salt, digits, repeat, raw: `SEQ${repeat ? "R" : ""}-${digits}-${salt}` };
   }
 
-  function encodeSequenceSeed(valuesArr, salt = "") {
+  function encodeSequenceSeed(valuesArr, salt = "", opts = {}) {
     const digits = [];
+    const maxLen = Math.max(2, Math.min(256, Number(opts.maxLen || 256)));
     if (Array.isArray(valuesArr)) {
       for (const raw of valuesArr) {
         const v = Number(raw);
-        if (v === 1 || v === 2 || v === 4) digits.push(String(v));
-        if (digits.length >= 64) break;
+        if (v === 1 || v === 2 || v === 3 || v === 4) digits.push(String(v));
+        if (digits.length >= maxLen) break;
       }
     }
     if (!digits.length) digits.push("2", "2");
@@ -90,11 +93,35 @@
     if (!cleanSalt) {
       for (let i = 0; i < 4; i++) cleanSalt += SEED_ALPHABET[Math.floor(Math.random() * SEED_ALPHABET.length)];
     }
-    return `SEQ-${digits.join("")}-${cleanSalt}`;
+    const prefix = opts && opts.repeat ? "SEQR" : "SEQ";
+    return `${prefix}-${digits.join("")}-${cleanSalt}`;
+  }
+
+  function combineSequenceSeeds(seedA, seedB, salt = "") {
+    const a = parseSequenceSeed(seedA);
+    const b = parseSequenceSeed(seedB);
+    const merged = []
+      .concat(a ? a.values : [2, 2])
+      .concat(b ? b.values : [2, 4])
+      .slice(0, 256);
+    return encodeSequenceSeed(merged, salt || (a ? a.salt : "COMB"));
+  }
+
+  function repeatSequencePattern(valuesArr, times = 2, salt = "") {
+    const base = Array.isArray(valuesArr) ? valuesArr.filter((v) => v === 1 || v === 2 || v === 3 || v === 4) : [2, 4];
+    const out = [];
+    const reps = Math.max(1, Math.min(128, Math.floor(Number(times || 2))));
+    for (let i = 0; i < reps && out.length < 256; i++) {
+      for (const v of base) {
+        if (out.length >= 256) break;
+        out.push(v);
+      }
+    }
+    return encodeSequenceSeed(out, salt);
   }
 
   function createTrackedSeededRng(seedStr, initialCalls = 0) {
-    const cleanSeed = String(seedStr || "2048").trim().slice(0, 80) || "2048";
+    const cleanSeed = String(seedStr || "2048").trim().slice(0, 280) || "2048";
     const seqInfo = parseSequenceSeed(cleanSeed);
     const baseRng = createSeededRng(seqInfo ? seqInfo.raw : cleanSeed);
     let calls = 0;
@@ -113,11 +140,11 @@
     fn.nextSpawnValue = (spawnIdx = 0, prob4 = 0.1, isFib = false, minFloor = 2) => {
       const r = fn();
       const idx = Math.max(0, Math.floor(Number(spawnIdx || 0)));
-      if (seqInfo && idx < seqInfo.values.length) {
-        const sv = seqInfo.values[idx];
+      if (seqInfo && (idx < seqInfo.values.length || seqInfo.repeat)) {
+        const sv = seqInfo.values[idx % seqInfo.values.length];
         if (minFloor >= 4) return sv >= 4 ? minFloor * 2 : minFloor;
         if (isFib) return sv === 1 ? 1 : 2;
-        return sv === 4 ? 4 : 2;
+        return sv === 4 ? 4 : (sv === 3 ? 3 : 2);
       }
       if (isFib) return r < 0.85 ? 1 : 2;
       if (minFloor >= 4) return r < 0.85 ? minFloor : minFloor * 2;
@@ -206,6 +233,8 @@
     generateRunSeed,
     parseSequenceSeed,
     encodeSequenceSeed,
+    combineSequenceSeeds,
+    repeatSequencePattern,
     getTodayKey,
     moveMatrixPure,
     encodeBoardPayload,

@@ -733,8 +733,8 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(treeExp && treeExp.branches.length === 4 && treeExp.heatmap.cornerAnchored === true, "Search Tree & Structural Heatmap must evaluate board");
   const failDiag = ntMod.diagnoseFailureCauses([[2, 512, 4, 8], [16, 32, 64, 128], [8, 4, 2, 16], [32, 64, 128, 256]]);
   assert.ok(failDiag.causes.some(c => c.code === "corner_unanchored"), "Failure diagnostics must detect unanchored max tile");
-  assert.equal(trMod.TIERED_ENDGAMES.length, 16, "Must have 16 tiered endgame challenges");
-  assert.equal(trMod.SKILL_DRILLS.length, 4, "Must have 4 interactive skill drills");
+  assert.ok(trMod.TIERED_ENDGAMES.length >= 20, "Must have 20+ verified tiered endgame challenges");
+  assert.ok(trMod.SKILL_DRILLS.length >= 12, "Must have 12+ interactive skill drills");
   assert.equal(trMod.STRATEGY_WIKI.length, 6, "Must have 6 knowledge wiki chapters with playable boards");
   const grade = trMod.gradePlayerMove([[512, 256, 128, 64], [8, 16, 32, 32], [4, 2, 0, 0], [0, 0, 0, 0]], 2, ai, false);
   assert.ok(grade && ["optimal", "good", "inaccuracy", "blunder"].includes(grade.grade), "Drill move grader must return structured grade");
@@ -745,7 +745,199 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(fs.existsSync(path.join(projDir, "chrome-extension", "popup.html")) && fs.existsSync(path.join(projDir, "chrome-extension", "core.js")), "Chrome extension bundle must be complete");
   const swJs = fs.readFileSync(path.join(projDir, "sw.js"), "utf8");
   assert.ok(swJs.includes("/js/ntuple.js") && swJs.includes("/js/training.js") && swJs.includes("/js/ecosystem.js") && swJs.includes("/embed"), "sw.js must precache new ecosystem modules & embed widget");
-  console.log("[PASS] 37. Full Ecosystem Upgrade (TD N-Tuple Learning AI, Tree/Heatmap, 16 Endgames, 4 Drills, Wiki, Embed & Chrome MV3 Extension) verified");
+  console.log("[PASS] 37. Full Ecosystem Upgrade (TD N-Tuple Learning AI, Tree/Heatmap, 20 Endgames, 12 Drills, Wiki, Embed & Chrome MV3 Extension) verified");
+
+  // 38. Platform v2 Unified Composable Rule Engine, Compatibility Matrix & 7 Strategic Topologies
+  const eng = require("../js/engine.js");
+  assert.equal(eng.validateRuleSpec({ topology: "hex", moveRule: "slide" }).ok, false, "Hex + slide must be rejected");
+  assert.equal(eng.validateRuleSpec({ topology: "toroidal", portalPairs: [[[0,0],[3,3]]] }).ok, false, "Toroidal + portal conflict must be rejected");
+  assert.equal(eng.validateRuleSpec({ topology: "portal", portalPairs: [[[1,1],[1,1]]] }).ok, false, "Self-portal must be rejected");
+  assert.equal(eng.validateRuleSpec({ spawnMode: "none", loseCondition: "speeddeath" }).ok, false, "Zero-spawn + speeddeath must be rejected");
+  assert.equal(eng.validateRuleSpec({ spawnMode: "sequence", spawnSequence: [2,4], finiteSequence: true, sequenceRepeat: true }).ok, false, "finite + repeat conflict must be rejected");
+  assert.equal(eng.validateRuleSpec({ boardSize: 4, boardMask: [[1,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]] }).ok, false, "Mask with <4 cells must be rejected");
+  // Threes asymmetric 1+2=3 & step-1 movement & 3^rank scoring
+  const thMove = eng.applyMove([[1, 2, 0, 3], [0, 0, 0, 3], [0, 0, 0, 0], [0, 0, 0, 0]], 2, { mode: "threes" });
+  assert.equal(thMove.moved, true);
+  assert.deepEqual(thMove.grid[0], [3, 0, 3, 0], "Threes must merge 1+2=3 and shift 3 by only 1 cell");
+  assert.equal(eng.computeThreesTileScore(3), 3);
+  assert.equal(eng.computeThreesTileScore(6), 9);
+  assert.equal(eng.computeThreesTileScore(12), 27);
+  // Hex 6-direction grid (19 playable cells on 5x5 rhombus + NE/SW axis merge)
+  const hexGrid = eng.createEmptyGridFromSpec({ mode: "hex", boardSize: 5 });
+  assert.equal(hexGrid.flat().filter(v => v === 0).length, 19, "5x5 Hex board must have 19 playable cells");
+  hexGrid[2][2] = 4; hexGrid[1][3] = 4; // NE neighbor (-1, +1)
+  const hexMv = eng.applyMove(hexGrid, 4, { mode: "hex", boardSize: 5 });
+  assert.equal(hexMv.moved, true);
+  assert.equal(hexMv.maxMerged, 8, "Hex NE (dir 4) must merge diagonal axial neighbors");
+  // Toroidal wrap-around without infinite loops on sparse row
+  const torEmpty = eng.applyMove([[0, 0, 0, 2], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], 3, { mode: "toroidal" });
+  assert.equal(torEmpty.moved, true, "Toroidal single tile must wrap cleanly without infinite loop");
+  const torMerge = eng.applyMove([[2, 0, 0, 2], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], 3, { mode: "toroidal" });
+  assert.equal(torMerge.maxMerged, 4, "Toroidal wrap must merge tiles across boundary");
+  // Portal wormhole teleport
+  const portMv = eng.applyMove([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], 3, { mode: "portal", portalPairs: [[[0, 3], [3, 0]]] });
+  assert.equal(portMv.grid[3][3], 2, "Portal at (0,3)->(3,0) sliding Right must teleport tile to row 3 and continue to (3,3)");
+  // Pure logic zero spawn & finite deck exhaustion
+  const plSt = eng.createGameState({ mode: "pure_logic" }, "PL-1", [[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const plStep = eng.stepGameState(plSt, 2);
+  assert.equal(plStep.spawn, null, "Pure-logic mode must spawn 0 tiles");
+  assert.equal(plSt.grid.flat().filter(v => v > 0).length, 1);
+  console.log("[PASS] 38. Unified Composable Rule Engine, Compatibility Matrix & 7 Strategic Topologies (Threes/Hex/Toroidal/Portal/Masked/PureLogic/Finite) verified");
+
+  // 39. Versioned RunDescriptor v1 Deterministic Replay, Tamper Detection & Legacy Save Migration
+  const st39 = eng.createGameState({ mode: "normal", boardSize: 4 }, "DESC-TEST-77");
+  const evs39 = [];
+  for (let i = 0; i < 30; i++) {
+    const ld = eng.getLegalDirections(st39.grid, st39.spec);
+    if (!ld.length) break;
+    const d = ld[i % ld.length];
+    eng.stepGameState(st39, d);
+    evs39.push({ t: "move", d });
+  }
+  const desc39 = eng.finalizeRunDescriptor(eng.createRunDescriptor({ mode: "normal", boardSize: 4, seed: "DESC-TEST-77", events: evs39 }), st39);
+  const rpOk = eng.replayRunDescriptor(desc39);
+  assert.equal(rpOk.verified, true, "RunDescriptor must deterministically replay identically");
+  assert.equal(rpOk.finalScore, st39.score);
+  const tampered = Object.assign({}, desc39, { finalScore: desc39.finalScore + 4 });
+  assert.equal(eng.replayRunDescriptor(tampered).verified, false, "Tampered RunDescriptor score must fail verification");
+  assert.equal(eng.validateSnapshotIntegrity({ matrix: [[2, 99999999999999999, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] }).ok, false, "Corrupted tile value must be rejected");
+  const mig = eng.migrateLegacySnapshot({ matrix: [[2, 4, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], score: 12, moves: 3 });
+  assert.equal(mig.schemaVersion, 2);
+  console.log("[PASS] 39. RunDescriptor v1 Deterministic Replay, Tamper Rejection & Legacy Snapshot Migration verified");
+
+  // 40. IndexedDB Storage Layer (Fallback Mode): Strict Category Analytics, Pagination, Saves & Bookmarks
+  const storageMod = require("../js/storage_idb.js");
+  (async () => {
+    await storageMod.idbClear("run_history");
+    await storageMod.idbClear("saves");
+    await storageMod.idbClear("seed_bookmarks");
+    await storageMod.addRunHistory({ mode: "normal", size: 4, score: 18000, maxTile: 2048, moves: 900, merges: 500, category: "ranked", assistUsed: false, cornerPct: 92, monoAvg: 84 });
+    await storageMod.addRunHistory({ mode: "normal", size: 4, score: 50000, maxTile: 4096, moves: 1200, merges: 700, category: "ranked", assistUsed: true }); // Must downgrade to 'assist'!
+    await storageMod.addRunHistory({ mode: "normal", size: 4, score: 4200, maxTile: 512, moves: 300, merges: 180, category: "casual", assistUsed: false });
+    const rankedOnly = await storageMod.computePersonalAnalytics({ category: "ranked" });
+    assert.equal(rankedOnly.totalGames, 1, "Assisted run must NEVER pollute ranked analytics");
+    assert.equal(rankedOnly.bestScore, 18000);
+    const sav = await storageMod.saveLocalSnapshot({ matrix: [[16, 8, 4, 2], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], score: 100, label: "Midgame Alpha", tags: ["snake"] });
+    const dup = await storageMod.duplicateLocalSave(sav.id);
+    assert.ok(dup && dup.id !== sav.id && dup.label.includes("Copy"), "Duplicate save must create distinct unlocked copy");
+    const foundSaves = await storageMod.listLocalSaves({ query: "snake" });
+    assert.ok(foundSaves.length >= 2, "Tag search must find matching saves");
+    await storageMod.saveSeedBookmark({ seed: "GOLD-2048", mode: "normal", tags: ["featured"] });
+    assert.equal((await storageMod.listSeedBookmarks({ query: "gold" })).length, 1);
+    console.log("[PASS] 40. Scalable Storage Layer (Strict Ranked/Assist Isolation, Pagination, Save Search/Duplicate & Seed Bookmarks) verified");
+  })();
+
+  // 41. AI Capability Matrix, Multi-Mode Rule Solvers, Budgeted Search & 8-Feature DNA v2
+  assert.equal(ai.checkAlgoCompatibility("expectimax_master", "threes", 4, false).supported, false);
+  assert.equal(ai.checkAlgoCompatibility("expectimax_master", "threes", 4, false).recommended, "threes_2ply");
+  assert.equal(ai.checkAlgoCompatibility("expectimax_master", "hex", 5, false).supported, false);
+  assert.equal(ai.checkAlgoCompatibility("expectimax_master", "normal", 5, false).supported, false);
+  assert.equal(ai.checkAlgoCompatibility("expectimax_master", "normal", 4, true).supported, false);
+  assert.equal(ai.checkAlgoCompatibility("expectimax_master", "normal", 4, false).supported, true);
+  assert.ok(ai.findBestMoveThrees([[1, 2, 3, 0], [0, 0, 3, 0], [0, 0, 0, 0], [0, 0, 0, 0]]).bestDir >= 0);
+  assert.ok(ai.findBestMoveHex(hexGrid).bestDir >= 0);
+  const budgeted = new ai.SolverEngine().findBestMove([[512, 256, 128, 64], [16, 32, 64, 64], [4, 2, 0, 0], [0, 0, 0, 0]], { maxNodes: 250, iterativeDeepening: true });
+  assert.ok(budgeted.bestDir >= 0 && budgeted.nodes > 0 && budgeted.nodes <= 300, `Budgeted node cap exceeded: ${budgeted.nodes}`);
+  const dnaCode2 = ai.encodeAiDnaV2({ wEmpty: 140, wMono: 120, wSmooth: 90, wCorner: 160, wMerge: 110, wSnake: 150, wEdge: 85, wIsolation: 130, lateEmptyBoost: 150, lateMonoBoost: 140 });
+  const dec2 = ai.decodeAiDna(dnaCode2);
+  assert.equal(dec2.wSnake, 150);
+  assert.equal(dec2.lateEmptyBoost, 150);
+  const sens = ai.analyzeDnaSensitivity(dec2, "sens-unit", 30, 80);
+  assert.equal(sens.report.length, 8, "Sensitivity analysis must evaluate all 8 DNA features");
+  console.log("[PASS] 41. AI Capability Matrix, Threes/Hex/RuleSpec Solvers, Budgeted Search & 8-Feature DNA v2 Sensitivity verified");
+
+  // 42. N-Tuple RL v2 (TD(lambda), TC Learning, 2-Stage, Lossless Checksum Round-Trip & Official Pretrained Checkpoint)
+  const netTc = new ntMod.NTupleTDNetwork({ arch: "standard_6x4", algo: "tc", stages: 2 });
+  netTc.trainEpisodes(25, 0.2, "unit-tc-2stage");
+  const bundle = netTc.exportLosslessBundle("test_tc_id", "Test TC");
+  const probeRanks = new Uint8Array([10, 9, 8, 7, 3, 4, 5, 6, 2, 1, 0, 0, 0, 0, 0, 0]);
+  const evalBefore = netTc.evaluateRanks(probeRanks);
+  const netRestored = new ntMod.NTupleTDNetwork({ arch: "light_4x4", algo: "td0", stages: 1 });
+  const impOk = netRestored.importLosslessBundle(bundle);
+  assert.equal(impOk.ok, true, "Lossless N-Tuple import must succeed");
+  assert.equal(netRestored.evaluateRanks(probeRanks), evalBefore, "Lossless restored N-Tuple must produce bit-identical evaluation");
+  const tamperedBundle = Object.assign({}, bundle, { checksum: "deadbeef" });
+  assert.equal(netRestored.importLosslessBundle(tamperedBundle).ok, false, "Tampered N-Tuple checksum must be rejected");
+  const preData = require("../js/ntuple_pretrained.js");
+  const preNet = new ntMod.NTupleTDNetwork({ arch: preData.arch, algo: preData.algo, stages: preData.stages });
+  assert.equal(preNet.importSparseWeights(preData), true, "Official pre-trained N-Tuple bundle must load cleanly");
+  const quickVal = preNet.evaluateValidation(["unit-val-1", "unit-val-2", "unit-val-3"], true, 2400);
+  assert.ok(quickVal.avgScore >= 12000, `Pre-trained N-Tuple 2-ply validation avg too low: ${quickVal.avgScore}`);
+  console.log(`[PASS] 42. N-Tuple RL v2 (TC/TD-lambda/2-Stage, Bit-Exact Lossless Checksum & Official Pretrained val avg=${quickVal.avgScore}) verified`);
+
+  // 43. All 20 Endgames Verified Solvable (eg_a2 FIXED!) + 12 Curriculum Lessons + 12 Drills Settlement + Adaptive Plan
+  const egAudit = trMod.verifyAllEndgames({ trials: 8 });
+  assert.equal(egAudit.length, 20);
+  for (const r of egAudit) {
+    assert.equal(r.ok, true, `Endgame ${r.id} failed solvability check: ${JSON.stringify(r)}`);
+  }
+  // Replay reference solutions on all 4 deterministic pure-logic endgames to prove exactness
+  for (const eg of trMod.TIERED_ENDGAMES.filter(x => x.kind === "deterministic")) {
+    assert.ok(Array.isArray(eg.referenceSolution) && eg.referenceSolution.length > 0, `${eg.id} missing referenceSolution`);
+    let g = eg.matrix.map(r => r.slice());
+    for (const d of eg.referenceSolution) {
+      const m = core.moveMatrixPure(g, d, "normal");
+      assert.equal(m.moved, true, `${eg.id} reference move illegal`);
+      g = m.grid;
+    }
+    assert.ok(Math.max(...g.flat()) >= eg.goal, `${eg.id} referenceSolution did not reach goal ${eg.goal}`);
+  }
+  assert.equal(trMod.STRATEGY_CURRICULUM.length, 12, "Must have 12 structured curriculum lessons");
+  const dPass = trMod.evaluateDrillResult(trMod.SKILL_DRILLS[0], { moves: 12, maxTile: 256, cornerPct: 95, monoAvg: 82, blunders: 0 });
+  assert.equal(dPass.passed, true);
+  const dFail = trMod.evaluateDrillResult(trMod.SKILL_DRILLS[0], { moves: 12, maxTile: 256, cornerPct: 60, monoAvg: 82, blunders: 0 });
+  assert.equal(dFail.passed, false, "Corner drill must fail if corner retention < 85%");
+  const recs = trMod.recommendAdaptiveTraining([{ cornerPct: 50, monoAvg: 60, maxTile: 512, failureCause: "corner_unanchored" }], [{ grade: "blunder" }]);
+  assert.ok(recs.some(r => r.weaknessCode === "corner_drift"), "Adaptive recommender must target corner drift");
+  console.log("[PASS] 43. All 20 Endgames Solvability Verified (eg_a2 fixed, 4 deterministic BFS solutions proven), 12 Lessons, 12 Drills & Adaptive Plan verified");
+
+  // 44. Roguelike Synergies/Conflicts/Balance Sim + Tactical Items Preview/Combos + WCAG Contrast/Colorblind Verifier
+  const extMod = require("../js/modes_ext.js");
+  assert.ok(extMod.evaluateRelicSynergies(["phoenix_shield", "phoenix_ember"]).some(s => s.id === "syn_immortal_flame"));
+  assert.equal(extMod.hasRelicConflict(["free_spawn_all"], "infinite_undo"), true);
+  for (const diff of ["standard", "ascension1", "ascension2"]) {
+    const bal = extMod.simulateRoguelikeBalance(diff, 3, "unit-rogue");
+    assert.equal(bal.capsRespected, true, `Roguelike ${diff} exceeded safety caps`);
+  }
+  assert.equal(extMod.previewItemAction([[512, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "double", { r: 0, c: 0 }).valid, false, "Double preview must enforce <=256 cap");
+  assert.equal(extMod.previewItemAction([[256, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "double", { r: 0, c: 0 }).valid, true);
+  assert.equal(extMod.detectItemCombo(["freeze", "shuffle"]).id, "cmb_lock_sort");
+  const wcagBad = extMod.verifyThemeAccessibility({ 64: "#888888", 128: "#8a8880" });
+  assert.equal(wcagBad.colorblindSafe, false, "Near-identical Deuteranopia pair must be flagged");
+  const wcagBorderline = extMod.verifyThemeAccessibility({ 256: "#d55e00" });
+  assert.equal(wcagBorderline.wcagAllPass, false, "Borderline #d55e00 (3.87:1) must be accurately flagged < WCAG AA 4.5:1");
+  const wcagGood = extMod.verifyThemeAccessibility({ 64: "#0072b2", 256: "#e69f00", 2048: "#111827" });
+  assert.equal(wcagGood.wcagAllPass, true, "High-contrast Okabe-Ito palette (#0072b2/#e69f00/#111827) must pass WCAG AA");
+  assert.equal(wcagGood.colorblindSafe, true, "High-contrast Okabe-Ito palette must be Deuteranopia distinguishable");
+  console.log("[PASS] 44. Roguelike Synergies/Conflicts/Balance Sim, Item Previews/Combos & WCAG/Colorblind Verifier verified");
+
+  // 45. Extended 256-Step SEQ Repeat/Combine Codec & Full 6-Language i18n Parity (HTML + ecosystem.js)
+  const seqRep = core.repeatSequencePattern([2, 4, 2], 40, "REP1");
+  const parsedRep = core.parseSequenceSeed(seqRep);
+  assert.equal(parsedRep.values.length, 120, "Extended SEQ must support >64 up to 256 spawns");
+  const seqComb = core.combineSequenceSeeds("SEQ-2244-A", "SEQ-4222-B", "CMB1");
+  assert.deepEqual(core.parseSequenceSeed(seqComb).values, [2, 2, 4, 4, 4, 2, 2, 2]);
+  const seqLoopRng = core.createTrackedSeededRng("SEQR-24-LOOP");
+  assert.equal(seqLoopRng.nextSpawnValue(0), 2);
+  assert.equal(seqLoopRng.nextSpawnValue(1), 4);
+  assert.equal(seqLoopRng.nextSpawnValue(2), 2, "SEQR- must repeat cyclically");
+  const ecoI18nAttrs = [...ecoJs.matchAll(/data-i18n(?:|-placeholder)="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(ecoI18nAttrs.length >= 30, `Expected 30+ data-i18n bindings in ecosystem.js, got ${ecoI18nAttrs.length}`);
+  for (const lg of expectedLangs) {
+    const dict = i18nMod.I18N_MAP[lg];
+    const missEco = ecoI18nAttrs.filter(k => !(k in dict) || !String(dict[k]).trim());
+    assert.equal(missEco.length, 0, `Lang ${lg} missing ecosystem.js i18n keys: ${missEco.join(",")}`);
+  }
+  assert.ok(Object.keys(i18nMod.I18N_MAP.en).length >= 779, `Expected 779+ 6-language i18n keys`);
+  console.log(`[PASS] 45. Extended 256-Step SEQ Repeat/Combine & Full 6-Lang i18n (${Object.keys(i18nMod.I18N_MAP.en).length}x6 keys, ${ecoI18nAttrs.length} ecosystem DOM keys, 0 missing) verified`);
+
+  // 46. Cross-Platform Module Hygiene, Zero Stale Cache-Bust & SW Precache Parity
+  assert.ok(!html.includes("?v=181"), "index.html must have zero stale ?v=181 asset links");
+  for (const modFile of ["js/engine.js", "js/storage_idb.js", "js/ntuple_pretrained.js", "js/modes_ext.js", "js/ecosystem.js", "js/ai_worker.js"]) {
+    new Function(fs.readFileSync(path.join(projDir, modFile), "utf8"));
+    assert.ok(swJs.includes(`/${modFile}`), `sw.js must precache /${modFile}`);
+  }
+  console.log("[PASS] 46. Cross-Platform Module Hygiene, Zero Stale Cache-Bust & SW Precache Parity verified");
 }
 
 console.log("ALL_ENGINE_TESTS_PASSED");
