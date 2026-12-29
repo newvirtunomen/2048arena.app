@@ -54,6 +54,79 @@
     };
   }
 
+  const SEED_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+  function generateRunSeed() {
+    let a = "", b = "";
+    for (let i = 0; i < 4; i++) {
+      a += SEED_ALPHABET[Math.floor(Math.random() * SEED_ALPHABET.length)];
+      b += SEED_ALPHABET[Math.floor(Math.random() * SEED_ALPHABET.length)];
+    }
+    return `${a}-${b}`;
+  }
+
+  function parseSequenceSeed(seedStr) {
+    const s = String(seedStr || "").trim().toUpperCase();
+    const m = s.match(/^SEQ-([124]{1,64})(?:-([A-Z0-9]{1,12}))?$/);
+    if (!m) return null;
+    const digits = m[1];
+    const salt = m[2] || "SEQ";
+    const values = [];
+    for (let i = 0; i < digits.length; i++) values.push(Number(digits[i]));
+    return { values, salt, digits, raw: `SEQ-${digits}-${salt}` };
+  }
+
+  function encodeSequenceSeed(valuesArr, salt = "") {
+    const digits = [];
+    if (Array.isArray(valuesArr)) {
+      for (const raw of valuesArr) {
+        const v = Number(raw);
+        if (v === 1 || v === 2 || v === 4) digits.push(String(v));
+        if (digits.length >= 64) break;
+      }
+    }
+    if (!digits.length) digits.push("2", "2");
+    let cleanSalt = String(salt || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    if (!cleanSalt) {
+      for (let i = 0; i < 4; i++) cleanSalt += SEED_ALPHABET[Math.floor(Math.random() * SEED_ALPHABET.length)];
+    }
+    return `SEQ-${digits.join("")}-${cleanSalt}`;
+  }
+
+  function createTrackedSeededRng(seedStr, initialCalls = 0) {
+    const cleanSeed = String(seedStr || "2048").trim().slice(0, 80) || "2048";
+    const seqInfo = parseSequenceSeed(cleanSeed);
+    const baseRng = createSeededRng(seqInfo ? seqInfo.raw : cleanSeed);
+    let calls = 0;
+    const skip = Math.max(0, Math.min(50000, Math.floor(Number(initialCalls || 0) || 0)));
+    for (let i = 0; i < skip; i++) {
+      baseRng();
+      calls++;
+    }
+    const fn = function () {
+      calls++;
+      return baseRng();
+    };
+    fn.getCalls = () => calls;
+    fn.getSeed = () => (seqInfo ? seqInfo.raw : cleanSeed);
+    fn.getSeqInfo = () => seqInfo;
+    fn.nextSpawnValue = (spawnIdx = 0, prob4 = 0.1, isFib = false, minFloor = 2) => {
+      const r = fn();
+      const idx = Math.max(0, Math.floor(Number(spawnIdx || 0)));
+      if (seqInfo && idx < seqInfo.values.length) {
+        const sv = seqInfo.values[idx];
+        if (minFloor >= 4) return sv >= 4 ? minFloor * 2 : minFloor;
+        if (isFib) return sv === 1 ? 1 : 2;
+        return sv === 4 ? 4 : 2;
+      }
+      if (isFib) return r < 0.85 ? 1 : 2;
+      if (minFloor >= 4) return r < 0.85 ? minFloor : minFloor * 2;
+      const p4 = Math.max(0, Math.min(0.5, Number(prob4 ?? 0.1)));
+      return r < p4 ? 4 : 2;
+    };
+    return fn;
+  }
+
   function getTodayKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -129,6 +202,10 @@
     getMergeResult,
     mapColorKeyVal,
     createSeededRng,
+    createTrackedSeededRng,
+    generateRunSeed,
+    parseSequenceSeed,
+    encodeSequenceSeed,
     getTodayKey,
     moveMatrixPure,
     encodeBoardPayload,

@@ -4,7 +4,7 @@
  */
 "use strict";
 
-importScripts("/js/core.js?v=171", "/js/ai.js?v=171");
+importScripts("/js/core.js?v=180", "/js/ai.js?v=180");
 
 const Core = self.Game2048Core;
 const AI = self.Game2048AI;
@@ -392,15 +392,20 @@ function runSeedAiTask(msg) {
   const { jobId, seed = "2048-ARENA", spawn4Prob = 0.1, algo = "expectimax", customDna = null, maxMoves = 1400, timeoutMs = 20000 } = msg;
   const tStart = performance.now();
   const solverInst = new AI.SolverEngine();
-  const rng = Core.createSeededRng(seed);
+  const rng = typeof Core.createTrackedSeededRng === "function"
+    ? Core.createTrackedSeededRng(seed)
+    : Core.createSeededRng(seed);
   const g = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
   const prob4 = Math.max(0, Math.min(0.5, Number(spawn4Prob ?? 0.1)));
+  let spawnIdx = 0;
   const spawnWithProb = (mat) => {
     const emp = [];
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (mat[r][c] === 0) emp.push([r, c]);
     if (!emp.length) return false;
     const [rr, cc] = emp[Math.floor(rng() * emp.length)];
-    mat[rr][cc] = rng() < prob4 ? 4 : 2;
+    mat[rr][cc] = typeof rng.nextSpawnValue === "function"
+      ? rng.nextSpawnValue(spawnIdx++, prob4, false, 2)
+      : (rng() < prob4 ? 4 : 2);
     return true;
   };
   spawnWithProb(g);

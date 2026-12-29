@@ -1,51 +1,64 @@
-# 2048 Arena — Google Play & Multi-Platform Release Checklist (v14.0)
+# 2048 Arena — Google Play Production Launch Checklist (`v1.1.0 Stable · Build 180`)
 
-## 1. Build Artifacts & Signing
-- **Package ID (`applicationId`)**: `net.terrieradder.game2048`
-- **Target & Compile SDK**: API 35 (Android 15), `minSdkVersion` 23 (Android 6.0+)
-- **Dual Build Flavors** (managed via `scripts/build_apk.py`):
-  - **Google Play Store AAB**: `python scripts/build_apk.py --flavor playStore --aab` → `2048-Arena-v14.0-playStore-release.aab` (verified via `jarsigner -verify -strict`).
-    - Sets `window.__PLAY_STORE_BUILD__ = true`: removes external tipping links (PayPal / Ko-fi / WeChat QR), removes in-app APK self-updater, and hides public live Plaza chat to strictly comply with Google Play Payments, Device & Network Abuse (self-updating code), and UGC policies.
-  - **Direct Official Website APK**: `python scripts/build_apk.py --flavor direct` → `2048-Arena-v14.0-direct-release.apk` (verified via `apksigner verify`), published to `/downloads/2048-Arena-latest.apk`.
-- **Signing Key**: Permanent 10,000-day RSA 2048 PKCS12 keystore (`android/release.keystore`, gitignored). **CRITICAL**: Back up `android/release.keystore` and `android/keystore.properties` to offline encrypted storage before enrolling in **Play App Signing**!
+## 1. App Identity, Target API & Artifacts
+- **App Name**: `2048 Arena`
+- **Permanent Package ID (`applicationId`)**: `com.newvirtunom.arena2048`
+- **Release Version**: `versionName = "1.1.0"`, `versionCode = 180` (`v1.1.0 Stable (Build 180)`)
+- **Target & Compile SDK**: **Android 16 (API 36)** (`minSdkVersion = 23`, Android 6.0+) — satisfies Google Play's mandatory post-Aug 31, 2026 API 36 requirement.
+- **16 KB Page-Size Compliance**: Pure Java/WebView bundle (**0 native `.so` libraries**), automatically verified in `scripts/build_apk.py`.
+- **Android 15/16 Edge-to-Edge, Lifecycle & Back Handling**:
+  - `MainActivity.java` handles `SplashScreen.installSplashScreen`, Edge-to-Edge `WindowInsetsCompat` (`systemBars | displayCutout`), `onPause()` auto-save/pause bridge, hardened WebView (no mixed content, no pinch zoom, no file cross-access), and Hardware Back unwinding (`"handled"` / `"exit"`).
+  - `AndroidManifest.xml`: `INTERNET` permission ONLY, `allowBackup="false"`, `networkSecurityConfig` (`cleartextTrafficPermitted="false"`), `enableOnBackInvokedCallback="true"`, `resizeableActivity="true"`.
+- **Artifacts Generated**:
+  - Test/QA Debug APK: `2048-Arena-v1.1.0-b180-direct-debug.apk`
+  - Direct Website Signed APK: `2048-Arena-v1.1.0-b180-direct-release.apk`
+  - **Google Play Upload AAB**: `2048-Arena-v1.1.0-b180-playStore-release.aab` (strips external tipping, APK self-updater & `wechat-tip.jpg`; omits public Plaza; bundles offline `privacy.html` / `terms.html` / `license.html`; keeps all 6 languages unsplit).
+- **Signing & Play App Signing**: Back up `android/release.keystore` and `android/keystore.properties` offline before enrolling in **Play App Signing** (upload key).
 
-## 2. Permissions Audit (`AndroidManifest.xml`)
-- Requested permissions: **`android.permission.INTERNET` ONLY**.
-- Zero dangerous permissions (no Location, Contacts, Storage, Camera, Microphone, Call Log, or Advertising ID `AD_ID`).
+## 2. Google Play Console URLs & Contact Fields
+- **Developer Website**: `https://newvirtunom.com/` (or `https://2048arena.app/`)
+- **Support Email**: `support@newvirtunom.com` (verified Cloudflare Email Routing → developer inbox)
+- **Privacy Policy URL**: `https://2048arena.app/privacy`
+- **Account Deletion URL (Required)**: `https://2048arena.app/privacy#deletion`
+- **Terms & Community Guidelines URL**: `https://2048arena.app/terms`
+- **Open-Source License URL**: `https://2048arena.app/license`
 
-## 3. Google Play Data Safety Form Reference
+## 3. Data Safety Form Copy-Paste Reference
 | Data Category | Collected? | Shared with 3rd Parties? | Purpose | Optional? | Encrypted in Transit? |
 |---|---|---|---|---|---|
-| Nickname & Passphrase Hash (PBKDF2-SHA256) | Yes (optional account) | No | Cross-device cloud sync, leaderboards, friends | Yes (guest mode works fully offline) | Yes (HTTPS/TLS) |
-| Gameplay Scores, Tiles, Workshop Levels | Yes (when submitted) | No | Public leaderboards & Community Workshop | Yes | Yes (HTTPS/TLS) |
-| Custom Avatar Image (compressed Data URI) | Yes (user-uploaded) | No | Profile & leaderboard display | Yes | Yes (HTTPS/TLS) |
-| Anonymous Session Telemetry (`prod` env) | Minimal (mode counts, client errors) | No | Reliability & balance analytics | Automatic when online | Yes (HTTPS/TLS) |
-| Financial / Location / Contacts / Ads ID | **No** | **No** | N/A | N/A | N/A |
+| Nickname & Passphrase Hash (PBKDF2-SHA256) | Yes (optional account) | No | Account management, cross-device sync, leaderboards | Yes (guest plays 100% offline) | Yes (HTTPS/TLS) |
+| Cloud Game Saves (6 manual slots) | Yes (user-initiated upload) | No | Cross-device save backup & restore | Yes | Yes (HTTPS/TLS) |
+| Gameplay Scores, Workshop Levels & Rule Mutators | Yes (when submitted) | No | Public leaderboards & Community Workshop | Yes | Yes (HTTPS/TLS) |
+| Custom Avatar Image (≤64 KB compressed) | Yes (optional) | No | Profile & leaderboard display | Yes | Yes (HTTPS/TLS) |
+| Anonymous Diagnostics & JS Error Logs (`prod`) | Minimal (auto-pruned 90d) | No | App functionality & crash diagnostics | Automatic when online | Yes (HTTPS/TLS) |
+| Financial / Location / Contacts / Ads ID (`AD_ID`) | **No** | **No** | N/A | N/A | N/A |
 
-- **Public Privacy Policy URL**: `https://2048.terrier-adder.ts.net/privacy`
-- **Public Terms & Community Guidelines URL**: `https://2048.terrier-adder.ts.net/terms`
-- **Open-Source Attribution & License URL**: `https://2048.terrier-adder.ts.net/license`
-- **Account Deletion Path**: In-app (`Me / Account → Manage → Danger Zone → Permanent Deletion`) AND Web (`https://2048.terrier-adder.ts.net/privacy#deletion`), permanently deleting cloud profile, sessions, leaderboards, friends, and DMs.
+- **Data Deletion Declaration**: Users can delete their account and all associated cloud data directly inside the app (*Me → Account & Security → Permanently Delete Account*) and via `https://2048arena.app/privacy#deletion`.
 
-## 4. UGC & Content Rating Compliance
-- **Community Workshop**: Includes inline **Report** (`POST /api/ugc/report`) + admin takedown queue (`/admin`), profanity/spam filter (`moderation.py`), and user **Block** (`POST /api/user/block`).
-- **Content Rating (IARC)**: Expected **Everyone / PEGI 3** (abstract math puzzle; no violence, gambling, or ads; moderated UGC declared in questionnaire).
-- **Monetization**: 100% Free, Zero Ads, Zero In-App Purchases.
+## 4. App Access, UGC & Content Rating (IARC)
+- **App Access**: Select **"All functionality is available without special access."**
+  - Reviewer Note: *2048 Arena is guest-first and requires no login to access all 25+ game modes, Seed Studio, Save Slots, or AI Lab. To test optional cloud sync or friends, create any test nickname + 4–16 character passphrase in Me → Account & Security (no email/SMS verification needed), and test immediate deletion in Danger Zone.*
+- **UGC Moderation**: Community Workshop levels & Friends DMs provide inline **Report**, server-side profanity/spam moderation (`moderation.py`), one-click **Block/Unblock**, and admin takedown (`/admin`). Unmoderated public Plaza is disabled in `playStore` builds.
+- **Content Rating (IARC)**: Expected **Everyone / PEGI 3** (abstract math puzzle; no violence, gambling, or ads; declare user-created puzzle levels & optional direct user interaction with reporting/blocking).
+- **Monetization**: Free, Zero Ads, Zero In-App Purchases, Zero external payment links in Play Store build.
 
-## 5. Store Listing Draft Copy (EN & ZH)
-- **App Name**: `2048 Arena`
-- **Short Description (EN, ≤80 chars)**: `Classic 2048 + 18 creative modes, 1v1 duels, Community Workshop & AI Lab.`
-- **Short Description (ZH, ≤80 chars)**: `经典 2048 与 18 大创意玩法、1v1 同种子联机、社区残局工坊与算法实验室。`
-- **Store Graphics Ready** (auto-generated via `node scripts/generate_store_assets.mjs` into `store_assets/`):
-  - App Icon: `512×512 PNG` (`icon-512.png`)
-  - Feature Graphic: `1024×500 PNG` (`store_assets/feature-graphic-1024x500.png`)
-  - Phone Screenshots (`1080×1920 PNG` × 5): `phone-1-home`, `phone-2-gameplay`, `phone-3-ailab`, `phone-4-colorblind`, `phone-5-creative18`
+## 5. Store Listing Copy (EN & ZH-CN)
+- **Category**: Games → Puzzle
+- **Short Description (EN, 73/80 chars)**: `Classic 2048 + 18 creative modes, Seed Studio, 1v1 duels, Workshop & AI Lab.`
+- **Short Description (ZH-CN, 43/80 chars)**: `经典 2048 与 18 大创意玩法、种子工坊、1v1 同种对战、残局工坊与 AI 实验室。`
+- **Full Description (EN)**:
+  > **2048 Arena** elevates classic 2048 into a complete, ad-free strategy game and algorithm lab built for offline play and competitive mastery.
+  >
+  > **25+ Playable Modes**: Classic 4×4 (Ranked or Casual), Daily Same-Seed Challenge, 60s/180s Blitz, Speed-Death, Master Boards (3×3 / 5×5 / 6×6), Obstacle Mode, and 18 Creative Arcade Modes — including Wildcard Prism, Magnet Pull, Quantum Leap, Golden Rush, Chain Surge, Black Hole, Fog, Fever, Mirror, Ice Melt, Dual-Board, 3D Cube, Fibonacci, 12 Tactical Items, and 24-Relic Roguelike.
+  >
+  > **Universal Deterministic Seeds & SEQ- Composer**: Every run is backed by a reproducible Mulberry32 seed. Inspect live spawn history, replay the exact same seed, or arrange custom spawn sequences (`SEQ-...`) and race the AI on the exact same tile stream.
+  >
+  > **Web Worker AI Lab**: Watch or benchmark Expectimax Master, Beam-Expectimax, UCB1-MCTS, Greedy, and your own 5-weight Custom AI DNA with 2-generation evolution and explainable move coaching — completely off the main thread.
+  >
+  > **Fair, Accessible & Free**: 100% free with zero ads, full offline play, 6-slot Save Center with cloud sync, Okabe-Ito colorblind mode, 0ms instant animation accessibility, and 6 languages (EN, 简体中文, 繁體中文, 日本語, 한국어, Español).
 
-## 6. Release Track Workflow
-1. **Internal Testing Track**: Upload `2048-Arena-v14.0-playStore-release.aab` → verify install, hardware Back key, offline resume, guest play, account delete, and Web Worker AI Lab on 2+ physical Android devices (Android 11–15).
-2. **Closed Testing Track**: 12+ testers opted in for 14 consecutive days (required for personal Google Play developer accounts).
-3. **Production Rollout**: Staged rollout `10% → 25% → 50% → 100%`, monitoring `/admin` client-error logs and Play Console Android Vitals (ANR < 0.47%, Crash < 1.09%).
-
-## 7. Web Game Portal Distribution Readiness (itch.io / CrazyGames / Poki)
-- **itch.io**: Ready via static ZIP export (`dist/` with relative asset paths and offline-safe local leaderboard fallback; no server required for single-player + AI Lab!).
-- **CrazyGames / Poki**: Requires adding platform SDK hooks (`CrazyGames.SDK.game.gameplayStart/Stop` or `PokiSDK.gameplayStart/Stop`), disabling external outbound links, and removing account login wall (already satisfied by guest-first v14.0!).
+## 6. Store Graphics Package (`store_assets/`, 10 verified PNGs)
+- `app-icon-512x512.png` (512×512)
+- `feature-graphic-1024x500.png` (1024×500)
+- 6 Phone Screenshots (`1080×1920`): `phone-1-home`, `phone-2-gameplay`, `phone-3-seedstudio`, `phone-4-ailab`, `phone-5-creative18`, `phone-6-colorblind`
+- 2 10-inch Tablet Screenshots (`1920×1200`): `tablet-1-gameplay`, `tablet-2-ailab`

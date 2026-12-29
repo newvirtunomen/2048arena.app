@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 /**
- * 2048 Arena — Automated Google Play Store Graphic & Screenshot Generator
- * Renders:
- *   1. store_assets/feature-graphic-1024x500.png (exact Google Play Feature Graphic)
- *   2. store_assets/phone-1-home-1080x1920.png (live 5-module Home Lobby)
- *   3. store_assets/phone-2-gameplay-1080x1920.png (live Classic gameplay + strategy hint)
- *   4. store_assets/phone-3-ailab-1080x1920.png (live Web Worker AI Lab SVG comparison chart)
- *   5. store_assets/phone-4-colorblind-1080x1920.png (live Okabe-Ito Colorblind mode)
- *   6. store_assets/phone-5-creative18-1080x1920.png (live Creative 18 Modes hub)
+ * 2048 Arena — Automated Google Play Store Graphic & Screenshot Generator (2026 Edition)
+ * Renders complete Play Store listing graphics into store_assets/:
+ *   1. store_assets/app-icon-512x512.png (512x512 exact Google Play App Icon)
+ *   2. store_assets/feature-graphic-1024x500.png (1024x500 Feature Graphic)
+ *   3. store_assets/phone-1-home-1080x1920.png (5-module Home Lobby)
+ *   4. store_assets/phone-2-gameplay-1080x1920.png (Classic gameplay + AI strategy hint)
+ *   5. store_assets/phone-3-seedstudio-1080x1920.png (Seed Studio & SEQ- Spawn Composer)
+ *   6. store_assets/phone-4-ailab-1080x1920.png (Web Worker AI Lab comparison chart)
+ *   7. store_assets/phone-5-creative18-1080x1920.png (18 Creative Arcade Modes hub)
+ *   8. store_assets/phone-6-colorblind-1080x1920.png (Okabe-Ito Colorblind Accessibility)
+ *   9. store_assets/tablet-1-gameplay-1920x1200.png (10-inch Tablet landscape split gameplay)
+ *  10. store_assets/tablet-2-ailab-1920x1200.png (10-inch Tablet landscape AI Lab + DNA)
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -30,7 +34,7 @@ const FEATURE_HTML = `<!DOCTYPE html>
     width: 1024px; height: 500px; overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
     background:
-      radial-gradient(circle at 82% 20%, rgba(226, 171, 39, 0.22), transparent 46%),
+      radial-gradient(circle at 82% 20%, rgba(226, 171, 39, 0.24), transparent 46%),
       radial-gradient(circle at 14% 88%, rgba(223, 89, 51, 0.16), transparent 44%),
       linear-gradient(135deg, #161412 0%, #221e1a 52%, #181614 100%);
     color: #f6f2ea;
@@ -69,8 +73,7 @@ const FEATURE_HTML = `<!DOCTYPE html>
   .logo span:nth-child(3) { background: #df5933; color: #ffffff; }
   .logo span:nth-child(4) { background: #e5b32e; color: #181512; }
   h1 { font-size: 56px; font-weight: 900; letter-spacing: -0.025em; line-height: 1.05; }
-  .ver { display: inline-block; margin-left: 8px; padding: 3px 10px; border-radius: 999px; font-size: 14px; font-weight: 800; background: rgba(226,171,39,0.2); border: 1px solid rgba(226,171,39,0.55); color: #f7d364; vertical-align: middle; }
-  .sub { font-size: 20px; color: #dfd7cb; line-height: 1.42; font-weight: 500; }
+  .sub { font-size: 19.5px; color: #dfd7cb; line-height: 1.44; font-weight: 500; }
   .pills { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 4px; }
   .pill {
     padding: 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
@@ -108,14 +111,12 @@ const FEATURE_HTML = `<!DOCTYPE html>
   <div class="left">
     <div class="brand-row">
       <div class="logo"><span>2</span><span>0</span><span>4</span><span>8</span></div>
-      <div>
-        <h1>2048 Arena</h1>
-      </div>
+      <div><h1>2048 Arena</h1></div>
     </div>
-    <p class="sub">Modern Geometric 2048 · 18 Creative Modes · 24 Roguelike Relics · 1v1 Elo &amp; AI Lab</p>
+    <p class="sub">18 Creative Modes · Seed Studio &amp; Custom Spawn Sequences · 24 Roguelike Relics · 1v1 Elo &amp; AI Lab</p>
     <div class="pills">
       <span class="pill">100% Free · Zero Ads</span>
-      <span class="pill">Procedural 16384+ Art</span>
+      <span class="pill">Deterministic Seeds</span>
       <span class="pill">Offline Ready</span>
       <span class="pill">6 Languages</span>
     </div>
@@ -138,6 +139,17 @@ async function waitUrl(url, tries = 45) {
 
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  for (const oldPng of fs.readdirSync(OUT_DIR)) {
+    if (oldPng.endsWith(".png")) {
+      try { fs.unlinkSync(path.join(OUT_DIR, oldPng)); } catch {}
+    }
+  }
+  const icon512 = path.join(APP_DIR, "icon-512.png");
+  if (fs.existsSync(icon512)) {
+    fs.copyFileSync(icon512, path.join(OUT_DIR, "app-icon-512x512.png"));
+    console.log(`[store] Copied app-icon-512x512.png (${fs.statSync(icon512).size} bytes)`);
+  }
+
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "store2048-"));
   const profDir = path.join(tmpDir, "prof");
   fs.mkdirSync(profDir, { recursive: true });
@@ -179,7 +191,7 @@ async function main() {
     });
     const evalJs = async (expression) => {
       const res = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      if (res.exceptionDetails) throw new Error(res.exceptionDetails.text);
+      if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
       return res.result?.value;
     };
     const snap = async (filename) => {
@@ -198,11 +210,10 @@ async function main() {
     await sleep(200);
     await snap("feature-graphic-1024x500.png");
 
-    // 2. Render 5 real 1080x1920 Phone Store Screenshots (405x720 @ 2.667x DPR -> exact 1080x1920 modern smartphone layout!)
+    // 2. Render 6 real 1080x1920 Phone Store Screenshots (405x720 @ 2.667x DPR -> exact 1080x1920!)
     await cdp("Emulation.setDeviceMetricsOverride", { width: 405, height: 720, deviceScaleFactor: 2.6666667, mobile: true });
     await cdp("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
     await sleep(900);
-    // Switch to EN for international Play Store screenshots
     await evalJs(`(() => {
       const sel = document.getElementById('langToggleBtn');
       if (sel) { sel.value = 'en'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -210,27 +221,41 @@ async function main() {
     await sleep(180);
     await snap("phone-1-home-1080x1920.png");
 
-    // 3. Creative 18 Modes Hub
+    // 3. Seed Studio & Custom SEQ- Spawn Sequence Composer
+    await evalJs(`(() => {
+      document.getElementById('openSeedStudioBtn').click();
+      document.getElementById('seqClearBtn').click();
+      document.getElementById('seqAdd4Btn').click();
+      document.getElementById('seqAdd4Btn').click();
+      document.getElementById('seqAdd2Btn').click();
+      document.getElementById('seqAdd4Btn').click();
+    })()`);
+    await sleep(200);
+    await snap("phone-3-seedstudio-1080x1920.png");
+    await evalJs(`document.querySelector('#seedStudioModal .modal-close')?.click()`);
+    await sleep(100);
+
+    // 4. Creative 18 Modes Hub
     await evalJs(`document.getElementById('startArcadeBtn').click()`);
     await sleep(200);
     await snap("phone-5-creative18-1080x1920.png");
     await evalJs(`document.querySelector('#arcadeHubModal .modal-close')?.click()`);
     await sleep(100);
 
-    // 4. Classic Gameplay with realistic mid-game tiles & Strategy Hint Bar
+    // 5. Classic Gameplay with realistic mid-game tiles & Strategy Hint Bar
     await evalJs(`(async () => {
       const snapObj = {
-        version: 1, savedAt: Date.now(), boardSize: 4, spawn4Prob: 0.1, gameMode: 'normal',
-        score: 18420, maxTile: 1024, moves: 284, mergeMoves: 162, dirCounts: [40, 80, 120, 44],
+        version: 2, savedAt: Date.now(), boardSize: 4, spawn4Prob: 0.1, gameMode: 'normal',
+        runSeed: 'GOLD-2048', score: 18420, maxTile: 1024, moves: 284, mergeMoves: 162, dirCounts: [40, 80, 120, 44],
         obstacleCount: 0, puzzleGoal: 0, assistEnabledForRun: true,
         matrix: [[1024, 512, 256, 64], [16, 32, 64, 128], [8, 4, 2, 0], [2, 0, 0, 0]]
       };
-      localStorage.setItem('game2048_save_slots_v1', JSON.stringify([snapObj, null, null]));
+      localStorage.setItem('game2048_save_slots_v1', JSON.stringify([snapObj, null, null, null, null, null]));
       window.__switchHomeModule('me');
       document.getElementById('homeSaveBtn').click();
       await new Promise(r => setTimeout(r, 80));
       document.querySelector('#saveModal [data-slot-load="0"]')?.click();
-      await new Promise(r => setTimeout(r, 120));
+      await new Promise(r => setTimeout(r, 150));
       document.getElementById('hintBtn')?.click();
       const mb = document.getElementById('milestoneBanner');
       if (mb) mb.classList.remove('show');
@@ -238,13 +263,13 @@ async function main() {
     await sleep(250);
     await snap("phone-2-gameplay-1080x1920.png");
 
-    // 5. Okabe-Ito Colorblind Accessibility Mode
+    // 6. Okabe-Ito Colorblind Accessibility Mode
     await evalJs(`(() => {
       const cb = document.getElementById('cbModeToggle');
       if (cb) { cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }
     })()`);
     await sleep(180);
-    await snap("phone-4-colorblind-1080x1920.png");
+    await snap("phone-6-colorblind-1080x1920.png");
     await evalJs(`(() => {
       const cb = document.getElementById('cbModeToggle');
       if (cb) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -252,15 +277,16 @@ async function main() {
     })()`);
     await sleep(150);
 
-    // 6. Web Worker AI Lab with live SVG Benchmark Chart
+    // 7. Web Worker AI Lab with live SVG Benchmark Chart
     await evalJs(`(async () => {
       window.__switchHomeModule('lab');
       document.getElementById('modOpenLabArenaBtn').click();
       await new Promise(r => setTimeout(r, 60));
       document.getElementById('arenaChkExpectimax').checked = true;
+      document.getElementById('arenaChkBeam').checked = true;
       document.getElementById('arenaChkMcts').checked = false;
       document.getElementById('arenaChkGreedy').checked = true;
-      document.getElementById('arenaChkRandom').checked = true;
+      document.getElementById('arenaChkRandom').checked = false;
       document.getElementById('arenaRunsSelect').value = '2';
       document.getElementById('arenaStartBtn').click();
       for (let i = 0; i < 120; i++) {
@@ -269,10 +295,30 @@ async function main() {
       }
     })()`);
     await sleep(250);
-    await snap("phone-3-ailab-1080x1920.png");
+    await snap("phone-4-ailab-1080x1920.png");
+
+    // 8. 10-inch Tablet Landscape Screenshots (1280x800 @ 1.5x DPR -> exact 1920x1200!)
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1.5, mobile: false });
+    await sleep(200);
+    await snap("tablet-2-ailab-1920x1200.png");
+
+    await evalJs(`(async () => {
+      document.querySelector('#aiLabModal .modal-close')?.click();
+      window.__switchHomeModule('me');
+      document.getElementById('homeSaveBtn').click();
+      await new Promise(r => setTimeout(r, 80));
+      document.querySelector('#saveModal [data-slot-load="0"]')?.click();
+      await new Promise(r => setTimeout(r, 180));
+      document.getElementById('hintBtn')?.click();
+      document.getElementById('aiAssistBtn')?.click();
+      const mb = document.getElementById('milestoneBanner');
+      if (mb) mb.classList.remove('show');
+    })()`);
+    await sleep(250);
+    await snap("tablet-1-gameplay-1920x1200.png");
 
     ws.close();
-    console.log("[store] ALL 6 Google Play graphics generated cleanly in", OUT_DIR);
+    console.log("[store] ALL 10 Google Play graphics (Icon + Feature + 6 Phone + 2 Tablet) generated cleanly in", OUT_DIR);
   } finally {
     try { if (chrome) chrome.kill(); } catch {}
     try { srv.kill(); } catch {}

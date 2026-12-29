@@ -619,7 +619,7 @@ def run_tests():
                             f.write(fake_bytes)
                         with open(fake_meta_path, "w", encoding="utf-8") as f:
                             json.dump({
-                                "appId": "net.terrieradder.game2048",
+                                "appId": "com.newvirtunom.arena2048",
                                 "version": "v13.6",
                                 "versionName": "13.6.0",
                                 "versionCode": 136,
@@ -950,10 +950,127 @@ def run_tests():
                     # Verify account deletion purges cloudSaves cleanly
                     c_del_cs, _, _ = req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_cs})
                     assert c_del_cs == 200 and srv_mod.DB.get_cloud_saves("cloudsaver")["slots"][0] is None
-                    c_h, _, b_h = req("/api/health")
+                    c_h, h_hdrs, b_h = req("/api/health")
                     d_h = json.loads(b_h)
-                    assert c_h == 200 and d_h.get("version") == "v1.0.17" and d_h.get("build") == 171 and d_h.get("fullVersion") == "v1.0.17 (Build 171)", f"Unexpected health version payload: {d_h}"
-                    print("[PASS] 51. v1.0.17 (Build 171) Cloud Saves & 4-part version metadata verified")
+                    assert c_h == 200 and d_h.get("version") == "v1.1.0" and d_h.get("build") == 180 and d_h.get("fullVersion") == "v1.1.0 (Build 180)" and d_h.get("sqlite") == "ok" and d_h.get("domain") == "2048arena.app", f"Unexpected health payload: {d_h}"
+                    assert "Content-Security-Policy" in h_hdrs and "default-src 'self'" in h_hdrs["Content-Security-Policy"], f"Missing CSP header: {h_hdrs}"
+                    print("[PASS] 51. v1.1.0 (Build 180) Cloud Saves, Live SQLite Health Probe & CSP Header verified")
+
+                    # 52. v1.1.0 Stable Security & Concurrency: Cloud Saves Optimistic Locking (HTTP 409 + Force Override) & Backup/Restore Round-Trip
+                    c_cs2, _, b_cs2 = req("/api/sync", method="POST", body={"name": "ConflictHero", "pin": "Conf#1100", "authMode": "register"})
+                    assert c_cs2 == 200
+                    tok_cf = json.loads(b_cs2)["sessionToken"]
+                    slot_v1 = [{"boardSize": 4, "score": 256, "maxTile": 64, "moves": 30, "matrix": [[64,32,16,8],[0,0,0,0],[0,0,0,0],[0,0,0,0]], "label": "Device A"}, None, None, None, None, None]
+                    c_u1, _, b_u1 = req("/api/saves/cloud", method="POST", body={"slots": slot_v1}, headers={"X-Session-Token": tok_cf})
+                    assert c_u1 == 200
+                    ts1 = json.loads(b_u1)["updatedAt"]
+                    # Stale client pushing with expectedUpdatedAt < ts1 MUST receive HTTP 409 Conflict!
+                    slot_stale = [{"boardSize": 4, "score": 128, "maxTile": 32, "moves": 12, "matrix": [[32,16,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], "label": "Stale Device"}, None, None, None, None, None]
+                    c_409, _, b_409 = req("/api/saves/cloud", method="POST", body={"slots": slot_stale, "expectedUpdatedAt": max(0, ts1 - 5)}, headers={"X-Session-Token": tok_cf})
+                    d_409 = json.loads(b_409)
+                    assert c_409 == 409 and d_409.get("conflict") is True and d_409.get("serverUpdatedAt") == ts1, f"Expected 409 conflict, got {c_409} {b_409}"
+                    # Explicit force=True MUST override cleanly
+                    c_force, _, b_force = req("/api/saves/cloud", method="POST", body={"slots": slot_stale, "expectedUpdatedAt": max(0, ts1 - 5), "force": True}, headers={"X-Session-Token": tok_cf})
+                    assert c_force == 200 and json.loads(b_force).get("ok") is True
+                    # Cleanup ConflictHero
+                    req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": tok_cf})
+                    print("[PASS] 52. v1.1.0 Stable Cloud Save Optimistic Concurrency (HTTP 409 + Force) verified")
+
+                    # 53. Unified Feedback + Telegram Community Group & Bot Triage Commands + Admin Issues API
+                    c_cc0, _, b_cc0 = req("/api/community/config")
+                    d_cc0 = json.loads(b_cc0)
+                    assert c_cc0 == 200 and d_cc0.get("ok") and d_cc0.get("supportEmail") == "support@newvirtunom.com", f"Community config failed: {d_cc0}"
+
+                    orig_fb53 = srv_mod.FEEDBACK_FILE
+                    orig_env53 = srv_mod.ENV_FILE
+                    try:
+                        srv_mod.FEEDBACK_FILE = os.path.join(tmpdir, "feedback_t53.json")
+                        srv_mod.ENV_FILE = os.path.join(tmpdir, "empty_env_53")
+                        # Web feedback submission -> SQLite issue_inbox
+                        c_fb, _, b_fb = req("/api/feedback", method="POST", body={
+                            "category": "Bug 反馈",
+                            "message": "Roguelike tile stutter on Android",
+                            "contact": "BetaAlice",
+                            "diag": "v1.1.0 (b180) · 390x844 · zh · roguelike",
+                        })
+                        d_fb = json.loads(b_fb)
+                        assert c_fb == 200 and d_fb.get("ok") and int(d_fb.get("issueId", 0)) > 0 and str(d_fb.get("issueCode", "")).startswith("ISS-"), f"Feedback issue creation failed: {d_fb}"
+                        web_iid = int(d_fb["issueId"])
+
+                        # Telegram Bot command unit checks (bindgroup, setgrouplink, group /bug, admin /summary, /export, /done, auth guard)
+                        admin_uid = "900001"
+                        player_uid = "900099"
+                        grp_cid = "-1002048888"
+                        # Non-admin denied /bindgroup
+                        r_deny, _ = srv_mod.handle_telegram_bot_command(
+                            {"chat": {"id": grp_cid, "type": "supergroup", "title": "2048 Arena Group"}, "from": {"id": player_uid, "username": "player1"}, "text": "/bindgroup", "message_id": 10},
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "仅管理员" in r_deny, f"Non-admin bindgroup must be rejected: {r_deny}"
+                        # Admin binds group
+                        r_bind, n_bind = srv_mod.handle_telegram_bot_command(
+                            {"chat": {"id": grp_cid, "type": "supergroup", "title": "2048 Arena Group"}, "from": {"id": admin_uid, "username": "owner"}, "text": "/bindgroup", "message_id": 11},
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "已绑定" in r_bind and grp_cid in n_bind, f"Admin bindgroup failed: {r_bind}"
+                        # Admin sets public group invite URL -> reflected in /api/community/config
+                        r_link, _ = srv_mod.handle_telegram_bot_command(
+                            {"chat": {"id": admin_uid, "type": "private"}, "from": {"id": admin_uid, "username": "owner"}, "text": "/setgrouplink https://t.me/+ArenaTestLink", "message_id": 12},
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "已更新" in r_link
+                        c_cc1, _, b_cc1 = req("/api/community/config")
+                        d_cc1 = json.loads(b_cc1)
+                        assert c_cc1 == 200 and d_cc1.get("telegramGroupUrl") == "https://t.me/+ArenaTestLink" and d_cc1.get("groupBound") is True, f"Updated community config mismatch: {d_cc1}"
+                        # Group member submits /bug replying to a message
+                        r_gbug, n_gbug = srv_mod.handle_telegram_bot_command(
+                            {
+                                "chat": {"id": grp_cid, "type": "supergroup", "title": "2048 Arena Group"},
+                                "from": {"id": player_uid, "username": "beta_bob"},
+                                "text": "/bug@Arena2048Bot",
+                                "reply_to_message": {"text": "Tablet landscape swipe feels slightly slow"},
+                                "message_id": 13,
+                            },
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "已收录工单 #ISS-" in r_gbug and "@beta_bob" in n_gbug and "Tablet landscape" in n_gbug, f"Group /bug failed: {r_gbug} | {n_gbug}"
+                        # Group member denied /summary
+                        r_gsum, _ = srv_mod.handle_telegram_bot_command(
+                            {"chat": {"id": grp_cid, "type": "supergroup"}, "from": {"id": player_uid, "username": "beta_bob"}, "text": "/summary", "message_id": 14},
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "仅管理员" in r_gsum
+                        # Admin runs /summary and /export
+                        r_asum, _ = srv_mod.handle_telegram_bot_command(
+                            {"chat": {"id": admin_uid, "type": "private"}, "from": {"id": admin_uid, "username": "owner"}, "text": "/summary", "message_id": 15},
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "Roguelike tile stutter" in r_asum and "Tablet landscape" in r_asum, f"Admin /summary missing issues: {r_asum}"
+                        r_aexp, _ = srv_mod.handle_telegram_bot_command(
+                            {"chat": {"id": admin_uid, "type": "private"}, "from": {"id": admin_uid, "username": "owner"}, "text": "/export", "message_id": 16},
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "# 2048 Arena 待升级问题汇总" in r_aexp and f"#ISS-{web_iid}" in r_aexp
+                        # Admin marks web issue done via /done
+                        r_done, _ = srv_mod.handle_telegram_bot_command(
+                            {"chat": {"id": admin_uid, "type": "private"}, "from": {"id": admin_uid, "username": "owner"}, "text": f"/done {web_iid} Fixed in next build", "message_id": 17},
+                            admin_chat_id=admin_uid,
+                        )
+                        assert "已标记完成" in r_done
+
+                        # Admin HTTP API /api/admin/issues (401 guard + markdown export + batch update)
+                        c_ai401, _, _ = req("/api/admin/issues")
+                        assert c_ai401 == 401
+                        c_ai, _, b_ai = req("/api/admin/issues?status=open&format=markdown", headers={"X-Admin-Token": "test_secret_admin_tok_12345"})
+                        d_ai = json.loads(b_ai)
+                        assert c_ai == 200 and d_ai.get("ok") and d_ai["summary"]["doneCount"] >= 1 and len(d_ai.get("issues", [])) >= 1 and "Tablet landscape" in d_ai.get("markdown", ""), f"Admin issues GET mismatch: {d_ai}"
+                        grp_iid = d_ai["issues"][0]["id"]
+                        c_au, _, b_au = req("/api/admin/issues/update", method="POST", body={"ids": [grp_iid], "status": "done", "note": "Batch verified"}, headers={"X-Admin-Token": "test_secret_admin_tok_12345"})
+                        assert c_au == 200 and json.loads(b_au).get("updatedCount") == 1
+                        print("[PASS] 53. Unified Feedback + Telegram Group/Bot Triage (/bindgroup, /setgrouplink, /bug, /summary, /export, /done) & Admin Issues API verified")
+                    finally:
+                        srv_mod.FEEDBACK_FILE = orig_fb53
+                        srv_mod.ENV_FILE = orig_env53
                 finally:
                     srv_mod.PROFILE_FILE = orig_prof
                     srv_mod.LB_FILE = orig_lb

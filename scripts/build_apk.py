@@ -32,12 +32,12 @@ LATEST_APK_DEST = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 RELEASE_META_DEST = os.path.join(DOWNLOADS_DIR, "app_release.json")
 
 DEFAULT_RELEASE_NOTES = {
-    "zh": "v1.0.17 (Build 171) 精细版本体系 & 玩家创造/存档 Pro 正式版：启用 4 段精细版本号（主版本.阶段.迭代·构建号），包含工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
-    "zh-TW": "v1.0.17 (Build 171) 精細版本體系 & 玩家創造/存檔 Pro 正式版：啟用 4 段精細版本號，包含工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊、6 槽位 Pro 存檔中心與 9 項底層修復。",
-    "en": "v1.0.17 (Build 171) Granular Versioning & Creator/Save Pro Release: New 4-part version scheme (Major.Stage.Iteration + Build), stackable Workshop Rule Mutators + Remix, Beam-Expectimax & Custom AI DNA with Web Worker Evolution, Seed Studio (opening preview + AI race), 6-Slot Save Center Pro (Cloud Sync/Lock/Notes/JSON), and 9 deep-audit fixes.",
-    "ja": "v1.0.17 (Build 171) 新バージョン体系＆クリエイター/セーブ Pro 版：4段バージョン管理採用、工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房、6枠クラウド対応セーブセンター＆9件の安定性修正。",
-    "ko": "v1.0.17 (Build 171) 정밀 버전 체계 & 크리에이터/세이브 Pro 릴리스: 4단계 버전 체계 적용, 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방, 6슬롯 클라우드 세이브 센터 및 9건 수정.",
-    "es": "v1.0.17 (Build 171) Versionado Detallado y Creador/Guardado Pro: Nuevo esquema de 4 partes (Major.Stage.Iteration + Build), Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución Web Worker, Estudio de Semillas, Centro de Guardado Pro de 6 ranuras con nube y 9 correcciones.",
+    "zh": "v1.1.0 Stable (Build 180) Google Play 正式发行候选版：启用官方独立域名 2048arena.app 与永久包名 com.newvirtunom.arena2048，升级 Android 16 (API 36) 全面屏安全区与专属启动页，新增全模式出块种子与 SEQ- 排种编排、云存档冲突保护、安全与离线韧性全面加固。",
+    "zh-TW": "v1.1.0 Stable (Build 180) Google Play 正式發行候選版：啟用官方網域 2048arena.app 與永久包名 com.newvirtunom.arena2048，升級 Android 16 (API 36) 全面屏安全區與品牌啟動頁，新增全模式出塊種子與 SEQ- 排種、雲存檔衝突保護與安全加固。",
+    "en": "v1.1.0 Stable (Build 180) Google Play Release Candidate: Official 2048arena.app domain & permanent package com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge & branded splash, universal deterministic spawn seeds + SEQ- composer, cloud-save conflict protection, security hardening & offline resilience.",
+    "ja": "v1.1.0 Stable (Build 180) Google Play 正式リリース候補：公式ドメイン 2048arena.app ＆永久パッケージ com.newvirtunom.arena2048、Android 16 (API 36) 対応、全モード出目シード＆SEQ-編成、クラウドセーブ競合保護＆セキュリティ強化。",
+    "ko": "v1.1.0 Stable (Build 180) Google Play 정식 출시 후보: 공식 도메인 2048arena.app 및 영구 패키지 com.newvirtunom.arena2048, Android 16 (API 36) 대응, 전 모드 시드 & SEQ- 편성, 클라우드 세이브 충돌 보호 및 보안 강화.",
+    "es": "v1.1.0 Stable (Build 180) Candidato Google Play: Dominio oficial 2048arena.app y paquete permanente com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge, semillas en todos los modos + compositor SEQ-, protección de conflictos en la nube y seguridad reforzada.",
 }
 
 
@@ -288,6 +288,9 @@ def main():
             required = [
                 "base/manifest/AndroidManifest.xml",
                 "base/assets/public/index.html",
+                "base/assets/public/privacy.html",
+                "base/assets/public/terms.html",
+                "base/assets/public/license.html",
                 "base/assets/public/css/app.css",
                 "base/assets/public/js/i18n.js",
                 "base/assets/public/js/core.js",
@@ -298,6 +301,9 @@ def main():
                 "AndroidManifest.xml",
                 "classes.dex",
                 "assets/public/index.html",
+                "assets/public/privacy.html",
+                "assets/public/terms.html",
+                "assets/public/license.html",
                 "assets/public/css/app.css",
                 "assets/public/js/i18n.js",
                 "assets/public/js/core.js",
@@ -307,6 +313,26 @@ def main():
         if missing:
             print(f"[build_apk] ERROR: {artifact_kind} missing required entries: {missing}", file=sys.stderr)
             sys.exit(1)
+        native_so = [n for n in names if n.endswith(".so")]
+        if native_so:
+            print(f"[build_apk] NOTE: Native .so libraries present ({len(native_so)}) — verify 16KB ELF alignment.")
+        else:
+            print("[build_apk] Verified 0 native .so libraries -> 100% Android 15/16 16 KB page-size compliant!")
+        if flavor == "playStore":
+            idx_entry = "base/assets/public/index.html" if build_aab else "assets/public/index.html"
+            idx_text = zf.read(idx_entry).decode("utf-8", errors="ignore")
+            if "window.__PLAY_STORE_BUILD__ = true;" not in idx_text:
+                print("[build_apk] ERROR: playStore artifact missing __PLAY_STORE_BUILD__ flag!", file=sys.stderr)
+                sys.exit(1)
+            forbidden = ("paypal.me", "ko-fi.com", "wechat-tip.jpg", "2048-Arena-latest.apk")
+            leaked = [tok for tok in forbidden if tok in idx_text]
+            if leaked:
+                print(f"[build_apk] ERROR: playStore artifact leaked restricted tokens: {leaked}", file=sys.stderr)
+                sys.exit(1)
+            if any("wechat-tip.jpg" in n for n in names):
+                print("[build_apk] ERROR: playStore artifact must not bundle wechat-tip.jpg!", file=sys.stderr)
+                sys.exit(1)
+            print("[build_apk] Verified playStore policy hygiene (0 external payment links, 0 APK self-updater, offline legal docs bundled)!")
         total_entries = len(names)
 
     if build_aab:
@@ -343,7 +369,7 @@ def main():
         if args.notes_en:
             notes["en"] = args.notes_en
         meta = {
-            "appId": "net.terrieradder.game2048",
+            "appId": "com.newvirtunom.arena2048",
             "version": short_ver,
             "versionName": ver_name,
             "versionCode": ver_code,

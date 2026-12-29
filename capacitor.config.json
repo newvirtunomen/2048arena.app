@@ -1,5 +1,5 @@
 {
-  "appId": "net.terrieradder.game2048",
+  "appId": "com.newvirtunom.arena2048",
   "appName": "2048 Arena",
   "webDir": "dist",
   "server": {
@@ -7,6 +7,6 @@
   },
   "android": {
     "allowMixedContent": false,
-    "backgroundColor": "#faf8ef"
+    "backgroundColor": "#181614"
   }
 }

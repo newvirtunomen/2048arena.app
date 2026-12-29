@@ -1,0 +1,54 @@
+name: 2048 Arena CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Core Engine, AI, i18n & Play Compliance Unit Tests
+        run: node tests/test_engine.mjs
+
+      - name: Run Backend API, Security & Cloud Save Integration Tests
+        run: python3 tests/test_server_api.py
+
+      - name: Verify Online Backup & Restore Integrity (Dry-Run + Isolated Restore)
+        run: |
+          python3 - <<'PY'
+          import os, tempfile
+          from db import GameDatabase
+          from scripts.backup_data import create_backup, verify_and_restore
+          with tempfile.TemporaryDirectory() as tmp:
+              db_p = os.path.join(tmp, "game2048.db")
+              bdir = os.path.join(tmp, "backups")
+              db = GameDatabase(db_p)
+              db.upsert_cloud_saves("ciuser", [{"boardSize": 4, "matrix": [[2,4,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], "score": 16, "maxTile": 4, "moves": 3}])
+              arc, man = create_backup(root_dir=tmp, backup_dir=bdir, tag="ci")
+              assert "game2048.db" in man["files"]
+              dry = verify_and_restore(arc, root_dir=tmp, backup_dir=bdir, dry_run=True)
+              assert dry["ok"] and dry["dryRun"]
+              db.delete_cloud_saves("ciuser")
+              assert db.get_cloud_saves("ciuser")["slots"][0] is None
+              restored = verify_and_restore(arc, root_dir=tmp, backup_dir=bdir, dry_run=False)
+              assert restored["ok"]
+              db2 = GameDatabase(db_p)
+              assert db2.get_cloud_saves("ciuser")["slots"][0]["score"] == 16
+              print("[CI PASS] Backup & Restore round-trip verified!")
+          PY

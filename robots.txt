@@ -1,11 +1,11 @@
 User-agent: *
 Allow: /
-Allow: /privacy
-Allow: /terms
-Allow: /license
 Disallow: /admin
-Disallow: /admin.html
 Disallow: /api/
+Disallow: /backups/
 Disallow: /downloads/
+Disallow: /store_assets/
+Disallow: /tests/
+Disallow: /docs/
 
-Sitemap: https://2048.terrier-adder.ts.net/sitemap.xml
+Sitemap: https://2048arena.app/sitemap.xml

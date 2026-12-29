@@ -1,10 +1,10 @@
 {
   "name": "2048 Arena",
   "short_name": "2048 Arena",
-  "description": "2048 Arena — Free, ad-free 2048 puzzle platform with 18+ modes, Web Worker AI Lab, 1v1 PvP, 6 languages, and offline play.",
+  "description": "2048 Arena — Free, ad-free 2048 puzzle platform with 18+ modes, Seed Studio, Web Worker AI Lab, 1v1 PvP, 6 languages, and offline play.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#faf8ef",
+  "background_color": "#181614",
   "theme_color": "#181614",
   "icons": [
     {

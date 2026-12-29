@@ -4,26 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <title>2048 Arena — Privacy Policy & Data Safety / 隐私政策与数据安全</title>
+  <title>2048 Arena — Privacy Policy &amp; Data Safety / 隐私政策与数据安全</title>
   <style>
-    :root { --bg:#faf8ef; --card:#ffffff; --border:#e2dacd; --ink:#3c3a32; --muted:#6f675e; --accent:#8f7a66; }
+    :root { --bg:#faf8ef; --card:#ffffff; --border:#e2dacd; --ink:#3c3a32; --muted:#6f675e; --accent:#8f7a66; --danger:#b91c1c; --danger-bg:rgba(220,38,38,0.06); }
     @media (prefers-color-scheme: dark) {
-      :root { --bg:#161513; --card:#22201d; --border:#36322d; --ink:#f2ede4; --muted:#b5aca2; --accent:#c8a46e; }
+      :root { --bg:#161513; --card:#22201d; --border:#36322d; --ink:#f2ede4; --muted:#b5aca2; --accent:#c8a46e; --danger:#f87171; --danger-bg:rgba(248,113,113,0.1); }
     }
     * { box-sizing:border-box; margin:0; padding:0; }
     body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); line-height:1.7; padding:24px 16px 60px; }
     .wrap { max-width:820px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px 24px; }
+    .card.deletion-box { border-color:var(--danger); background:var(--card); box-shadow:inset 0 0 0 1px var(--danger-bg); }
     .topbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
     h1 { font-size:22px; font-weight:800; }
     h2 { font-size:16px; font-weight:800; margin:16px 0 8px; }
     p, li { font-size:14px; color:var(--ink); }
-    ul { padding-left:20px; display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+    ul, ol { padding-left:20px; display:flex; flex-direction:column; gap:6px; margin-top:4px; }
     .muted { color:var(--muted); font-size:13px; }
     .btn { display:inline-block; padding:7px 14px; border-radius:9px; background:var(--accent); color:#fff; text-decoration:none; font-size:13px; font-weight:700; border:none; cursor:pointer; }
     table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
-    th, td { text-align:left; border:1px solid var(--border); padding:8px 10px; }
+    th, td { text-align:left; border:1px solid var(--border); padding:8px 10px; vertical-align:top; }
     th { background:rgba(143,122,102,0.12); }
+    code { padding:1px 5px; border-radius:5px; background:rgba(143,122,102,0.14); font-size:12.5px; }
   </style>
 </head>
 <body>
@@ -31,36 +33,34 @@
     <div class="card topbar">
       <div>
         <h1>2048 Arena · 隐私政策 / Privacy Policy</h1>
-        <div class="muted">Effective Date / 生效日期：2026-12-27 · Version 1.0.17 (Build 171)</div>
+        <div class="muted">Effective Date / 生效日期：2026-12-29 · Version 1.1.0 (Build 180)</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn" href="#deletion">账号注销 / Account Deletion</a>
         <a class="btn" href="/terms">服务条款 / Terms</a>
-        <a class="btn" href="/">← 返回游戏 / Back to Game</a>
+        <a class="btn" href="/license">开源许可 / License</a>
+        <a class="btn" href="/">← 返回游戏 / Back</a>
       </div>
     </div>
 
     <div class="card">
       <h2>一、中文版隐私政策与数据安全说明</h2>
-      <p><strong>2048 Arena</strong> 坚持「免费、零广告、最小化数据收集」原则。你无需注册、无需提供邮箱或手机号即可作为游客完整离线畅玩全部游戏模式。</p>
+      <p><strong>2048 Arena</strong> 坚持「免费、零广告、最小化数据收集」原则。你无需注册、无需提供邮箱或手机号即可作为游客完整离线畅玩全部游戏模式与 AI 实验室。</p>
       <h2>1. 我们收集哪些数据（仅在你主动使用联网功能时）</h2>
       <table>
         <thead><tr><th>数据类型</th><th>收集场景</th><th>用途与保留</th><th>是否共享第三方</th></tr></thead>
         <tbody>
-          <tr><td>游戏昵称、加盐哈希口令与 8 位恢复码（PBKDF2-SHA256）</td><td>你主动注册或开启云端同步时</td><td>跨设备同步最高分、头像、称号与统计，支持忘口令自助找回与全设备登出；服务端绝不存储明文口令或明文恢复码</td><td>绝不出售或共享</td></tr>
-          <tr><td>对局成绩、自定义残局、社区发言与客服反馈</td><td>主动提交排行榜、发布工坊关卡、广场留言、好友私聊或向作者提交客服/Bug 反馈</td><td>榜单展示、残局分享、社交与问题排查，受内容安全过滤、举报审核与反馈归档约束</td><td>仅公开展示你主动发布的内容；反馈仅用于客服回复</td></tr>
+          <tr><td>游戏昵称、加盐哈希口令与 8 位恢复码（PBKDF2-SHA256）</td><td>你主动注册或开启云端同步时</td><td>跨设备同步最高分、头像、称号、统计与云存档，支持忘口令自助找回与全设备登出；服务端绝不存储明文口令或明文恢复码</td><td>绝不出售或共享</td></tr>
+          <tr><td>云端对局存档（最多 6 个手动槽位，含棋盘快照、种子与规则词条）</td><td>你在存档中心主动点击「上传云端」时</td><td>跨设备备份与恢复对局进度；可随时覆盖或随账号注销立即彻底清除</td><td>绝不出售或共享</td></tr>
+          <tr><td>对局成绩、自定义残局/规则词条、社区内容与客服反馈</td><td>主动提交排行榜、发布工坊关卡、好友私聊、社区留言或提交客服/Bug 反馈</td><td>榜单展示、残局分享、社交与问题排查，受内容安全过滤、举报审核与拉黑机制约束</td><td>仅公开展示你主动发布的内容；反馈仅用于客服回复</td></tr>
           <tr><td>匿名运行指标与前端错误日志</td><td>在线游玩时自动记录（不含个人身份）</td><td>定位崩溃 Bug 与优化性能，服务端自动滚动清理 90 天以上旧记录</td><td>绝不用于广告追踪</td></tr>
         </tbody>
       </table>
       <h2>2. 零第三方广告与权限最小化</h2>
       <ul>
-        <li>本应用<strong>不集成任何广告 SDK、不收集设备 IMEI/通讯录/定位/相册权限</strong>，Android 版仅声明基础网络权限（<code>INTERNET</code>）。</li>
-        <li>本地存档、设置与回放保存在你的设备本地存储（<code>localStorage</code>），离线完全可用。</li>
-      </ul>
-      <h2>3. 你的数据权利（导出、屏蔽与永久注销账号）</h2>
-      <ul>
-        <li><strong>数据导出</strong>：登录账号后，可在「个人中心 → 账号管理」中一键导出你的全部云端数据（JSON）。</li>
-        <li><strong>屏蔽、举报与解除屏蔽</strong>：可随时在社区广场、残局工坊、好友私聊与玩家名片中举报违规内容或拉黑特定玩家，并可在「账号管理 → 屏蔽名单」中随时解除屏蔽。</li>
-        <li><strong>永久注销账号</strong>：打开 2048 Arena →「个人中心」→「账号与安全」→「永久注销账号」（校验口令并输入 <code>DELETE</code> 确认），系统将立即且不可逆地彻底删除你在服务器上的账号档案、会话令牌、排行榜记录、好友与私聊记录。如你无法访问应用，也可通过邮箱 <strong>newvirtunomen@gmail.com</strong> 申请人工核验删除（7 个工作日内完成）。</li>
+        <li>本应用<strong>不集成任何广告 SDK、不收集设备 IMEI/通讯录/定位/相册/广告 ID（AD_ID）</strong>，Android 版仅声明基础网络权限（<code>android.permission.INTERNET</code>）。</li>
+        <li>本地存档、设置、自定义 AI DNA 与回放保存在设备本地存储（<code>localStorage</code>），离线完全可用。</li>
+        <li>客户端与服务器之间的全部网络通信均通过 HTTPS（TLS）加密传输。</li>
       </ul>
     </div>
 
@@ -70,23 +70,37 @@
       <h2>1. Data Collected (Only When You Use Optional Online Features)</h2>
       <ul>
         <li><strong>Optional Account Credentials</strong>: A player-chosen nickname, a 4–16 character passphrase, and an optional 8-char recovery code — all stored solely as salted PBKDF2-SHA256 hashes (plaintext secrets are never stored), plus revocable session tokens with all-device sign-out.</li>
-        <li><strong>Gameplay, UGC &amp; Support Feedback</strong>: Voluntary leaderboard scores, custom Workshop puzzles, avatars (presets or &le;64 KB compressed image), Community Plaza posts, friend lists, direct messages, and voluntary bug/feedback tickets submitted to the developer.</li>
+        <li><strong>Optional Cloud Game Saves</strong>: Up to 6 manually uploaded board snapshots (scores, tile matrix, deterministic seed &amp; custom rule mutators) stored strictly for cross-device save recovery when you explicitly click Upload.</li>
+        <li><strong>Gameplay, UGC &amp; Support Feedback</strong>: Voluntary leaderboard scores, custom Workshop puzzles &amp; rule mutators, avatars (presets or &le;64 KB compressed image), friend lists, direct messages, and voluntary bug/feedback tickets submitted to the developer.</li>
         <li><strong>Diagnostics &amp; Crash Logs</strong>: Pseudonymous session metrics and client JS error messages used strictly to fix bugs and improve stability; automatically pruned after 90 days.</li>
       </ul>
       <h2>2. No Ads, No Data Selling, Minimal Permissions</h2>
       <ul>
-        <li>We do <strong>not</strong> use third-party advertising networks, behavioral tracking SDKs, or data brokers.</li>
+        <li>We do <strong>not</strong> use third-party advertising networks, behavioral tracking SDKs, Advertising ID (<code>AD_ID</code>), or data brokers.</li>
         <li>The Android app requests only <code>android.permission.INTERNET</code>. No contacts, location, microphone, camera, or external storage permissions are requested.</li>
-        <li>All network traffic between the app and our server is encrypted in transit via HTTPS (TLS).</li>
+        <li>All network traffic between the app and our server is encrypted in transit via HTTPS (TLS); cleartext HTTP traffic is explicitly disabled.</li>
       </ul>
-      <h2>3. Data Export, UGC Safety &amp; Account Deletion</h2>
+      <h2>3. Data Export &amp; UGC Safety</h2>
       <ul>
-        <li><strong>Export Your Data</strong>: Signed-in players can export their full cloud account archive (JSON) at any time from <em>Me &rarr; Account &amp; Security</em>.</li>
-        <li><strong>Report, Block &amp; Unblock</strong>: Players can report abusive UGC (Plaza posts, Workshop puzzles, direct messages, and player profiles) and block/unblock other users directly inside the app.</li>
-        <li><strong>Delete Account &amp; Data</strong>: Go to <em>Me &rarr; Account &amp; Security &rarr; Permanently Delete Account</em> inside 2048 Arena (or on the web at <a href="/">2048 Arena</a>) to immediately erase your cloud profile, active sessions, leaderboard entries, friends list, and direct messages. You may also request deletion via email at <strong>newvirtunomen@gmail.com</strong>.</li>
+        <li><strong>Export Your Data</strong>: Signed-in players can export their full cloud account archive (JSON, including cloud saves) at any time from <em>Me &rarr; Account &amp; Security</em>.</li>
+        <li><strong>Report, Block &amp; Unblock</strong>: Players can report abusive UGC (Workshop puzzles, direct messages, player profiles) and block/unblock other users directly inside the app.</li>
       </ul>
       <h2>4. Children's Privacy</h2>
-      <p>2048 Arena does not knowingly collect personally identifiable information (such as real names, email addresses, or phone numbers) from children under 13. Parents or guardians may contact <strong>newvirtunomen@gmail.com</strong> to request immediate removal of any nickname or UGC entry.</p>
+      <p>2048 Arena does not knowingly collect personally identifiable information (such as real names, email addresses, or phone numbers) from children under 13. Parents or guardians may contact <strong>support@newvirtunom.com</strong> to request immediate removal of any nickname or UGC entry.</p>
+    </div>
+
+    <div class="card deletion-box" id="deletion">
+      <h2>III. 账号与云端数据永久注销指引 / Account &amp; Data Deletion</h2>
+      <p><strong>2048 Arena</strong>（开发者：VirtuNom）提供即时自助注销与邮件人工核验注销两种方式，符合 Google Play 账号删除政策：</p>
+      <ol>
+        <li><strong>应用内 / 网页端即时注销（推荐，立即生效）</strong>：打开 2048 Arena（Android App 或 <a href="https://2048arena.app/">https://2048arena.app/</a>）&rarr; 进入底栏「<strong>我的 / Me</strong>」&rarr; 点击「<strong>账号与同步 / Account &amp; Security</strong>」&rarr; 在危险操作区点击「<strong>永久注销账号 / Permanently Delete Account</strong>」&rarr; 输入口令与 <code>DELETE</code> 确认。</li>
+        <li><strong>邮件申请注销（如已卸载应用或忘记口令）</strong>：发送邮件至 <strong>support@newvirtunom.com</strong>，主题注明 <code>2048 Arena Account Deletion</code> 并附上你的游戏昵称，我们将在 <strong>7 个工作日内</strong>完成核验并彻底删除。</li>
+      </ol>
+      <h2>删除范围与保留说明 / What Data Is Deleted</h2>
+      <ul>
+        <li><strong>立即且不可逆永久删除的数据</strong>：云端账号档案（昵称、PBKDF2 口令哈希、恢复码、自定义头像与统计）、所有活跃会话令牌、全部 6 槽云端存档（<code>cloud_saves</code>）、排行榜个人记录、好友列表、拉黑名单与私聊消息记录。</li>
+        <li><strong>无需删除或自动滚动清理的数据</strong>：保存在你设备本地浏览器/App 中的 <code>localStorage</code> 存档可直接在本地清除或卸载 App 移除；不含个人身份的匿名性能/崩溃日志在 90 天后自动滚动清除。</li>
+      </ul>
     </div>
   </div>
 </body>

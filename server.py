@@ -19,7 +19,7 @@ import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from db import GameDatabase
+from db import CloudSaveConflictError, GameDatabase
 import moderation
 import bots
 
@@ -53,10 +53,12 @@ MAX_LIVE_ROOMS = 120
 PVP_ROOMS = {}
 PVP_ROOM_TTL = 120.0
 MAX_PVP_ROOMS = 80
-APP_VERSION = "v1.0.17"
-APP_VERSION_NAME = "1.0.17"
-APP_VERSION_CODE = 171
-APP_BUILD_LABEL = "v1.0.17 (Build 171)"
+APP_VERSION = "v1.1.0"
+APP_VERSION_NAME = "1.1.0"
+APP_VERSION_CODE = 180
+APP_BUILD_LABEL = "v1.1.0 (Build 180)"
+APP_PRIMARY_ORIGIN = "https://2048arena.app"
+TRUSTED_WEB_HOSTS = {"2048arena.app", "www.2048arena.app", "2048.terrier-adder.ts.net"}
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000
 DOWNLOADS_DIR = os.path.join(BASE_DIR, "downloads")
@@ -71,12 +73,12 @@ PVP_DISCONNECT_TIMEOUT = 25.0
 STARTED_AT = time.time()
 
 DEFAULT_APP_RELEASE_NOTES = {
-    "zh": "v1.0.17 (Build 171) 精细版本体系 & 玩家创造/存档 Pro 正式版：启用 4 段精细版本号（主版本.阶段.迭代·构建号），包含工坊可叠加规则词条与一键 Remix、Beam-Expectimax 与自定义 AI DNA/Web Worker 遗传进化、🌱 种子工坊（开局预览与人机同种 PK）、6 槽位 Pro 存档中心（备注/加锁/云同步/JSON 导入导出）及 9 项底层稳定性修复。",
-    "zh-TW": "v1.0.17 (Build 171) 精細版本體系 & 玩家創造/存檔 Pro 正式版：啟用 4 段精細版本號，包含工坊可疊加規則詞條與一鍵 Remix、Beam-Expectimax 與自訂 AI DNA/Web Worker 遺傳進化、🌱 種子工坊、6 槽位 Pro 存檔中心與 9 項底層修復。",
-    "en": "v1.0.17 (Build 171) Granular Versioning & Creator/Save Pro Release: New 4-part version scheme (Major.Stage.Iteration + Build), stackable Workshop Rule Mutators + Remix, Beam-Expectimax & Custom AI DNA with Web Worker Evolution, Seed Studio (opening preview + AI race), 6-Slot Save Center Pro (Cloud Sync/Lock/Notes/JSON), and 9 deep-audit fixes.",
-    "ja": "v1.0.17 (Build 171) 新バージョン体系＆クリエイター/セーブ Pro 版：4段バージョン管理採用、工房ルール変異＆Remix、Beam-Expectimax＆カスタムAI DNA自動進化、シード工房、6枠クラウド対応セーブセンター＆9件の安定性修正。",
-    "ko": "v1.0.17 (Build 171) 정밀 버전 체계 & 크리에이터/세이브 Pro 릴리스: 4단계 버전 체계 적용, 공방 규칙 변형 + Remix, Beam-Expectimax & 커스텀 AI DNA 자동 진화, 시드 공방, 6슬롯 클라우드 세이브 센터 및 9건 수정.",
-    "es": "v1.0.17 (Build 171) Versionado Detallado y Creador/Guardado Pro: Nuevo esquema de 4 partes (Major.Stage.Iteration + Build), Mutadores de Taller + Remix, Beam-Expectimax y ADN IA con evolución Web Worker, Estudio de Semillas, Centro de Guardado Pro de 6 ranuras con nube y 9 correcciones.",
+    "zh": "v1.1.0 Stable (Build 180) Google Play 正式发行候选版：启用官方独立域名 2048arena.app 与永久品牌包名 com.newvirtunom.arena2048，升级 Android 16 (API 36) 全面屏安全区/预测返回/专属品牌启动页，新增全模式确定性出块种子与 SEQ- 排种编排、云存档并发冲突保护、防 IP 伪造限流与 CSP 安全加固、Android 后台自动存档暂停与飞行模式离线法律文档阅读。",
+    "zh-TW": "v1.1.0 Stable (Build 180) Google Play 正式發行候選版：啟用官方獨立網域 2048arena.app 與永久包名 com.newvirtunom.arena2048，升級 Android 16 (API 36) 全面屏安全區與品牌啟動頁，新增全模式出塊種子與 SEQ- 排種編排、雲存檔衝突保護、安全標頭加固與離線韌性優化。",
+    "en": "v1.1.0 Stable (Build 180) Google Play Release Candidate: Official 2048arena.app domain & permanent package com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge & branded splash, universal deterministic spawn seeds + SEQ- composer, cloud-save conflict protection (HTTP 409), anti-spoof rate limiting & CSP hardening, background auto-pause/save, and full offline legal reader.",
+    "ja": "v1.1.0 Stable (Build 180) Google Play 正式リリース候補版：公式ドメイン 2048arena.app ＆永久パッケージ com.newvirtunom.arena2048、Android 16 (API 36) 対応、全モード出目シード＆SEQ-編成、クラウドセーブ競合保護、セキュリティ強化＆オフライン最適化。",
+    "ko": "v1.1.0 Stable (Build 180) Google Play 정식 출시 후보: 공식 도메인 2048arena.app 및 영구 패키지 com.newvirtunom.arena2048, Android 16 (API 36) 대응, 전 모드 시드 & SEQ- 순서 편성, 클라우드 세이브 충돌 보호, 보안 헤더 강화 및 오프라인 최적화.",
+    "es": "v1.1.0 Stable (Build 180) Candidato Google Play: Dominio oficial 2048arena.app y paquete permanente com.newvirtunom.arena2048, Android 16 (API 36) Edge-to-Edge, semillas deterministas en todos los modos + compositor SEQ-, protección de conflictos en la nube, seguridad CSP y modo sin conexión mejorado.",
 }
 
 
@@ -121,7 +123,7 @@ def get_app_release_info():
     ver_name = str(meta.get("versionName") or APP_VERSION_NAME)
     return {
         "ok": True,
-        "appId": str(meta.get("appId") or "net.terrieradder.game2048"),
+        "appId": str(meta.get("appId") or "com.newvirtunom.arena2048"),
         "version": ver_short,
         "versionName": ver_name,
         "versionCode": ver_code,
@@ -154,7 +156,7 @@ SUPPORT_SYSTEM_PROMPT = (
     "2. 账号与安全：支持游客免登录畅玩，或注册/登录「昵称 + 4~16 位口令」（PBKDF2-SHA256 哈希 + 会话令牌 + 8位一次性恢复码找回 + 一键退出全部设备），支持数据导出与永久注销；支持 6 国语言切换。\n"
     "3. 排行榜与 AI：五大榜单仅纯手打对局可提交，经服务端反作弊校验；允许辅助模式时可点工具栏「AI 助手」或点「2048」标题呼出置换表 Expectimax 大师 AI（带四方向评分条与目标自动暂停）；AI 实验室在独立 Web Worker 运行。\n"
     "4. 社区与无障碍：支持 15 套皮肤、色觉辅助、高对比度、无动画与 5 套音效包；广场、工坊、私聊与名片均内置「举报」与「拉黑」，且可在「账号管理 → 屏蔽名单」随时解除屏蔽。\n"
-    "5. 隐私与联系：隐私政策见 /privacy，服务条款见 /terms；如需联系作者、提交 Bug 反馈或申诉，请引导玩家切换到顶部「真人客服 / 意见反馈」标签直接发消息，或发邮件至 newvirtunomen@gmail.com。\n"
+    "5. 隐私与联系：隐私政策见 /privacy，服务条款见 /terms，开源许可见 /license；如需提交 Bug 反馈、功能建议或加入玩家讨论，请直接使用本窗口下方的「提交反馈 / 建议（Bot 自动汇总）」表单、加入官方 Telegram 交流群，或发邮件至 support@newvirtunom.com。\n"
 )
 
 
@@ -200,16 +202,16 @@ def build_local_faq_reply(user_text):
             if is_en else
             "2048 Arena 免费无广告，支持网页 PWA 离线安装与官方安卓正式版 APK！在首页「个人中心 → 安卓 App / 更新」即可一键检查并下载最新签名 APK。"
         )
-    if any(k in low for k in ("bug", "报错", "反馈", "作者", "联系", "建议", "feedback", "contact", "author", "help")):
+    if any(k in low for k in ("bug", "报错", "反馈", "作者", "联系", "建议", "群", "telegram", "feedback", "contact", "author", "help", "group", "community")):
         return (
-            "To report a bug, suggest a feature, or message the developer directly, switch to the 'Human Support / Feedback' tab above (tick the diagnostic checkbox for bugs!) or email newvirtunomen@gmail.com."
+            "You can submit a bug report or feature idea directly in the Feedback box below (tick the diagnostic checkbox for bugs — our Telegram Bot automatically logs and summarizes it for upcoming updates), join our Telegram Community Group, or email support@newvirtunom.com."
             if is_en else
-            "如需反馈 Bug、提功能建议或直接联系作者，请点击上方切换到「真人客服 / 意见反馈」标签留言（反馈 Bug 时可勾选附带诊断信息），消息会直达作者并可在本窗口收到回复，也可发邮件至 newvirtunomen@gmail.com。"
+            "你可以在本窗口下方直接提交 Bug 反馈或功能建议（反馈 Bug 建议勾选附带诊断信息，Telegram Bot 会自动归档汇总用于后续版本升级），也可以加入官方 Telegram 交流群一起讨论，或发邮件至 support@newvirtunom.com。"
         )
     return (
-        "Thanks for asking! You can ask me about Ranked Arena vs Free modes, Cloud Sync & Recovery Codes, Roguelike/Items, AI Assistant, Community safety (Report/Block), or Android App — or switch to the 'Human Support / Feedback' tab above to message the developer directly."
+        "Thanks for asking! You can ask me about Ranked Arena vs Free modes, Cloud Sync & Recovery Codes, Roguelike/Items, AI Assistant, Community safety (Report/Block), or Android App — or submit feedback via the Bot form below / join our Telegram Community Group."
         if is_en else
-        "收到你的提问！你可以问我关于「冲榜与自由模式区别」「跨设备同步与恢复码」「肉鸽/道具玩法」「AI 助手与实验室」「举报/屏蔽管理」或「安卓 App 下载」的问题；如需直接联系作者或提交 Bug 反馈，请切换上方「真人客服 / 意见反馈」标签留言~"
+        "收到你的提问！你可以问我关于「冲榜与自由模式区别」「跨设备同步与恢复码」「肉鸽/道具玩法」「AI 助手与实验室」「举报/屏蔽管理」或「安卓 App 下载」的问题；如需提交 Bug 或建议，直接填下方反馈表（Bot 自动汇总）或加入官方 Telegram 交流群~"
     )
 
 
@@ -250,6 +252,286 @@ def get_telegram_config():
     chat_id = os.environ.get("TELEGRAM_CHAT_ID") or file_cfg.get("TELEGRAM_CHAT_ID") or ""
     proxy = os.environ.get("TELEGRAM_PROXY") or file_cfg.get("TELEGRAM_PROXY") or ""
     return bot_token.strip(), chat_id.strip(), proxy.strip()
+
+
+def get_telegram_community_config():
+    file_cfg = load_env_config()
+    group_id = (
+        os.environ.get("TELEGRAM_GROUP_ID")
+        or file_cfg.get("TELEGRAM_GROUP_ID")
+        or DB.get_bot_setting("tg_group_id", "")
+        or ""
+    ).strip()
+    group_url = (
+        os.environ.get("TELEGRAM_GROUP_INVITE_URL")
+        or file_cfg.get("TELEGRAM_GROUP_INVITE_URL")
+        or DB.get_bot_setting("tg_group_invite_url", "")
+        or ""
+    ).strip()
+    if group_url and not (group_url.startswith("https://t.me/") or group_url.startswith("https://telegram.me/")):
+        group_url = ""
+    bot_username = (
+        os.environ.get("TELEGRAM_BOT_USERNAME")
+        or file_cfg.get("TELEGRAM_BOT_USERNAME")
+        or DB.get_bot_setting("tg_bot_username", "")
+        or ""
+    ).strip().lstrip("@")
+    raw_admins = (
+        os.environ.get("TELEGRAM_ADMIN_USER_IDS")
+        or file_cfg.get("TELEGRAM_ADMIN_USER_IDS")
+        or ""
+    ).strip()
+    admin_ids = {x.strip() for x in raw_admins.split(",") if x.strip()}
+    _, admin_chat_id, _ = get_telegram_config()
+    if admin_chat_id and not admin_chat_id.startswith("-") and not admin_chat_id.startswith("你的"):
+        admin_ids.add(admin_chat_id)
+    try:
+        digest_hour = int(os.environ.get("TELEGRAM_DIGEST_HOUR") or file_cfg.get("TELEGRAM_DIGEST_HOUR") or "21")
+    except ValueError:
+        digest_hour = 21
+    fwd_raw = os.environ.get("TELEGRAM_FORWARD_WEB_TO_GROUP")
+    if fwd_raw is None:
+        fwd_raw = file_cfg.get("TELEGRAM_FORWARD_WEB_TO_GROUP", "0")
+    forward_web_to_group = str(fwd_raw).strip().lower() in ("1", "true", "yes", "on")
+    return {
+        "groupId": group_id,
+        "groupInviteUrl": group_url,
+        "botUsername": bot_username,
+        "botUrl": f"https://t.me/{bot_username}" if bot_username else "",
+        "adminUserIds": admin_ids,
+        "digestHour": digest_hour,
+        "forwardWebToGroup": forward_web_to_group,
+    }
+
+
+def is_telegram_admin(sender_chat_id, sender_user_id, admin_chat_id="", admin_user_ids=None):
+    cid = str(sender_chat_id or "").strip()
+    uid = str(sender_user_id or "").strip()
+    acid = str(admin_chat_id or "").strip()
+    admins = set(admin_user_ids or set())
+    if acid and cid == acid:
+        return True
+    if uid and (uid == acid or uid in admins):
+        return True
+    return False
+
+
+def fetch_and_cache_bot_username(bot_token, opener):
+    cached = DB.get_bot_setting("tg_bot_username", "").strip().lstrip("@")
+    if cached:
+        return cached
+    try:
+        req = urllib.request.Request(f"https://api.telegram.org/bot{bot_token}/getMe", method="GET")
+        with opener.open(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        uname = str(((data.get("result") or {}).get("username")) or "").strip().lstrip("@")
+        if uname:
+            DB.set_bot_setting("tg_bot_username", uname)
+            return uname
+    except Exception:
+        pass
+    return ""
+
+
+def _parse_tg_command(raw_text, bot_username=""):
+    text = str(raw_text or "").strip()
+    if not text.startswith("/"):
+        return "", ""
+    parts = text.split(None, 1)
+    head = parts[0][1:]
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    if "@" in head:
+        cmd, target_bot = head.split("@", 1)
+        if bot_username and target_bot.strip().lower() != bot_username.strip().lower():
+            return "", ""
+        head = cmd
+    return head.strip().lower(), arg
+
+
+def handle_telegram_bot_command(msg, admin_chat_id="", community_cfg=None):
+    """Process a single Telegram Bot message in admin DM or community group.
+    Returns (reply_text, admin_notify_text) — either may be empty string.
+    """
+    if not isinstance(msg, dict):
+        return "", ""
+    chat = msg.get("chat") or {}
+    chat_id = str(chat.get("id") or "").strip()
+    chat_type = str(chat.get("type") or "private").strip().lower()
+    chat_title = str(chat.get("title") or "").strip()
+    sender = msg.get("from") or {}
+    sender_id = str(sender.get("id") or "").strip()
+    sender_name = (
+        str(sender.get("username") or "").strip()
+        or " ".join(x for x in (str(sender.get("first_name") or "").strip(), str(sender.get("last_name") or "").strip()) if x)
+        or "TelegramUser"
+    )
+    if sender.get("username"):
+        sender_name = "@" + str(sender["username"]).strip()
+
+    cfg = community_cfg if isinstance(community_cfg, dict) else get_telegram_community_config()
+    bound_group_id = str(cfg.get("groupId") or "").strip()
+    bot_username = str(cfg.get("botUsername") or "").strip()
+    admin_ids = set(cfg.get("adminUserIds") or set())
+    is_admin = is_telegram_admin(chat_id, sender_id, admin_chat_id=admin_chat_id, admin_user_ids=admin_ids)
+    is_group = chat_type in ("group", "supergroup")
+    is_allowed_chat = is_admin or (is_group and bound_group_id and chat_id == bound_group_id)
+
+    raw_text = str(msg.get("text") or msg.get("caption") or "").strip()
+    cmd, arg = _parse_tg_command(raw_text, bot_username=bot_username)
+
+    if not cmd:
+        return "", ""
+
+    # Admin can bind any group the bot was added to
+    if cmd == "bindgroup":
+        if not is_admin:
+            return "⛔ 仅管理员可执行 /bindgroup 绑定交流群。", ""
+        if not is_group:
+            return "ℹ️ 请先把 Bot 拉入你的 Telegram 交流群，再在群里发送 /bindgroup。", ""
+        DB.set_bot_setting("tg_group_id", chat_id)
+        if chat_title:
+            DB.set_bot_setting("tg_group_title", chat_title[:80])
+        return (
+            f"✅ 已绑定 2048 Arena 官方交流反馈群「{chat_title or chat_id}」！\n"
+            f"群内玩家现在可直接发送：\n"
+            f"• /bug <问题描述> — 上报 Bug\n"
+            f"• /idea <建议内容> — 提交优化建议\n"
+            f"• /beta <封测反馈> — 提交封测体验\n"
+            f"管理员可在私聊发 /summary 查看全局汇总，或发 /setgrouplink <群邀请链接> 将本群展示到游戏内反馈中心。"
+        ), f"🔗 已绑定交流群：{chat_title or chat_id} (`{chat_id}`)"
+
+    if not is_allowed_chat:
+        if cmd in ("start", "help") and not is_group:
+            return (
+                "👋 欢迎使用 2048 Arena 反馈机器人！\n"
+                "请加入官方交流群并在群内使用 /bug、/idea、/beta 提交反馈，或直接在游戏内「AI 客服与反馈」提交。"
+            ), ""
+        return "", ""
+
+    if cmd in ("start", "help"):
+        if is_admin and not is_group:
+            return (
+                "🤖 2048 Arena 反馈与升级汇总 Bot（管理员模式）\n"
+                "━━━━━━━━━━━━━━\n"
+                "【记录问题】\n"
+                "• /bug <描述> — 记录 Bug 缺陷\n"
+                "• /idea <描述> — 记录功能建议\n"
+                "• /beta <描述> — 记录封测体验\n"
+                "【汇总与管理】\n"
+                "• /summary — 实时汇总全部未解决问题（游戏内 + 交流群 + 举报）\n"
+                "• /list [open|done|bug|idea] — 查看工单明细\n"
+                "• /done <编号> [备注] — 标记已修复\n"
+                "• /ignore <编号> [备注] — 标记忽略\n"
+                "• /reopen <编号> — 重新打开工单\n"
+                "• /export — 生成 Markdown 待升级清单\n"
+                "【交流群配置】\n"
+                "• 在交流群内发送 /bindgroup — 自动绑定该群\n"
+                "• /setgrouplink https://t.me/... — 配置游戏内展示的交流群邀请链接"
+            ), ""
+        return (
+            "👋 欢迎使用 2048 Arena 交流群反馈 Bot！\n"
+            "• /bug <问题描述> — 提交 Bug（也可直接回复某条消息再发 /bug）\n"
+            "• /idea <优化建议> — 提交玩法或界面建议\n"
+            "• /beta <封测体验> — 提交安卓封测反馈\n"
+            "所有有效反馈都会自动汇总入库，纳入后续版本升级清单！"
+        ), ""
+
+    if cmd == "setgrouplink":
+        if not is_admin:
+            return "⛔ 仅管理员可配置交流群链接。", ""
+        link = arg.strip()
+        if link.lower() in ("clear", "none", "off"):
+            DB.set_bot_setting("tg_group_invite_url", "")
+            return "✅ 已清空游戏内展示的 Telegram 交流群链接。", ""
+        if not (link.startswith("https://t.me/") or link.startswith("https://telegram.me/")):
+            return "❌ 链接格式无效，请以 https://t.me/ 开头（例如 /setgrouplink https://t.me/+xxxx ）。", ""
+        DB.set_bot_setting("tg_group_invite_url", link[:200])
+        return f"✅ 已更新游戏内「加入 Telegram 交流群」链接：\n{link}\n无需重新部署，游戏前端刷新即生效！", ""
+
+    if cmd in ("bug", "idea", "beta", "feedback"):
+        replied = msg.get("reply_to_message") if isinstance(msg.get("reply_to_message"), dict) else None
+        replied_text = str((replied or {}).get("text") or (replied or {}).get("caption") or "").strip() if replied else ""
+        body_text = arg or replied_text
+        if not body_text:
+            return f"ℹ️ 用法：/{cmd} <具体描述>（也可以回复群里的一条消息后直接发 /{cmd}）", ""
+        if arg and replied_text:
+            body_text = f"{arg}（引用：{replied_text[:180]}）"
+        ok_m, err_m = moderation.check_text(body_text)
+        if not ok_m:
+            return f"⚠️ 内容未通过安全过滤：{err_m}", ""
+        cat_map = {"bug": "bug", "idea": "idea", "beta": "beta", "feedback": "other"}
+        cat_zh = {"bug": "🐞Bug 缺陷", "idea": "💡功能建议", "beta": "🧪封测体验", "feedback": "📝综合反馈"}[cmd]
+        src = "tg_group" if is_group else "tg_dm"
+        issue = DB.create_issue(
+            source=src,
+            category=cat_map[cmd],
+            message=body_text[:1000],
+            reporter=sender_name[:64],
+            tg_chat_id=chat_id,
+            tg_msg_id=int(msg.get("message_id") or 0),
+        )
+        if not issue:
+            return "❌ 工单保存失败，请稍后重试。", ""
+        reply = (
+            f"✅ 已收录工单 #{issue['code']}（{cat_zh}）\n"
+            f"提交人：{sender_name}\n"
+            f"已自动加入待升级汇总库，感谢反馈！"
+        )
+        notify = ""
+        if is_group and admin_chat_id and chat_id != str(admin_chat_id):
+            notify = (
+                f"📣 交流群新工单 #{issue['code']} [{cat_zh}]\n"
+                f"• 来自：{sender_name}（{chat_title or '交流群'}）\n"
+                f"• 内容：{issue['message'][:320]}\n"
+                f"发送 /summary 查看全部待处理汇总"
+            )
+        return reply, notify
+
+    # Admin-only triage & summary commands
+    if cmd in ("summary", "triage"):
+        if not is_admin:
+            return "⛔ 仅管理员可查看全局问题汇总。", ""
+        return DB.format_issue_summary_text(max_items=15), ""
+
+    if cmd == "list":
+        if not is_admin:
+            return "⛔ 仅管理员可查看工单明细。", ""
+        tok = arg.lower().strip()
+        st = "open"
+        cat = ""
+        if tok in ("open", "done", "ignored", "all"):
+            st = tok
+        elif tok in ("bug", "idea", "beta", "report", "question", "other"):
+            cat = tok
+        items = DB.list_issues(status=st, category=cat, limit=15)
+        if not items:
+            return f"📭 当前没有符合条件的工单（status={st}{', cat=' + cat if cat else ''}）。", ""
+        lines = [f"📋 工单列表（status={st}{', cat=' + cat if cat else ''} · 共 {len(items)} 条）："]
+        for it in items:
+            lines.append(f"• #{it['code']} [{it['category']}·{it['status']}] {it['reporter']}: {it['message'].replace(chr(10), ' ')[:85]}")
+        return "\n".join(lines)[:3850], ""
+
+    if cmd in ("done", "ignore", "reopen"):
+        if not is_admin:
+            return "⛔ 仅管理员可修改工单状态。", ""
+        parts = arg.split(None, 1)
+        if not parts:
+            return f"ℹ️ 用法：/{cmd} <工单编号> [备注]，例如 /{cmd} 12 已在 v1.1.1 修复", ""
+        target_id = parts[0]
+        note = parts[1].strip() if len(parts) > 1 else ""
+        new_st = "open" if cmd == "reopen" else cmd
+        updated = DB.update_issue_status(target_id, new_st, note=note)
+        if not updated:
+            return f"❌ 未找到工单 {target_id}。", ""
+        icon = {"done": "✅ 已标记完成", "ignored": "🗑️ 已忽略", "open": "🔄 已重新打开"}[new_st]
+        return f"{icon}：#{updated['code']}（{updated['message'][:60]}）", ""
+
+    if cmd == "export":
+        if not is_admin:
+            return "⛔ 仅管理员可导出升级清单。", ""
+        return DB.format_issue_export_markdown(max_items=35)[:3850], ""
+
+    return "", ""
 
 
 def get_support_upstream_url():
@@ -377,7 +659,7 @@ def push_support_to_telegram(session_id, name, category, text, msg_time):
 
 
 def telegram_reply_poller():
-    write_log("[Telegram] Human support reply poller thread started.")
+    write_log("[Telegram] Unified Feedback & Community Group Bot poller thread started.")
     backoff_sec = 10.0
     while True:
         try:
@@ -385,10 +667,11 @@ def telegram_reply_poller():
                 time.sleep(10.0)
                 continue
             bot_token, chat_id, proxy_url = get_telegram_config()
-            if not bot_token or bot_token.startswith("你的") or not chat_id or chat_id.startswith("你的"):
+            if not bot_token or bot_token.startswith("你的"):
                 time.sleep(10.0)
                 continue
             opener = build_tg_opener(proxy_url)
+            fetch_and_cache_bot_username(bot_token, opener)
             with LOCK:
                 store = load_support_store_locked()
                 offset = store["tgUpdateOffset"]
@@ -406,6 +689,7 @@ def telegram_reply_poller():
                 continue
 
             max_uid = offset
+            comm_cfg = get_telegram_community_config()
             for upd in updates:
                 uid = int(upd.get("update_id", 0))
                 if uid + 1 > max_uid:
@@ -414,10 +698,40 @@ def telegram_reply_poller():
                 if not isinstance(msg, dict):
                     continue
                 sender_chat_id = str((msg.get("chat") or {}).get("id") or "")
-                if sender_chat_id != str(chat_id):
-                    continue
                 reply_text = str(msg.get("text") or msg.get("caption") or "").strip()
-                if not reply_text or reply_text.startswith("/"):
+                if not reply_text:
+                    continue
+
+                # 1. Handle unified Bot commands (/bug, /idea, /beta, /summary, /done, /bindgroup, /setgrouplink, /export, /help)
+                if reply_text.startswith("/"):
+                    bot_reply, admin_notify = handle_telegram_bot_command(
+                        msg,
+                        admin_chat_id=chat_id,
+                        community_cfg=comm_cfg,
+                    )
+                    if bot_reply and sender_chat_id:
+                        try:
+                            tg_send_message(
+                                bot_token,
+                                opener,
+                                sender_chat_id,
+                                bot_reply,
+                                reply_to_message_id=msg.get("message_id"),
+                            )
+                        except Exception as exc:
+                            safe_err = str(exc).replace(bot_token, "***")
+                            write_log(f"[Telegram] Failed command reply: {safe_err}")
+                    if admin_notify and chat_id and not chat_id.startswith("你的") and str(chat_id) != sender_chat_id:
+                        try:
+                            tg_send_message(bot_token, opener, chat_id, admin_notify)
+                        except Exception:
+                            pass
+                    # Refresh community config in case /bindgroup or /setgrouplink mutated it
+                    comm_cfg = get_telegram_community_config()
+                    continue
+
+                # 2. Legacy admin DM reply compatibility (only in private admin chat when replying to an existing [#sid])
+                if not chat_id or chat_id.startswith("你的") or sender_chat_id != str(chat_id):
                     continue
 
                 target_sid = ""
@@ -431,16 +745,8 @@ def telegram_reply_poller():
                             rtxt = str(replied.get("text") or replied.get("caption") or "")
                             if "[#" in rtxt and "]" in rtxt:
                                 cand = rtxt.split("[#", 1)[1].split("]", 1)[0].strip()[:24]
-                                if cand:
+                                if cand and cand in store["sessions"]:
                                     target_sid = cand
-                                    if cand not in store["sessions"]:
-                                        store["sessions"][cand] = {
-                                            "name": "玩家",
-                                            "messages": [],
-                                            "updatedTs": time.time(),
-                                        }
-                    if not target_sid:
-                        target_sid = store.get("lastSessionId", "")
 
                     if target_sid and target_sid in store["sessions"]:
                         sess = store["sessions"][target_sid]
@@ -448,7 +754,7 @@ def telegram_reply_poller():
                         sess.setdefault("messages", []).append({
                             "id": uuid.uuid4().hex[:10],
                             "from": "agent",
-                            "senderName": "作者（真人客服）",
+                            "senderName": "作者",
                             "text": reply_text[:600],
                             "time": now_str,
                         })
@@ -468,7 +774,7 @@ def telegram_reply_poller():
                             bot_token,
                             opener,
                             chat_id,
-                            f"✅ 已回复给玩家「{player_name}」[#{target_sid}]",
+                            f"✅ 已回复旧会话「{player_name}」[#{target_sid}]",
                             reply_to_message_id=msg.get("message_id"),
                         )
                     except Exception:
@@ -479,7 +785,7 @@ def telegram_reply_poller():
                             bot_token,
                             opener,
                             chat_id,
-                            "ℹ️ 当前暂无待回复的玩家客服会话，等玩家在游戏内发来消息后直接回复即可。",
+                            "💡 提示：发送 /bug <描述> 或 /idea <描述> 记录待升级工单，发送 /summary 查看实时问题汇总，发送 /help 查看全部指令。",
                             reply_to_message_id=msg.get("message_id"),
                         )
                     except Exception:
@@ -509,6 +815,45 @@ def telegram_reply_poller():
             write_log(f"[Telegram] Reply poller error: {safe_err} (backoff {int(backoff_sec)}s)")
             time.sleep(backoff_sec)
             backoff_sec = min(120.0, backoff_sec * 2.0)
+
+
+def push_telegram_daily_digest(force=False):
+    bot_token, chat_id, proxy_url = get_telegram_config()
+    if not bot_token or bot_token.startswith("你的"):
+        return False
+    opener = build_tg_opener(proxy_url)
+    target_chat_id = chat_id if (chat_id and not chat_id.startswith("你的")) else discover_telegram_chat_id(bot_token, opener)
+    if not target_chat_id:
+        return False
+    summary = DB.summarize_issues(max_items=15)
+    if not force and summary["openCount"] == 0 and summary["recentClientErrors24h"] == 0:
+        return False
+    text = DB.format_issue_summary_text(max_items=15)
+    try:
+        res = tg_send_message(bot_token, opener, target_chat_id, text)
+        return bool(res.get("ok"))
+    except Exception as exc:
+        safe_err = str(exc).replace(bot_token, "***")
+        write_log(f"[Telegram] Daily digest failed: {safe_err}")
+        return False
+
+
+def telegram_digest_loop():
+    while True:
+        try:
+            time.sleep(600)
+            cfg = get_telegram_community_config()
+            hour = cfg.get("digestHour", 21)
+            if hour < 0 or hour > 23:
+                continue
+            now = datetime.datetime.now()
+            today = now.strftime("%Y-%m-%d")
+            if now.hour == hour and DB.get_bot_setting("last_digest_date", "") != today:
+                if push_telegram_daily_digest(force=False):
+                    DB.set_bot_setting("last_digest_date", today)
+                    write_log(f"[Telegram] Sent daily issue digest for {today}")
+        except Exception:
+            pass
 
 
 def build_tg_opener(proxy_url):
@@ -553,36 +898,62 @@ def push_feedback_to_telegram(item):
             return
 
         contact_str = item.get("contact") or "未填写"
+        code_str = item.get("issueCode") or f"#{item.get('id', '')}"
+        diag_line = f"\n• 诊断：{item.get('diag')}" if item.get("diag") else ""
         text = (
-            f"📩 2048 收到新玩家反馈\n"
+            f"📩 2048 收到新玩家反馈 [{code_str}]\n"
             f"━━━━━━━━━━━━━━\n"
             f"• 类型：{item.get('category', '建议')}\n"
             f"• 称呼/联系：{contact_str}\n"
-            f"• 时间：{item.get('date', '')}\n"
-            f"• 编号：#{item.get('id', '')}\n\n"
-            f"💬 内容：\n{item.get('message', '')}"
+            f"• 时间：{item.get('date', '')}{diag_line}\n\n"
+            f"💬 内容：\n{item.get('message', '')}\n\n"
+            f"💡 发送 /summary 查看全部待升级汇总，/done {item.get('issueId', '')} 结单"
         )
-        body = json.dumps({
-            "chat_id": target_chat_id,
-            "text": text,
-            "disable_web_page_preview": True,
-        }, ensure_ascii=False).encode("utf-8")
-        send_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-        req = urllib.request.Request(
-            send_url,
-            data=body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with opener.open(req, timeout=12) as resp:
-            res_data = json.loads(resp.read().decode("utf-8"))
+        res_data = tg_send_message(bot_token, opener, target_chat_id, text)
         if res_data.get("ok"):
-            write_log(f"[Telegram] Pushed feedback #{item.get('id')} to chat {target_chat_id}")
+            write_log(f"[Telegram] Pushed feedback {code_str} to admin chat {target_chat_id}")
         else:
-            write_log(f"[Telegram] API returned ok=false for feedback #{item.get('id')}")
+            write_log(f"[Telegram] API returned ok=false for feedback {code_str}")
+
+        # Optional privacy-safe anonymized forward into bound community group (omits personal contact)
+        comm_cfg = get_telegram_community_config()
+        grp_id = comm_cfg.get("groupId", "")
+        if comm_cfg.get("forwardWebToGroup") and grp_id and grp_id != str(target_chat_id):
+            anon_text = (
+                f"📮 游戏内新反馈 [{code_str}]（{item.get('category', '反馈')}）\n"
+                f"{str(item.get('message', ''))[:260]}"
+            )
+            try:
+                tg_send_message(bot_token, opener, grp_id, anon_text)
+            except Exception:
+                pass
     except Exception as exc:
         safe_err = str(exc).replace(bot_token, "***")
         write_log(f"[Telegram] Failed to push feedback #{item.get('id')}: {safe_err}")
+
+
+def push_ugc_report_to_telegram(rep, issue=None):
+    bot_token, chat_id, proxy_url = get_telegram_config()
+    if not bot_token or bot_token.startswith("你的"):
+        return
+    opener = build_tg_opener(proxy_url)
+    try:
+        target_chat_id = chat_id if (chat_id and not chat_id.startswith("你的")) else discover_telegram_chat_id(bot_token, opener)
+        if not target_chat_id:
+            return
+        code_str = f"#{issue['code']}" if isinstance(issue, dict) and issue.get("code") else f"#{rep.get('id', '')}"
+        text = (
+            f"🚨 2048 收到社区违规举报 [{code_str}]\n"
+            f"━━━━━━━━━━━━━━\n"
+            f"• 目标：{rep.get('targetType')} / {rep.get('targetId')}（作者：{rep.get('targetAuthor') or '未知'}）\n"
+            f"• 原因：{rep.get('reason')}\n"
+            f"• 举报人：{rep.get('reporter')}\n"
+            f"• 摘录：{str(rep.get('snippet') or '')[:180]}"
+        )
+        tg_send_message(bot_token, opener, target_chat_id, text)
+    except Exception as exc:
+        safe_err = str(exc).replace(bot_token, "***")
+        write_log(f"[Telegram] Failed to push UGC report: {safe_err}")
 
 
 def load_json(path, default):
@@ -744,6 +1115,10 @@ def check_account_lockout_locked(user_key):
 
 def record_auth_failure_locked(user_key, ip=""):
     now = time.time()
+    if len(AUTH_LOCKOUT) > 500:
+        stale = [k for k, v in AUTH_LOCKOUT.items() if now - float(v.get("lastFail", 0)) > AUTH_LOCKOUT_SEC and float(v.get("until", 0)) <= now]
+        for k in stale:
+            AUTH_LOCKOUT.pop(k, None)
     rec = AUTH_LOCKOUT.get(user_key)
     if not rec or now - float(rec.get("lastFail", 0)) > AUTH_LOCKOUT_SEC:
         rec = {"fails": 0, "until": 0.0, "lastFail": now}
@@ -945,6 +1320,8 @@ class GameHandler(SimpleHTTPRequestHandler):
             host = (u.hostname or "").lower()
             if host in ("localhost", "127.0.0.1") and u.scheme in ("http", "https", "capacitor"):
                 return origin
+            if host in TRUSTED_WEB_HOSTS and u.scheme == "https":
+                return origin
         except Exception:
             pass
         return ""
@@ -954,6 +1331,15 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; worker-src 'self'; "
+            "connect-src 'self' https://2048arena.app https://www.2048arena.app https://2048.terrier-adder.ts.net; "
+            "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+        )
+        if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or (self.headers.get("CF-Visitor") or ""):
+            self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         cors_origin = self._get_trusted_cors_origin()
         if cors_origin:
             self.send_header("Access-Control-Allow-Origin", cors_origin)
@@ -963,7 +1349,19 @@ class GameHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def get_client_ip(self):
-        return self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0]
+        peer = str(self.client_address[0] if self.client_address else "")
+        # Only trust proxy-injected IP headers when connection originates from trusted local reverse proxy (Cloudflare Tunnel / Tailscale Funnel)
+        if peer in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
+            if cf_ip and len(cf_ip) <= 64 and "\n" not in cf_ip and "\r" not in cf_ip:
+                return cf_ip
+            xff = (self.headers.get("X-Forwarded-For") or "").strip()
+            if xff:
+                parts = [p.strip() for p in xff.split(",") if p.strip()]
+                if parts:
+                    # Use rightmost entry appended by trusted local proxy to resist client-spoofed prefixes
+                    return parts[-1][:64]
+        return peer or "unknown"
 
     def check_rate_limit(self, bucket, limit_per_min):
         ip = self.get_client_ip()
@@ -1213,7 +1611,12 @@ class GameHandler(SimpleHTTPRequestHandler):
             if os.path.isfile(t_path):
                 self.send_gzip_html(t_path, head_only=head_only)
                 return True
-        if parsed.path in ("/license", "/LICENSE"):
+        if parsed.path in ("/license", "/license.html"):
+            lic_html = os.path.join(BASE_DIR, "license.html")
+            if os.path.isfile(lic_html):
+                self.send_gzip_html(lic_html, head_only=head_only)
+                return True
+        if parsed.path == "/LICENSE":
             lic_path = os.path.join(BASE_DIR, "LICENSE")
             if os.path.isfile(lic_path):
                 self.send_gzip_static(lic_path, "text/plain; charset=utf-8", "public, max-age=86400", head_only=head_only)
@@ -1304,12 +1707,17 @@ class GameHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/health":
-            self.send_json(200, {
-                "ok": True,
+            db_ok = DB.ping()
+            status_code = 200 if db_ok else 503
+            self.send_json(status_code, {
+                "ok": db_ok,
                 "version": APP_VERSION,
                 "versionName": APP_VERSION_NAME,
                 "build": APP_VERSION_CODE,
                 "fullVersion": APP_BUILD_LABEL,
+                "domain": "2048arena.app",
+                "sqlite": "ok" if db_ok else "error",
+                "liveBots": BOT_ARENA.count(),
                 "uptimeSec": int(time.time() - STARTED_AT),
             })
             return
@@ -1425,6 +1833,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_cloud_saves_get()
             return
 
+        if parsed.path == "/api/community/config":
+            self.handle_community_config_get()
+            return
+
         if parsed.path == "/api/admin/analytics":
             self.handle_admin_analytics_get(parsed)
             return
@@ -1439,6 +1851,10 @@ class GameHandler(SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/admin/support":
             self.handle_admin_support_get(parsed)
+            return
+
+        if parsed.path == "/api/admin/issues":
+            self.handle_admin_issues_get(parsed)
             return
 
         if parsed.path == "/api/admin/health":
@@ -1508,6 +1924,9 @@ class GameHandler(SimpleHTTPRequestHandler):
                 return
             self.handle_profile_recover_pin_post()
         elif path == "/api/auth/logout":
+            if not self.check_rate_limit("auth_logout", 20):
+                self.send_json(429, {"ok": False, "error": "操作过于频繁，请稍后再试"})
+                return
             self.handle_auth_logout_post()
         elif path == "/api/saves/cloud":
             if not self.check_rate_limit("cloud_saves", 20):
@@ -1530,6 +1949,9 @@ class GameHandler(SimpleHTTPRequestHandler):
                 return
             self.handle_feedback_post()
         elif path == "/api/chat":
+            if not self.check_rate_limit("ai_chat", 30):
+                self.send_json(429, {"ok": False, "error": "提问过于频繁，请稍后再试"})
+                return
             self.handle_chat_post()
         elif path == "/api/friends":
             if not self.check_rate_limit("friends", 60):
@@ -1606,6 +2028,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.handle_admin_report_resolve_post()
         elif path == "/api/admin/support/reply":
             self.handle_admin_support_reply_post()
+        elif path == "/api/admin/issues/update":
+            self.handle_admin_issues_update_post()
+        elif path == "/api/admin/issues/digest":
+            self.handle_admin_issues_digest_post()
         elif path == "/api/admin/prune":
             self.handle_admin_prune_post()
         else:
@@ -2317,8 +2743,26 @@ class GameHandler(SimpleHTTPRequestHandler):
         if not isinstance(slots, list):
             self.send_json(400, {"ok": False, "error": "缺少 slots 存档列表"})
             return
+        raw_expected = payload.get("expectedUpdatedAt")
+        expected_ts = None
+        if raw_expected is not None and raw_expected != "":
+            try:
+                expected_ts = int(raw_expected)
+            except (TypeError, ValueError):
+                expected_ts = None
+        force_overwrite = bool(payload.get("force", False))
         try:
-            saved = DB.upsert_cloud_saves(key, slots)
+            saved = DB.upsert_cloud_saves(key, slots, expected_updated_at=expected_ts, force=force_overwrite)
+        except CloudSaveConflictError as conflict_exc:
+            cur = conflict_exc.current_data or {}
+            self.send_json(409, {
+                "ok": False,
+                "conflict": True,
+                "error": "云端存在较新存档，请先拉取合并或确认覆盖",
+                "serverUpdatedAt": int(cur.get("updatedAt") or 0),
+                "slots": cur.get("slots") or [None] * 6,
+            })
+            return
         except ValueError as exc:
             self.send_json(400, {"ok": False, "error": str(exc)})
             return
@@ -2552,6 +2996,14 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "举报类型无效"})
             return
         DB.record_security_event("ugc_report", actor=str(payload.get("reporter", "guest"))[:32], ip=self.get_client_ip(), detail=f"{rep['targetType']}:{rep['targetId']} ({rep['reason']})")
+        issue = DB.create_issue(
+            source="ugc_report",
+            category="report",
+            message=f"[{rep['targetType']}:{rep['targetId']}] {rep['reason']} · {str(rep.get('snippet') or '')[:240]}",
+            reporter=str(payload.get("reporter", "guest"))[:48],
+            priority="high",
+        )
+        threading.Thread(target=push_ugc_report_to_telegram, args=(rep, issue), daemon=True).start()
         self.send_json(200, {"ok": True, "report": rep})
 
     def handle_user_block_post(self):
@@ -2588,9 +3040,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "请求格式无效"})
             return
 
-        category = str(payload.get("category", "建议")).strip()[:16] or "建议"
+        category = str(payload.get("category", "建议")).strip()[:20] or "建议"
         message = str(payload.get("message", "")).strip()[:600]
         contact = str(payload.get("contact", "")).strip()[:80]
+        diag = str(payload.get("diag", "")).strip()[:240]
         if not message:
             self.send_json(400, {"ok": False, "error": "请填写反馈内容"})
             return
@@ -2599,11 +3052,21 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "反馈内容" + err_m})
             return
 
+        issue = DB.create_issue(
+            source="web_feedback",
+            category=category,
+            message=message,
+            reporter=contact or "匿名玩家",
+            diag=diag,
+        )
         item = {
             "id": uuid.uuid4().hex[:10],
+            "issueId": issue["id"] if issue else 0,
+            "issueCode": f"#{issue['code']}" if issue else "",
             "category": category,
             "message": message,
             "contact": contact,
+            "diag": diag,
             "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         }
 
@@ -2615,10 +3078,15 @@ class GameHandler(SimpleHTTPRequestHandler):
             save_json(FEEDBACK_FILE, items[:200])
 
         threading.Thread(target=push_feedback_to_telegram, args=(item,), daemon=True).start()
-        self.send_json(200, {"ok": True, "id": item["id"]})
+        self.send_json(200, {
+            "ok": True,
+            "id": item["id"],
+            "issueId": item["issueId"],
+            "issueCode": issue["code"] if issue else "",
+        })
 
     def handle_chat_post(self):
-        client_ip = self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0]
+        client_ip = self.get_client_ip()
         now = time.time()
         with LOCK:
             if len(CHAT_RATE) > 200:
@@ -3158,6 +3626,12 @@ class GameHandler(SimpleHTTPRequestHandler):
             save_json(FEEDBACK_FILE, fb_items[:200])
             msgs_out = list(sess["messages"])
 
+        DB.create_issue(
+            source="legacy_support",
+            category=category,
+            message=text,
+            reporter=name,
+        )
         threading.Thread(
             target=push_support_to_telegram,
             args=(session_id, name, category, text, now_str),
@@ -3919,6 +4393,85 @@ class GameHandler(SimpleHTTPRequestHandler):
             msgs_out = list(sess["messages"])
         self.send_json(200, {"ok": True, "sessionId": sid, "messages": msgs_out})
 
+    def handle_community_config_get(self):
+        cfg = get_telegram_community_config()
+        self.send_json(200, {
+            "ok": True,
+            "supportEmail": "support@newvirtunom.com",
+            "telegramGroupUrl": cfg.get("groupInviteUrl", ""),
+            "telegramBotUrl": cfg.get("botUrl", ""),
+            "telegramBotUsername": cfg.get("botUsername", ""),
+            "telegramAuthorUrl": "https://t.me/newvirtunom",
+            "groupBound": bool(cfg.get("groupId")),
+        })
+
+    def handle_admin_issues_get(self, parsed):
+        if not self._is_admin_authed(parsed):
+            self.send_json(401, {"ok": False, "error": "Unauthorized: invalid admin token"})
+            return
+        qs = parse_qs(parsed.query)
+        st = (qs.get("status", ["open"])[0] or "open").strip().lower()
+        cat = (qs.get("category", ["all"])[0] or "all").strip().lower()
+        fmt = (qs.get("format", ["json"])[0] or "json").strip().lower()
+        try:
+            lim = max(1, min(200, int((qs.get("limit", ["60"])[0] or "60"))))
+        except ValueError:
+            lim = 60
+        summary = DB.summarize_issues(max_items=lim)
+        issues = DB.list_issues(status=st, category=cat, limit=lim)
+        out = {
+            "ok": True,
+            "summary": summary,
+            "issues": issues,
+        }
+        if fmt in ("markdown", "md", "all"):
+            out["markdown"] = DB.format_issue_export_markdown(max_items=lim)
+            out["telegramText"] = DB.format_issue_summary_text(max_items=15)
+        self.send_json(200, out)
+
+    def handle_admin_issues_update_post(self):
+        if not self._is_admin_authed():
+            self.send_json(401, {"ok": False, "error": "Unauthorized: invalid admin token"})
+            return
+        try:
+            payload = self.read_json_body()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid body")
+        except Exception:
+            self.send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        raw_ids = payload.get("ids")
+        status = str(payload.get("status", "done")).strip().lower()
+        note = str(payload.get("note", "")).strip()[:240]
+        if status not in ("open", "done", "ignored"):
+            self.send_json(400, {"ok": False, "error": "Invalid status"})
+            return
+        if isinstance(raw_ids, list) and raw_ids:
+            updated = []
+            for rid in raw_ids[:50]:
+                res = DB.update_issue_status(rid, status, note=note)
+                if res:
+                    updated.append(res)
+            self.send_json(200, {"ok": True, "updatedCount": len(updated), "issues": updated})
+            return
+        iid = payload.get("id")
+        res = DB.update_issue_status(iid, status, note=note)
+        if not res:
+            self.send_json(404, {"ok": False, "error": "Issue not found"})
+            return
+        self.send_json(200, {"ok": True, "issue": res})
+
+    def handle_admin_issues_digest_post(self):
+        if not self._is_admin_authed():
+            self.send_json(401, {"ok": False, "error": "Unauthorized: invalid admin token"})
+            return
+        sent = push_telegram_daily_digest(force=True)
+        self.send_json(200, {
+            "ok": True,
+            "sent": sent,
+            "summaryText": DB.format_issue_summary_text(max_items=15),
+        })
+
     def handle_plaza_get(self, parsed=None):
         if not is_public_plaza_enabled():
             self.send_json(200, {"ok": True, "disabled": True, "messages": []})
@@ -4050,6 +4603,7 @@ def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8248
     bind = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
     threading.Thread(target=telegram_reply_poller, daemon=True).start()
+    threading.Thread(target=telegram_digest_loop, daemon=True).start()
     BOT_ARENA.start_background_loop()
     server = RobustThreadingHTTPServer((bind, port), GameHandler)
     write_log(f"2048 server listening on http://{bind}:{port}")

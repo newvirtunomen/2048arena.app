@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome Adaptive Icon centered cleanly inside the 66% (72dp) Android safe zone -->
+    <!-- Outer frame -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:pathData="M31,23 L77,23 Q85,23 85,31 L85,77 Q85,85 77,85 L31,85 Q23,85 23,77 L23,31 Q23,23 31,23 Z" />
+    <!-- Top-left tile (2) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,29 L48,29 Q51,29 51,32 L51,48 Q51,51 48,51 L33,51 Q30,51 30,48 L30,32 Q30,29 33,29 Z" />
+    <!-- Top-right tile (0 - hollow frame) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:pathData="M60,30.5 L75,30.5 Q77.5,30.5 77.5,33 L77.5,47 Q77.5,49.5 75,49.5 L60,49.5 Q57.5,49.5 57.5,47 L57.5,33 Q57.5,30.5 60,30.5 Z" />
+    <!-- Bottom-left tile (4 - hollow frame) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:pathData="M33,58.5 L48,58.5 Q50.5,58.5 50.5,61 L50.5,75 Q50.5,77.5 48,77.5 L33,77.5 Q30.5,77.5 30.5,75 L30.5,61 Q30.5,58.5 33,58.5 Z" />
+    <!-- Bottom-right tile (8 - apex solid) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,57 L75,57 Q78,57 78,60 L78,76 Q78,79 75,79 L60,79 Q57,79 57,76 L57,60 Q57,57 60,57 Z" />
+    <!-- Center Arena keystone diamond -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,48 L60,54 L54,60 L48,54 Z" />
+</vector>

@@ -1343,6 +1343,88 @@
       gap: 6px;
     }
 
+    .chat-messages.compact-chat {
+      height: 185px;
+      max-height: 29vh;
+    }
+
+    .community-hub-card {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .community-hub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .community-hub-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-strong);
+    }
+
+    .community-hub-desc {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .community-hub-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .community-hub-actions a,
+    .community-hub-actions button {
+      padding: 5px 10px;
+      font-size: 11.5px;
+      text-decoration: none;
+    }
+
+    .unified-fb-card {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .unified-fb-head {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .unified-fb-card .fb-textarea {
+      min-height: 62px;
+      background: var(--bg-surface);
+    }
+
+    .unified-fb-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     /* Editorial Understated Honor Badges (No loud rainbow gradients) */
     .honor-badge {
       display: inline-flex;
@@ -5892,6 +5974,72 @@ body.fx-lite .tile-svg-blackhole {
   }
 }
 
+/* Universal Seed Pill & Spawn-Sequence Composer */
+.seed-inline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--text-strong);
+  font-size: 10.5px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  flex-shrink: 0;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.seed-inline-pill:hover {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.22);
+}
+.seed-seq-box {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.seed-seq-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.seed-seq-toolbar button {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+.seed-seq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 24px;
+  align-items: center;
+}
+.seed-spawn-pill.is-seq {
+  border-color: #0ea5e9;
+  background: rgba(14, 165, 233, 0.16);
+}
+.seed-live-log {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px dashed rgba(16, 185, 129, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+}
+
 /* Seed Studio Modal (#seedStudioModal) & In-Game Seed Chip */
 .seed-input-row {
   display: flex;
@@ -6025,4 +6173,40 @@ body.fx-lite .tile-svg-blackhole {
   .seed-opts-row { grid-template-columns: 1fr; }
   .seed-preview-wrap { grid-template-columns: 1fr; justify-items: center; }
   .dna-slider-row { grid-template-columns: 94px 1fr 40px; font-size: 11px; }
+}
+
+/* Google Play Safe-Area Top Inset & Offline In-App Legal Reader Modal */
+.container {
+  padding-top: max(10px, env(safe-area-inset-top, 0px));
+}
+.legal-doc-dialog {
+  width: min(680px, 95vw);
+  max-height: 88vh;
+}
+.legal-doc-frame {
+  width: 100%;
+  height: min(62vh, 520px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-page);
+}
+.offline-status-pill {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #1b1815;
+  color: #f8e5b0;
+  border: 1px solid rgba(226, 171, 39, 0.55);
+  font-size: 11.5px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

@@ -7,14 +7,14 @@ if (keystorePropsFile.exists()) {
 }
 
 android {
-    namespace "net.terrieradder.game2048"
+    namespace "com.newvirtunom.arena2048"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "net.terrieradder.game2048"
+        applicationId "com.newvirtunom.arena2048"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 171
-        versionName "1.0.17"
+        versionCode 180
+        versionName "1.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -48,6 +48,12 @@ android {
             }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    bundle {
+        language {
+            // Keep all 6 in-app languages bundled cleanly when users switch languages dynamically
+            enableSplit = false
         }
     }
 }

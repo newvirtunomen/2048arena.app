@@ -11,8 +11,15 @@ import time
 import uuid
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_DB_PATH = os.path.join(BASE_DIR, "game2048.db")
+DEFAULT_DB_PATH = os.environ.get("GAME2048_DB_PATH") or os.path.join(BASE_DIR, "game2048.db")
 DB_LOCK = threading.Lock()
+
+
+class CloudSaveConflictError(Exception):
+    """Raised when an optimistic-locking cloud save upload sees a newer server revision."""
+    def __init__(self, current_data):
+        super().__init__("Cloud save conflict")
+        self.current_data = current_data
 
 
 class GameDatabase:
@@ -127,6 +134,30 @@ class GameDatabase:
                         created_at INTEGER NOT NULL
                     );
                     CREATE INDEX IF NOT EXISTS idx_sec_time ON security_logs(created_at DESC);
+
+                    CREATE TABLE IF NOT EXISTS issue_inbox (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        source TEXT NOT NULL DEFAULT 'web_feedback',
+                        category TEXT NOT NULL DEFAULT 'bug',
+                        priority TEXT NOT NULL DEFAULT 'normal',
+                        status TEXT NOT NULL DEFAULT 'open',
+                        reporter TEXT NOT NULL DEFAULT 'anonymous',
+                        message TEXT NOT NULL,
+                        diag TEXT NOT NULL DEFAULT '',
+                        tg_chat_id TEXT NOT NULL DEFAULT '',
+                        tg_msg_id INTEGER NOT NULL DEFAULT 0,
+                        resolution_note TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL,
+                        resolved_at INTEGER NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_issue_status_time ON issue_inbox(status, created_at DESC);
+                    CREATE INDEX IF NOT EXISTS idx_issue_cat ON issue_inbox(category, status);
+
+                    CREATE TABLE IF NOT EXISTS bot_settings (
+                        key TEXT PRIMARY KEY,
+                        value TEXT NOT NULL DEFAULT '',
+                        updated_at INTEGER NOT NULL DEFAULT 0
+                    );
                     """
                 )
                 # Safe non-destructive migrations for existing databases
@@ -758,7 +789,10 @@ class GameDatabase:
             "puzzleTitle": str(raw.get("puzzleTitle", "")).strip()[:40],
             "label": str(raw.get("label", "")).strip()[:28],
             "locked": bool(raw.get("locked", False)),
-            "duelSeed": str(raw.get("duelSeed", "")).strip()[:24],
+            "duelSeed": str(raw.get("duelSeed", "")).strip()[:80],
+            "runSeed": str(raw.get("runSeed", "")).strip()[:80],
+            "rngCalls": _safe_int(raw.get("rngCalls"), 0, 0, 500000),
+            "spawnIndex": _safe_int(raw.get("spawnIndex"), 0, 0, 500000),
             "duelSpawn4Override": duel_sp4_clean,
             "duelChallenger": str(raw.get("duelChallenger", "")).strip()[:16],
             "duelTarget": _safe_int(raw.get("duelTarget"), 0, 0, 1000000000),
@@ -809,7 +843,15 @@ class GameDatabase:
             "updatedAt": int(row["updated_at"] or 0),
         }
 
-    def upsert_cloud_saves(self, user_key, raw_slots):
+    def ping(self):
+        try:
+            with self._connect() as conn:
+                row = conn.execute("SELECT 1").fetchone()
+                return bool(row and row[0] == 1)
+        except Exception:
+            return False
+
+    def upsert_cloud_saves(self, user_key, raw_slots, expected_updated_at=None, force=False):
         uk = str(user_key or "").strip().lower()[:24]
         if not uk:
             return {"slots": [None] * 6, "updatedAt": 0}
@@ -820,6 +862,18 @@ class GameDatabase:
         now = int(time.time())
         with DB_LOCK:
             with self._connect() as conn:
+                if expected_updated_at is not None and not force:
+                    row = conn.execute(
+                        "SELECT slots_json, updated_at FROM cloud_saves WHERE user_key = ?", (uk,)
+                    ).fetchone()
+                    if row:
+                        cur_ts = int(row["updated_at"] or 0)
+                        if cur_ts > int(expected_updated_at):
+                            try:
+                                cur_slots = self.sanitize_cloud_slots(json.loads(row["slots_json"]), 6)
+                            except Exception:
+                                cur_slots = [None] * 6
+                            raise CloudSaveConflictError({"slots": cur_slots, "updatedAt": cur_ts})
                 conn.execute(
                     "INSERT INTO cloud_saves(user_key, slots_json, updated_at) VALUES(?,?,?) "
                     "ON CONFLICT(user_key) DO UPDATE SET slots_json=excluded.slots_json, updated_at=excluded.updated_at",
@@ -844,3 +898,273 @@ class GameDatabase:
             with self._connect() as conn:
                 conn.execute("DELETE FROM cloud_saves WHERE user_key = ?", (nk,))
                 conn.execute("UPDATE cloud_saves SET user_key = ? WHERE user_key = ?", (nk, ok))
+
+    # =========================================================
+    # TELEGRAM BOT SETTINGS & UNIFIED ISSUE INBOX (v1.1.0+)
+    # =========================================================
+    def get_bot_setting(self, key, default=""):
+        k = str(key or "").strip()[:64]
+        if not k:
+            return default
+        with DB_LOCK:
+            with self._connect() as conn:
+                row = conn.execute("SELECT value FROM bot_settings WHERE key = ?", (k,)).fetchone()
+        return str(row["value"]) if row else default
+
+    def set_bot_setting(self, key, value):
+        k = str(key or "").strip()[:64]
+        if not k:
+            return
+        v = str(value or "").strip()[:512]
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO bot_settings(key, value, updated_at) VALUES(?,?,?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                    (k, v, now),
+                )
+
+    @staticmethod
+    def normalize_issue_category(raw):
+        s = str(raw or "").strip().lower()
+        if any(k in s for k in ("bug", "报错", "故障", "崩溃", "异常", "闪退", "缺陷", "error", "crash")):
+            return "bug"
+        if any(k in s for k in ("idea", "建议", "优化", "需求", "feature", "suggest")):
+            return "idea"
+        if any(k in s for k in ("beta", "封测", "内测", "测试", "test")):
+            return "beta"
+        if any(k in s for k in ("report", "举报", "违规", "申诉", "abuse")):
+            return "report"
+        if any(k in s for k in ("question", "咨询", "疑问", "问答", "help")):
+            return "question"
+        return "other"
+
+    @staticmethod
+    def _row_to_issue(row):
+        iid = int(row["id"])
+        created = int(row["created_at"] or 0)
+        resolved = int(row["resolved_at"] or 0)
+        return {
+            "id": iid,
+            "code": f"ISS-{iid}",
+            "source": str(row["source"] or "web_feedback"),
+            "category": str(row["category"] or "other"),
+            "priority": str(row["priority"] or "normal"),
+            "status": str(row["status"] or "open"),
+            "reporter": str(row["reporter"] or "anonymous"),
+            "message": str(row["message"] or ""),
+            "diag": str(row["diag"] or ""),
+            "tgChatId": str(row["tg_chat_id"] or ""),
+            "tgMsgId": int(row["tg_msg_id"] or 0),
+            "resolutionNote": str(row["resolution_note"] or ""),
+            "createdAt": created,
+            "createdStr": time.strftime("%Y-%m-%d %H:%M", time.localtime(created)) if created else "",
+            "resolvedAt": resolved,
+        }
+
+    def create_issue(
+        self,
+        source,
+        category,
+        message,
+        reporter="anonymous",
+        diag="",
+        tg_chat_id="",
+        tg_msg_id=0,
+        priority=None,
+    ):
+        msg = str(message or "").strip()[:1000]
+        if not msg:
+            return None
+        cat = self.normalize_issue_category(category)
+        src = str(source or "web_feedback").strip()[:24] or "web_feedback"
+        rep = str(reporter or "anonymous").strip()[:64] or "anonymous"
+        diag_s = str(diag or "").strip()[:240]
+        prio = str(priority or ("high" if cat in ("bug", "report") else "normal")).strip().lower()
+        if prio not in ("high", "normal", "low"):
+            prio = "normal"
+        now = int(time.time())
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    """
+                    INSERT INTO issue_inbox(
+                        source, category, priority, status, reporter, message,
+                        diag, tg_chat_id, tg_msg_id, created_at
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?)
+                    """,
+                    (src, cat, prio, "open", rep, msg, diag_s, str(tg_chat_id or "")[:32], int(tg_msg_id or 0), now),
+                )
+                row = conn.execute("SELECT * FROM issue_inbox WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return self._row_to_issue(row) if row else None
+
+    def list_issues(self, status="open", category="", limit=50):
+        lim = max(1, min(200, int(limit or 50)))
+        st = str(status or "open").strip().lower()
+        cat = str(category or "").strip().lower()
+        clauses = []
+        params = []
+        if st in ("open", "done", "ignored"):
+            clauses.append("status = ?")
+            params.append(st)
+        if cat and cat != "all":
+            clauses.append("category = ?")
+            params.append(self.normalize_issue_category(cat) if cat not in ("bug", "idea", "beta", "report", "question", "other") else cat)
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        sql = f"SELECT * FROM issue_inbox {where} ORDER BY CASE WHEN priority='high' THEN 0 WHEN priority='normal' THEN 1 ELSE 2 END, created_at DESC LIMIT ?"
+        params.append(lim)
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute(sql, tuple(params)).fetchall()
+        return [self._row_to_issue(r) for r in rows]
+
+    def update_issue_status(self, issue_id, status, note=""):
+        try:
+            iid = int(str(issue_id).upper().replace("#", "").replace("ISS-", "").strip())
+        except (TypeError, ValueError):
+            return None
+        st = str(status or "").strip().lower()
+        if st not in ("open", "done", "ignored"):
+            return None
+        note_s = str(note or "").strip()[:240]
+        res_ts = int(time.time()) if st in ("done", "ignored") else 0
+        with DB_LOCK:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "UPDATE issue_inbox SET status = ?, resolution_note = ?, resolved_at = ? WHERE id = ?",
+                    (st, note_s, res_ts, iid),
+                )
+                if cur.rowcount <= 0:
+                    return None
+                row = conn.execute("SELECT * FROM issue_inbox WHERE id = ?", (iid,)).fetchone()
+        return self._row_to_issue(row) if row else None
+
+    def summarize_issues(self, since_ts=0, max_items=25):
+        now = int(time.time())
+        cutoff_24h = now - 86400
+        since = int(since_ts or 0)
+        with DB_LOCK:
+            with self._connect() as conn:
+                status_rows = conn.execute(
+                    "SELECT status, COUNT(*) AS cnt FROM issue_inbox GROUP BY status"
+                ).fetchall()
+                cat_rows = conn.execute(
+                    "SELECT category, COUNT(*) AS cnt FROM issue_inbox WHERE status = 'open' GROUP BY category"
+                ).fetchall()
+                src_rows = conn.execute(
+                    "SELECT source, COUNT(*) AS cnt FROM issue_inbox WHERE status = 'open' GROUP BY source"
+                ).fetchall()
+                recent_open = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM issue_inbox WHERE status = 'open' AND created_at >= ?",
+                    (since if since > 0 else cutoff_24h,),
+                ).fetchone()["cnt"]
+                open_ugc = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM ugc_reports WHERE status = 'open'"
+                ).fetchone()["cnt"]
+                recent_err = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM client_errors WHERE created_at >= ?",
+                    (cutoff_24h,),
+                ).fetchone()["cnt"]
+                open_rows = conn.execute(
+                    """
+                    SELECT * FROM issue_inbox
+                    WHERE status = 'open'
+                    ORDER BY CASE WHEN category='bug' THEN 0 WHEN category='report' THEN 1 WHEN category='beta' THEN 2 WHEN category='idea' THEN 3 ELSE 4 END,
+                             created_at DESC
+                    LIMIT ?
+                    """,
+                    (max(1, min(100, int(max_items or 25))),),
+                ).fetchall()
+        st_map = {str(r["status"]): int(r["cnt"]) for r in status_rows}
+        cat_map = {str(r["category"]): int(r["cnt"]) for r in cat_rows}
+        src_map = {str(r["source"]): int(r["cnt"]) for r in src_rows}
+        return {
+            "generatedAt": now,
+            "generatedStr": time.strftime("%Y-%m-%d %H:%M", time.localtime(now)),
+            "openCount": st_map.get("open", 0),
+            "doneCount": st_map.get("done", 0),
+            "ignoredCount": st_map.get("ignored", 0),
+            "recentOpenCount": int(recent_open or 0),
+            "openUgcReports": int(open_ugc or 0),
+            "recentClientErrors24h": int(recent_err or 0),
+            "byCategory": {
+                "bug": cat_map.get("bug", 0),
+                "idea": cat_map.get("idea", 0),
+                "beta": cat_map.get("beta", 0),
+                "report": cat_map.get("report", 0),
+                "question": cat_map.get("question", 0),
+                "other": cat_map.get("other", 0),
+            },
+            "bySource": src_map,
+            "items": [self._row_to_issue(r) for r in open_rows],
+        }
+
+    def format_issue_summary_text(self, since_ts=0, max_items=15):
+        s = self.summarize_issues(since_ts=since_ts, max_items=max_items)
+        bc = s["byCategory"]
+        cat_label = {
+            "bug": "🐞Bug",
+            "idea": "💡建议",
+            "beta": "🧪封测",
+            "report": "🚨举报",
+            "question": "❓咨询",
+            "other": "📝其他",
+        }
+        src_label = {
+            "web_feedback": "游戏反馈",
+            "tg_group": "交流群",
+            "tg_dm": "Bot私聊",
+            "ugc_report": "社区举报",
+            "legacy_support": "旧版通道",
+        }
+        lines = [
+            f"📊 2048 Arena 问题与反馈汇总 ({s['generatedStr']})",
+            "━━━━━━━━━━━━━━",
+            f"• 待处理总计：{s['openCount']}（近24h新增 {s['recentOpenCount']} · 已完成 {s['doneCount']}）",
+            f"• 分类：🐞Bug {bc['bug']} | 💡建议 {bc['idea']} | 🧪封测 {bc['beta']} | 🚨举报 {bc['report']} | 📝其他 {bc['question'] + bc['other']}",
+            f"• 运行监控：未结社区举报 {s['openUgcReports']} · 近24h前端报错 {s['recentClientErrors24h']}",
+        ]
+        if not s["items"]:
+            lines.append("\n✅ 当前没有待处理的未关闭问题！")
+        else:
+            lines.append(f"\n📌 待处理清单（前 {len(s['items'])} 条）：")
+            for it in s["items"]:
+                cl = cat_label.get(it["category"], "📝其他")
+                sl = src_label.get(it["source"], it["source"])
+                msg_short = it["message"].replace("\n", " ")[:90]
+                lines.append(f"• #{it['code']} [{cl}·{sl}] {it['reporter']}: {msg_short}")
+        lines.append("\n常用指令：/done 编号 · /ignore 编号 · /export 导出升级清单")
+        text = "\n".join(lines)
+        return text[:3850]
+
+    def format_issue_export_markdown(self, max_items=40):
+        s = self.summarize_issues(max_items=max_items)
+        bc = s["byCategory"]
+        lines = [
+            f"# 2048 Arena 待升级问题汇总 ({s['generatedStr']})",
+            "",
+            f"- 待处理总数：**{s['openCount']}**（Bug: {bc['bug']} / 封测: {bc['beta']} / 建议: {bc['idea']} / 举报: {bc['report']} / 其他: {bc['question'] + bc['other']}）",
+            f"- 已完成：{s['doneCount']} | 已忽略：{s['ignoredCount']} | 近 24h 前端报错：{s['recentClientErrors24h']}",
+            "",
+        ]
+        if not s["items"]:
+            lines.append("> 当前无待处理工单。")
+            return "\n".join(lines)
+        for cat, title in (
+            ("bug", "## 🐞 Bug 缺陷（高优修复）"),
+            ("report", "## 🚨 举报与安全"),
+            ("beta", "## 🧪 封测体验反馈"),
+            ("idea", "## 💡 功能建议与优化"),
+            ("question", "## ❓ 高频疑问（可补入 AI 客服知识库）"),
+            ("other", "## 📝 其他反馈"),
+        ):
+            grp = [it for it in s["items"] if it["category"] == cat]
+            if not grp:
+                continue
+            lines.append(title)
+            for it in grp:
+                diag_part = f" `{it['diag']}`" if it["diag"] else ""
+                lines.append(f"- [ ] **#{it['code']}** ({it['source']} · {it['reporter']} · {it['createdStr']}): {it['message']}{diag_part}")
+            lines.append("")
+        return "\n".join(lines)
