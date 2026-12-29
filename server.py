@@ -1876,6 +1876,11 @@ class GameHandler(SimpleHTTPRequestHandler):
             if os.path.isfile(emb_path):
                 self.send_gzip_html(emb_path, head_only=head_only)
                 return True
+        if parsed.path == "/favicon.ico":
+            fav_path = os.path.join(BASE_DIR, "icon-192.png")
+            if os.path.isfile(fav_path):
+                self.send_gzip_static(fav_path, "image/png", "public, max-age=86400", head_only=head_only)
+                return True
         if parsed.path in ("/admin", "/admin.html"):
             admin_path = os.path.join(BASE_DIR, "admin.html")
             if os.path.exists(admin_path):
