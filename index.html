@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>2048 Arena</title>
-  <link rel="stylesheet" href="/css/app.css?v=180" />
+  <link rel="stylesheet" href="/css/app.css?v=181" />
 </head>
 <body>
   <div id="a11yLiveRegion" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;"></div>
@@ -2442,16 +2442,16 @@
     </div>
   </div>
 
-  <script src="/js/core.js?v=180"></script>
-  <script src="/js/ai.js?v=180"></script>
-  <script src="/js/ntuple.js?v=180"></script>
-  <script src="/js/sound.js?v=180"></script>
-  <script src="/js/i18n.js?v=180"></script>
-  <script src="/js/art.js?v=180"></script>
-  <script src="/js/avatar.js?v=180"></script>
-  <script src="/js/quests.js?v=180"></script>
-  <script src="/js/training.js?v=180"></script>
-  <script src="/js/ecosystem.js?v=180"></script>
+  <script src="/js/core.js?v=181"></script>
+  <script src="/js/ai.js?v=181"></script>
+  <script src="/js/ntuple.js?v=181"></script>
+  <script src="/js/sound.js?v=181"></script>
+  <script src="/js/i18n.js?v=181"></script>
+  <script src="/js/art.js?v=181"></script>
+  <script src="/js/avatar.js?v=181"></script>
+  <script src="/js/quests.js?v=181"></script>
+  <script src="/js/training.js?v=181"></script>
+  <script src="/js/ecosystem.js?v=181"></script>
   <script>
     (() => {
       "use strict";
@@ -13012,7 +13012,7 @@
               elReplayAnalyzeBtn.disabled = true;
               elReplayAnalysisBox.style.display = "flex";
               elReplayAnalysisBox.innerHTML = `<div style="color:var(--text-muted);">${isEn ? "Analyzing replay in Web Worker..." : "正在 Web Worker 后台逐帧复盘诊断..."}</div>`;
-              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=180");
+              replayAnalyzeWorker = new Worker("/js/ai_worker.js?v=181");
               replayAnalyzeWorker.onmessage = (ev) => {
                 const m = ev.data || {};
                 if (m.type === "done" && m.kind === "replay_analyze") {
@@ -17135,7 +17135,7 @@
         // Prefer dedicated Web Worker for zero main-thread jank
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=180");
+            labWorker = new Worker("/js/ai_worker.js?v=181");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeArenaJobId) return;
@@ -17303,7 +17303,7 @@
 
         if (typeof Worker !== "undefined") {
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=180");
+            labWorker = new Worker("/js/ai_worker.js?v=181");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSolverJobId) return;
@@ -17508,7 +17508,7 @@
           const evoSeed = "evo-" + Date.now().toString(36).slice(-5);
           if (stEl) stEl.textContent = isEn ? `Starting 2-generation evolution on seed ${evoSeed}...` : `正在基于固定种子 ${evoSeed} 启动 2 代遗传自动进化...`;
           try {
-            labWorker = new Worker("/js/ai_worker.js?v=180");
+            labWorker = new Worker("/js/ai_worker.js?v=181");
             labWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeEvolveJobId) return;
@@ -18703,7 +18703,7 @@
             card.innerHTML = `<strong>🤖 ${isEn ? `AI running exact seed "${escapeHtml(seedStr)}"...` : `AI 正在后台跑同一种子「${escapeHtml(seedStr)}」...`}</strong>`;
           }
           try {
-            seedAiWorker = new Worker("/js/ai_worker.js?v=180");
+            seedAiWorker = new Worker("/js/ai_worker.js?v=181");
             seedAiWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== activeSeedAiJobId) return;
@@ -19216,7 +19216,7 @@
           const jobId = ++ecoJobSeq;
           try {
             if (ecoWorker) { try { ecoWorker.terminate(); } catch {} }
-            ecoWorker = new Worker("/js/ai_worker.js?v=180");
+            ecoWorker = new Worker("/js/ai_worker.js?v=181");
             ecoWorker.onmessage = (ev) => {
               const m = ev.data || {};
               if (m.jobId !== jobId) return;

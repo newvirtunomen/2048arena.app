@@ -1,4 +1,4 @@
-const CACHE_NAME = "game2048-static-v1.1.0-b180";
+const CACHE_NAME = "game2048-static-v1.1.0-b180-web181";
 const STATIC_ASSETS = [
   "/",
   "/css/app.css",

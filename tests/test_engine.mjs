@@ -519,7 +519,7 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(html.includes('<title>2048 Arena</title>'), "v14.0 brand title must be 2048 Arena");
   assert.ok(html.includes('<section class="view-section active" id="homeView">'), "v14.0 homeView must be guest-first default active view");
   assert.ok(html.includes('id="homeModuleNav"') && html.includes('id="modPanePlay"') && html.includes('id="modPaneCompete"') && html.includes('id="modPaneLab"') && html.includes('id="modPaneCommunity"') && html.includes('id="modPaneMe"'), "v14.0 5-module Home Lobby IA must exist");
-  assert.ok(html.includes('id="pauseOverlay"') && html.includes('id="pauseGameBtn"') && html.includes('id="cbModeToggle"') && html.includes('value="0" data-i18n="animNone"') && html.includes('window.__handleAndroidBack') && html.includes('IS_PLAY_STORE_BUILD') && html.includes('STORAGE_SESSION_TOKEN') && html.includes('id="exportCloudDataBtn"') && html.includes('submitUgcReport') && html.includes('blockUserByName') && html.includes('new Worker("/js/ai_worker.js?v=180")') && html.includes('id="arenaChartWrap"') && html.includes('id="arenaExportCsvBtn"'), "v14.0-v1.1.0 UI, a11y, pause, auth, UGC & Web Worker AI Lab hooks must exist");
+  assert.ok(html.includes('id="pauseOverlay"') && html.includes('id="pauseGameBtn"') && html.includes('id="cbModeToggle"') && html.includes('value="0" data-i18n="animNone"') && html.includes('window.__handleAndroidBack') && html.includes('IS_PLAY_STORE_BUILD') && html.includes('STORAGE_SESSION_TOKEN') && html.includes('id="exportCloudDataBtn"') && html.includes('submitUgcReport') && html.includes('blockUserByName') && /new Worker\("\/js\/ai_worker\.js\?v=\d+"\)/.test(html) && html.includes('id="arenaChartWrap"') && html.includes('id="arenaExportCsvBtn"'), "v14.0-v1.1.0 UI, a11y, pause, auth, UGC & Web Worker AI Lab hooks must exist");
   // Seeded UCB1-MCTS reproducibility + Wilson CI correctness
   const sampleBoard = [[512, 256, 128, 64], [8, 16, 32, 64], [4, 2, 0, 0], [0, 0, 0, 0]];
   const m1 = ai.runMctsMove(sampleBoard, 10, 12, core.createSeededRng("ucb1-seed-42"));
@@ -572,7 +572,7 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(Object.keys(artMod.MODE_ART).length >= 24, "All 18 creative + core modes must have original emblems");
   assert.equal(artMod.RANK_CRESTS.length, 6, "All 6 player rank tiers must have geometric crests");
   assert.ok(artMod.getPodiumMedalSvg(1).includes("<svg") && artMod.getRankCrestSvg(5).includes("<svg"));
-  assert.ok(html.includes('/js/art.js?v=180') && combined.includes('--proc-svg') && combined.includes('rarity-mythic') && combined.includes('data-board-mode'));
+  assert.ok(/\/js\/art\.js\?v=\d+/.test(html) && combined.includes('--proc-svg') && combined.includes('rarity-mythic') && combined.includes('data-board-mode'));
   assert.ok(!combined.includes('backdrop-filter:'), "v15.0 CSS must preserve zero backdrop-filter rule");
   assert.ok(!combined.includes('background-attachment: fixed'), "v15.0 CSS must preserve zero background-attachment: fixed rule");
   console.log("[PASS] 26. v15.0 Modern Geometric Art System (Infinite 16384+ WCAG AAA Procedural Tiles, 24 Relics, 12 Items, 18 Mode Emblems, 6 Rank Crests & AI Lab 6-Lang i18n) verified");
@@ -584,7 +584,7 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(masterRes.bestDir >= 0 && masterRes.bestDir <= 3 && masterRes.depth >= 3 && Array.isArray(masterRes.dirScores), "Expectimax Master (TT) must return depth >= 3 & dirScores");
   const masterSel = ai.runSelectedAlgo([[256, 128, 64, 32], [8, 16, 32, 0], [4, 2, 0, 0], [0, 0, 0, 0]], "expectimax_master");
   assert.ok(masterSel.bestDir >= 0 && masterSel.depth >= 3, "runSelectedAlgo must dispatch expectimax_master");
-  assert.ok(workerSrc.includes('/js/ai.js?v=180') && workerSrc.includes('expectimax_master'), "js/ai_worker.js must import v180 scripts & support expectimax_master");
+  assert.ok(/\/js\/ai\.js\?v=\d+/.test(workerSrc) && workerSrc.includes('expectimax_master'), "js/ai_worker.js must import versioned scripts & support expectimax_master");
   assert.ok(html.includes('id="rankedView"') && html.includes('id="openRankedHubBtn"') && html.includes('id="rkStartClassicBtn"') && html.includes('id="rkStartDailyBtn"') && html.includes('id="rkStartBlitz60Btn"') && html.includes('id="rkStartSpeedBtn"') && html.includes('id="rkStartPvpBtn"') && html.includes('id="aiAssistBtn"') && html.includes('id="aiStopTargetSelect"') && html.includes('id="aiLiveDirBars"') && !html.includes('id="stealthDot1"') && html.includes('const ROGUE_MAX_MULT = 2.5') && html.includes('const ROGUE_MIN_MOVES_GAP = 15') && html.includes('roguePendingDraft') && html.includes('id="gateAuthModeSwitch"') && html.includes('id="modalAuthModeSwitch"') && html.includes('id="genRecoveryCodeBtn"') && html.includes('id="logoutAllDevicesBtn"') && html.includes('/api/profile/recover_pin'), "v16.0 Ranked Hub, AI button, Roguelike rebalance & Auth recovery hooks must exist");
   console.log("[PASS] 27. v16.0 Ranked Arena Hub, Rebalanced Roguelike (Raw Progress + 15-Move Gap), Explicit AI Button + TT Master Engine & Auth Split/Recovery verified");
 
