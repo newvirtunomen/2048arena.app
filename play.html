@@ -96,6 +96,7 @@
               <span class="portal-kpi">🔀 Cross <strong>${st.extra.crossBoardMerges}</strong></span>
               <span class="portal-kpi">🏆 <strong>${totScore}</strong></span>
             </div>
+            ${P.renderControlHintHtml()}
             <div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-nx-d="0">↑</button><span></span>
               <button class="btn" type="button" data-nx-d="2">←</button><button class="btn" type="button" data-nx-d="1">↓</button><button class="btn" type="button" data-nx-d="3">→</button>
@@ -113,13 +114,25 @@
               <button class="btn-sec" id="nxAi" type="button" style="padding:5px 9px;font-size:11px;">🤖 ${en() ? "Nexus AI Step" : "多盘 AI 走一步"}</button>
               <button class="btn-sec" id="nxVerify" type="button" style="padding:5px 9px;font-size:11px;">✓ ${en() ? "Verify ReplayV4" : "校验确定性回放"}</button>
             </div>
-            <div id="nxMsg" class="share-tip" style="text-align:left;">${esc(st.extra.lastEventNote || (en() ? "Tip: Click a board to select it, use Arrow Keys / WASD to slide, then activate portals." : "提示：点击棋盘切换焦点，支持键盘方向键 / WASD 移动，攒能量激活传送门跨盘融合。"))}</div>
+            <div id="nxMsg" class="share-tip" style="text-align:left;">${esc(st.extra.lastEventNote || (en() ? "Tip: Swipe directly on any board (or use Arrow/WASD keys) to move; toggle D-Pad buttons anytime in Settings." : "提示：直接滑动任意棋盘（或用键盘方向键 / WASD）移动，攒能量激活传送门跨盘融合；设置中可开启方向按键。"))}</div>
           </aside>
         </div>`;
         document.getElementById("nxPreset").onchange = (e) => { nexusState = Nx.createNexusState({ presetId: e.target.value }); render(); };
         document.getElementById("nxNew").onclick = () => { nexusState = Nx.createNexusState({ presetId: st.extra.presetId, seed: `NX-${Date.now().toString(36)}` }); render(); };
         document.getElementById("nxEg").onclick = () => { nexusState = Nx.createNexusEndgameState("nx_eg_1"); render(); };
-        main.querySelectorAll("[data-nx-b]").forEach((el) => { el.onclick = () => { st.extra.activeBoardIndex = Number(el.getAttribute("data-nx-b")); render(); }; });
+        main.querySelectorAll("[data-nx-b]").forEach((el) => {
+          const idx = Number(el.getAttribute("data-nx-b"));
+          P.bindBoardSwipe(el, (dir) => {
+            st.extra.activeBoardIndex = idx;
+            Nx.stepNexus(st, { type: "move", boardIndex: idx, dir });
+            render();
+          });
+          el.onclick = () => {
+            if (P.wasRecentSwipe(el)) return;
+            st.extra.activeBoardIndex = idx;
+            render();
+          };
+        });
         main.querySelectorAll("[data-nx-d]").forEach((b) => { b.onclick = () => { Nx.stepNexus(st, { type: "move", boardIndex: st.extra.activeBoardIndex, dir: Number(b.getAttribute("data-nx-d")) }); render(); }; });
         main.querySelectorAll("[data-nx-p]").forEach((b) => {
           b.onclick = () => { const r = Nx.stepNexus(st, { type: "transfer", portalId: b.getAttribute("data-nx-p") }); render(); if (!r.ok) document.getElementById("nxMsg").textContent = r.reason; };
@@ -206,6 +219,7 @@
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>🎯 ${en() ? "Turn Controls & 4-Card Hand" : "回合操作与手牌"}</h2></div>
+            ${P.renderControlHintHtml()}
             <div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-tac-d="0" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>↑</button><span></span>
               <button class="btn" type="button" data-tac-d="2" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>←</button>
@@ -230,6 +244,14 @@
         document.getElementById("tacMode").onchange = (e) => { tacticsState = Tac.createTacticsMatch({ matchType: e.target.value, p1Deck: tacticsDraft }); render(); };
         document.getElementById("tacDeck").onclick = () => { tacticsView = "deck"; render(); };
         document.getElementById("tacNew").onclick = () => { tacticsState = Tac.createTacticsMatch({ matchType: st.extra.matchType, p1Deck: tacticsDraft, seed: `TAC-${Date.now().toString(36)}` }); render(); };
+        const activeTacPanel = main.querySelector(".h4-board-panel.active");
+        if (activeTacPanel) {
+          P.bindBoardSwipe(activeTacPanel, (dir) => {
+            if (st.extra.moveDoneThisTurn || st.status !== "active") return;
+            Tac.stepTactics(st, { type: "move", player: ap, dir });
+            render();
+          }, { canSwipe: () => !st.extra.moveDoneThisTurn && st.status === "active" });
+        }
         main.querySelectorAll("[data-tac-d]").forEach((b) => { b.onclick = () => { Tac.stepTactics(st, { type: "move", player: ap, dir: Number(b.getAttribute("data-tac-d")) }); render(); }; });
         main.querySelectorAll("[data-tac-cast]").forEach((b) => { b.onclick = () => { Tac.stepTactics(st, { type: "cast_skill", player: ap, skillId: b.getAttribute("data-tac-cast") }); render(); }; });
         document.getElementById("tacEnd").onclick = () => {
@@ -275,6 +297,7 @@
               <span class="portal-kpi">🏆 <strong>${b.score}</strong></span>
               <span class="portal-kpi">Morphs <strong>${st.extra.morphCount}</strong></span>
             </div>
+            ${P.renderControlHintHtml()}
             <div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-dw-d="0">↑</button><span></span>
               <button class="btn" type="button" data-dw-d="2">←</button><button class="btn" type="button" data-dw-d="1">↓</button><button class="btn" type="button" data-dw-d="3">→</button>
@@ -289,9 +312,17 @@
         </div>`;
         document.getElementById("dwPreset").onchange = (e) => { worldState = Dw.createDynamicWorldState({ presetId: e.target.value }); render(); };
         document.getElementById("dwNew").onclick = () => { worldState = Dw.createDynamicWorldState({ presetId: st.extra.presetId, seed: `DW-${Date.now().toString(36)}` }); render(); };
+        const dwGridEl = main.querySelector(".h4-grid");
+        if (dwGridEl) {
+          P.bindBoardSwipe(dwGridEl, (dir) => {
+            Dw.stepDynamicWorld(st, { type: "move", dir });
+            render();
+          });
+        }
         main.querySelectorAll("[data-dw-d]").forEach((btn) => { btn.onclick = () => { Dw.stepDynamicWorld(st, { type: "move", dir: Number(btn.getAttribute("data-dw-d")) }); render(); }; });
         main.querySelectorAll("[data-dw-c]").forEach((el) => {
           el.onclick = () => {
+            if (dwGridEl && P.wasRecentSwipe(dwGridEl)) return;
             const [r, c] = el.getAttribute("data-dw-c").split(",").map(Number);
             if (b.terrain[r][c].type === "storage") { Dw.stepDynamicWorld(st, { type: "storage_swap", r, c }); render(); }
           };
@@ -378,7 +409,7 @@
               <span class="portal-kpi">🛡 <strong>${r.shields}/${r.maxShields}</strong></span>
               <span class="portal-kpi">Relics <strong>${r.relics.length}</strong></span>
             </div>
-            ${enc ? `<div class="portal-controls-pad">
+            ${enc ? `${P.renderControlHintHtml()}<div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-e4-d="0">↑</button><span></span>
               <button class="btn" type="button" data-e4-d="2">←</button><button class="btn" type="button" data-e4-d="1">↓</button><button class="btn" type="button" data-e4-d="3">→</button>
             </div>
@@ -394,6 +425,10 @@
         document.getElementById("e4Role").onchange = (e) => { expState = Exp4.createExpeditionV4Run({ roleId: e.target.value, seed: `EXP4-${Date.now().toString(36)}` }); render(); };
         document.getElementById("e4New").onclick = () => { expState = Exp4.createExpeditionV4Run({ roleId: r.roleId, seed: `EXP4-${Date.now().toString(36)}` }); render(); };
         main.querySelectorAll("[data-e4-n]").forEach((b) => { b.onclick = () => { Exp3.enterNode(r, b.getAttribute("data-e4-n")); render(); }; });
+        if (enc) {
+          const e4GridEl = main.querySelector(".h4-grid");
+          if (e4GridEl) P.bindBoardSwipe(e4GridEl, (dir) => { Exp4.stepExpeditionV4Move(r, dir); render(); });
+        }
         main.querySelectorAll("[data-e4-d]").forEach((b) => { b.onclick = () => { Exp4.stepExpeditionV4Move(r, Number(b.getAttribute("data-e4-d"))); render(); }; });
         main.querySelectorAll("[data-e4-pick]").forEach((b) => {
           b.onclick = () => {

@@ -80,7 +80,7 @@
               ).join("")}
             </div>`}
             ${P.renderGridHtml(displayGrid, { clickAttr: lvlPlaySess ? "" : "data-lv-cell", maxW: 320 })}
-            ${lvlPlaySess ? `<div class="portal-controls-pad">
+            ${lvlPlaySess ? `${P.renderControlHintHtml()}<div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-lv-d="0">↑</button><span></span>
               <button class="btn" type="button" data-lv-d="2">←</button><button class="btn" type="button" data-lv-d="1">↓</button><button class="btn" type="button" data-lv-d="3">→</button>
             </div>` : ""}
@@ -132,6 +132,10 @@
           }
           render();
         };
+        if (lvlPlaySess) {
+          const lvGridEl = main.querySelector(".h4-grid");
+          if (lvGridEl) P.bindBoardSwipe(lvGridEl, (dir) => { E5.applyAction(lvlPlaySess, { type: "move", dir }); render(); });
+        }
         main.querySelectorAll("[data-lv-d]").forEach((b) => {
           b.onclick = () => { if (!lvlPlaySess) return; E5.applyAction(lvlPlaySess, { type: "move", dir: Number(b.getAttribute("data-lv-d")) }); render(); };
         });
@@ -282,6 +286,16 @@
         else if (tab === "community") renderCommunity();
         else renderARL();
       }
+
+      window.addEventListener("keydown", (e) => {
+        if (tab !== "level" || !lvlPlaySess) return;
+        if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        const map = { ArrowUp: 0, w: 0, W: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowRight: 3, d: 3, D: 3 };
+        if (!(e.key in map)) return;
+        e.preventDefault();
+        E5.applyAction(lvlPlaySess, { type: "move", dir: map[e.key] });
+        render();
+      });
 
       P.mountPortalShell({
         active: "workshop",

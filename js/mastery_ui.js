@@ -627,33 +627,21 @@
   }
 
   // =========================================================================
-  // 7. INJECT v3.0.0 CARDS INTO THE 6-MODULE IA (NO CLUTTER, PROGRESSIVE DISCLOSURE)
+  // 7. MERGE v3.0 GROWTH & REPLAY TOOLS INTO EXISTING HOME SEASON CARD (NO DUPLICATE EXPEDITION CARD)
   // =========================================================================
   function enhanceModulesWithV3() {
-    // Home: Flagship Expedition 3.0 + Growth 3.0 quick bar
+    // Home: Merge Skills & Growth + Replay Studio 3.0 cleanly into Season card (Expedition 4.0 already lives in Strategic Horizons!)
     const paneHome = document.getElementById("modPaneHome");
-    if (paneHome && !document.getElementById("m3HomeFlagshipCard")) {
-      const card = document.createElement("div");
-      card.id = "m3HomeFlagshipCard";
-      card.className = "evo-card evo-card-m3";
-      card.style.borderColor = "var(--arena-gold)";
-      card.innerHTML = `
-        <div class="evo-card-head">
-          <div style="min-width:0;">
-            <strong class="evo-card-title" data-i18n="m3_home_exp_title">${esc(T("m3_home_exp_title", "Expedition 3.0 · Mastery & Competition"))}</strong>
-            <div class="evo-card-sub evo-hide-sm" data-i18n="m3_home_exp_sub">${esc(T("m3_home_exp_sub", "3-Act branching map · 44 Relics · 6 Telegraphed Bosses · 8-Dim Skill Profile"))}</div>
-          </div>
-          <span class="lb-mode-tag">v3.0.0</span>
-        </div>
-        <div class="evo-m3-btns">
-          <button class="btn" id="m3OpenExpBtn" type="button">🧭 <span data-i18n="m3_btn_expedition">${esc(T("m3_btn_expedition", "Start Expedition"))}</span></button>
-          <button class="btn-sec" id="m3OpenGrowthBtn" type="button">📈 <span data-i18n="m3_btn_growth">${esc(T("m3_btn_growth", "Skills & Growth"))}</span></button>
-          <button class="btn-sec" id="m3OpenRp3Btn" type="button">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio 3.0"))}</span></button>
-        </div>
+    const seasonCard = paneHome ? paneHome.querySelector(".evo-card-season") : null;
+    if (seasonCard && !document.getElementById("m3MergedToolsRow")) {
+      const row = document.createElement("div");
+      row.id = "m3MergedToolsRow";
+      row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;";
+      row.innerHTML = `
+        <button class="btn-sec" id="m3OpenGrowthBtn" type="button" style="flex:1;padding:6px 9px;font-size:11.5px;">📈 <span data-i18n="m3_btn_growth">${esc(T("m3_btn_growth", "Skills & Growth"))}</span></button>
+        <button class="btn-sec" id="m3OpenRp3Btn" type="button" style="flex:1;padding:6px 9px;font-size:11.5px;">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio 3.0"))}</span></button>
       `;
-      const grid = paneHome.querySelector(".evo-home-grid") || paneHome;
-      grid.insertBefore(card, grid.children[1] || null);
-      document.getElementById("m3OpenExpBtn").onclick = () => openExpeditionV3Modal("play");
+      seasonCard.appendChild(row);
       document.getElementById("m3OpenGrowthBtn").onclick = () => openGrowthV3Modal();
       document.getElementById("m3OpenRp3Btn").onclick = () => openReplayV3Modal();
     }

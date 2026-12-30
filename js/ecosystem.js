@@ -2100,7 +2100,8 @@
         </div>
         <div id="ecoWcagOut" style="font-size:11px;color:var(--text-muted);"></div>
       `;
-      dialog.appendChild(box);
+      const lookTarget = document.getElementById("usetPaneLook") || dialog;
+      lookTarget.appendChild(box);
       if (cur.fontFamily) document.getElementById("ecoFontSel").value = cur.fontFamily;
       if (cur.animMs !== undefined) document.getElementById("ecoAnimSpeedSel").value = String(cur.animMs);
 
@@ -2174,22 +2175,23 @@
   }
 
   function injectHomeShortcuts() {
-    const homeHero = document.querySelector(".home-hero") || document.getElementById("homeHeroCard") || document.querySelector(".home-hero-actions") || document.querySelector(".home-quick-row");
-    if (homeHero && !document.getElementById("ecoHomeQuickBar")) {
-      const bar = document.createElement("div");
-      bar.id = "ecoHomeQuickBar";
-      bar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;";
-      bar.innerHTML = `
-        <button class="btn-sec" id="ecoPureClassicBtn" type="button" data-i18n="eco_pure_classic" style="flex:1 1 115px;padding:7px 8px;font-size:11.5px;">${esc(T("eco_pure_classic"))}</button>
-        <button class="btn-sec" id="ecoOpenAcademyBtn" type="button" data-i18n="eco_academy_btn" style="flex:1 1 115px;padding:7px 8px;font-size:11.5px;">${esc(T("eco_academy_btn"))}</button>
-        <button class="btn-sec" id="ecoOpenTournBtn" type="button" data-i18n="eco_tourn_btn" style="flex:1 1 115px;padding:7px 8px;font-size:11.5px;">${esc(T("eco_tourn_btn"))}</button>
-        <button class="btn-sec" id="ecoOpenStratBtn" type="button" data-i18n="eco_strategic_btn" style="flex:1 1 115px;padding:7px 8px;font-size:11.5px;">${esc(T("eco_strategic_btn"))}</button>
-      `;
-      homeHero.appendChild(bar);
-      document.getElementById("ecoPureClassicBtn").onclick = () => B()?.enterPureClassic?.();
-      document.getElementById("ecoOpenAcademyBtn").onclick = () => openAcademyModal("acadTabEndgames");
-      document.getElementById("ecoOpenTournBtn").onclick = () => { B()?.openModal("pvpModal"); setTimeout(() => document.getElementById("pvpSubTabTourn")?.click(), 60); };
-      document.getElementById("ecoOpenStratBtn").onclick = () => launchStrategicMode("threes");
+    // Consolidated in v5.0 UX cleanup: avoid cluttering .home-hero with 4 duplicate shortcut pills.
+    // Instead bind Pure Classic & Strategic shortcuts cleanly inside Unified Settings when present.
+    const pureBtn = document.getElementById("usetPureClassicBtn");
+    if (pureBtn && !pureBtn.__ecoBound) {
+      pureBtn.__ecoBound = true;
+      pureBtn.onclick = () => {
+        document.getElementById("skinModal")?.classList.remove("open");
+        B()?.enterPureClassic?.();
+      };
+    }
+    const stratBtn = document.getElementById("usetStrategicBtn");
+    if (stratBtn && !stratBtn.__ecoBound) {
+      stratBtn.__ecoBound = true;
+      stratBtn.onclick = () => {
+        document.getElementById("skinModal")?.classList.remove("open");
+        launchStrategicMode("threes");
+      };
     }
   }
 

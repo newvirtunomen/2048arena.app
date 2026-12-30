@@ -139,15 +139,71 @@ async function main() {
     assert.equal(homeMetrics.viewportHasNoScaleLock, true, "Home must not block pinch zoom!");
     await snap("v500_home_desktop.png");
 
-    // 2. CREATE 5.0 (/create?tab=level & /create?tab=arl) — Test Visual Level Studio + Fixed ARL Step Debug!
+    // 1b. Consolidated Home Topbar + Unified Settings Menu + Swipe Default / Optional D-Pad on Classic!
+    const homeUx = await evalJs(`(() => {
+      const topBtns = document.querySelectorAll("#homeView .home-account-bar > div > button, #homeView .home-account-bar > div > select").length;
+      const noHeroQuick = !document.getElementById("ecoHomeQuickBar");
+      const noDupM3 = !document.getElementById("m3HomeFlagshipCard");
+      const navCount = document.querySelectorAll("#homeModuleNav .home-mod-tab").length;
+      // Open Unified Settings Modal from Home topbar
+      document.getElementById("homeSettingsBtn")?.click();
+      const modalOpen = document.getElementById("skinModal")?.classList.contains("open");
+      const defaultDpadOff = document.documentElement.dataset.showDpad === "0" && !document.getElementById("classicDpadToggle")?.checked;
+      const hasLangInSettings = !!document.querySelector("#skinModal #langToggleBtn");
+      const hasThemeInSettings = !!document.querySelector("#skinModal #themeSelect");
+      return { topBtns, noHeroQuick, noDupM3, navCount, modalOpen, defaultDpadOff, hasLangInSettings, hasThemeInSettings };
+    })()`);
+    assert.equal(homeUx.topBtns, 2, `Home topbar right should be consolidated to 2 buttons, got ${homeUx.topBtns}`);
+    assert.equal(homeUx.noHeroQuick, true, "Duplicate hero shortcut bar must be merged away");
+    assert.equal(homeUx.noDupM3, true, "Duplicate Expedition 3.0 card on Home must be merged away");
+    assert.equal(homeUx.navCount, 5, `Home nav should be consolidated to 5 tabs, got ${homeUx.navCount}`);
+    assert.equal(homeUx.modalOpen, true, "Home Settings button must open Unified Settings Modal");
+    assert.equal(homeUx.defaultDpadOff, true, "On-screen D-Pad must be OFF by default");
+    assert.equal(homeUx.hasLangInSettings && homeUx.hasThemeInSettings, true, "Language & Theme must be inside Unified Settings Modal");
+    await snap("v501_settings_modal.png");
+
+    // Enter Classic Game View and verify Swipe Default vs Optional D-Pad Toggle
+    const gameUx = await evalJs(`(() => {
+      document.getElementById("skinModal")?.classList.remove("open");
+      document.getElementById("evoHomePlayClassic")?.click();
+      const dpadWrap = document.getElementById("classicDpadWrap");
+      const hiddenByDefault = dpadWrap ? getComputedStyle(dpadWrap).display === "none" : false;
+      const gameTopBtns = document.querySelectorAll("#gameView .game-top-nav button, #gameView .game-top-nav .game-mode-chip").length;
+      // Enable D-Pad via Settings toggle
+      document.getElementById("gameSettingsBtn")?.click();
+      const tog = document.getElementById("classicDpadToggle");
+      tog.checked = true;
+      tog.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("skinModal")?.classList.remove("open");
+      const visibleAfterToggle = dpadWrap ? getComputedStyle(dpadWrap).display === "grid" : false;
+      // Click D-Pad Left and Right to confirm buttons work
+      document.querySelector('#classicDpadWrap [data-classic-dir="2"]')?.click();
+      document.querySelector('#classicDpadWrap [data-classic-dir="1"]')?.click();
+      // Turn D-Pad back OFF to restore swipe default
+      tog.checked = false;
+      tog.dispatchEvent(new Event("change", { bubbles: true }));
+      const hiddenAgain = dpadWrap ? getComputedStyle(dpadWrap).display === "none" : false;
+      return { hiddenByDefault, gameTopBtns, visibleAfterToggle, hiddenAgain };
+    })()`);
+    assert.equal(gameUx.hiddenByDefault, true, "Classic D-Pad must be hidden by default");
+    assert.equal(gameUx.gameTopBtns, 4, `Game topbar should be consolidated to 4 items, got ${gameUx.gameTopBtns}`);
+    assert.equal(gameUx.visibleAfterToggle, true, "Classic D-Pad must show when toggled ON in Settings");
+    assert.equal(gameUx.hiddenAgain, true, "Classic D-Pad must hide when toggled OFF");
+
+    // 2. CREATE 5.0 (/create?tab=level & /create?tab=arl) — Test Visual Level Studio Swipe + Fixed ARL Step Debug!
     await goto("/create?tab=level", 1280, 720, false);
     const createRes = await evalJs(`(() => {
       const pillars = document.querySelectorAll(".portal-nav-link").length;
       const hasSkip = !!document.querySelector(".skip-link");
       document.querySelector('[data-lv-cell="2,2"]')?.click();
       document.getElementById("lvTogglePlay")?.click();
-      document.querySelector('[data-lv-d="2"]')?.click();
-      const lvlScoreOk = document.body.innerText.includes("Score");
+      const padEl = document.querySelector(".portal-controls-pad");
+      const padHiddenDefault = padEl ? getComputedStyle(padEl).display === "none" : false;
+      // Simulate real pointer drag/swipe left on the Level Studio board!
+      const gridEl = document.querySelector(".h4-grid");
+      gridEl?.dispatchEvent(new PointerEvent("pointerdown", { clientX: 220, clientY: 160, button: 0, pointerType: "mouse", bubbles: true }));
+      gridEl?.dispatchEvent(new PointerEvent("pointerup", { clientX: 120, clientY: 160, button: 0, pointerType: "mouse", bubbles: true }));
+      const lvlScoreOk = document.body.innerText.includes("Moves 1/");
       // Switch to ARL 5.0 Rule Studio and run AI Playtest + Step Debug (was crashing in v4.1.0!)
       document.querySelector('[data-sub-tab="arl"]')?.click();
       document.getElementById("wsEval")?.click();
@@ -157,6 +213,7 @@ async function main() {
       return {
         pillars,
         hasSkip,
+        padHiddenDefault,
         lvlScoreOk,
         evalHasAvgMoves: evalTxt.includes("avgMoves="),
         dbgOk: dbgTxt.includes("Step Debug OK") && !dbgTxt.includes("(0 rules evaluated"),
@@ -166,6 +223,8 @@ async function main() {
     })()`);
     assert.equal(createRes.pillars, 4, "Global nav must be unified to 4 pillars!");
     assert.equal(createRes.hasSkip, true, "Skip-link must exist for WCAG 2.2 AA");
+    assert.equal(createRes.padHiddenDefault, true, "Level Studio D-Pad must be hidden by default");
+    assert.equal(createRes.lvlScoreOk, true, "Swiping Level Studio board must advance move count!");
     assert.equal(createRes.evalHasAvgMoves, true, "ARL playtest must report avgMoves");
     assert.equal(createRes.dbgOk, true, "ARL Step Debug must succeed without crashing!");
     await snap("v500_create_desktop.png");
@@ -214,23 +273,60 @@ async function main() {
     })()`);
     assert.equal(arenaRes.settled, true);
 
-    // 6. PLAY MOBILE (390x844) — Tactics side-by-side + Expedition interactive loop!
+    // 6. PLAY MOBILE (390x844) — Swipe Default + Tactics Swipe + Optional D-Pad via Portal Settings!
     await goto("/play?studio=tactics", 390, 844, true);
     const mobRes = await evalJs(`(() => {
       const panels = document.querySelectorAll(".portal-panel");
       const r0 = panels[0].getBoundingClientRect();
       const r1 = panels[1].getBoundingClientRect();
+      const pad = document.querySelector(".portal-controls-pad");
+      const hint = document.querySelector(".portal-swipe-hint");
+      const topRightCount = document.querySelectorAll(".portal-right > *").length;
+      const dpadHiddenByDefault = pad ? getComputedStyle(pad).display === "none" : false;
+      const hintVisibleByDefault = hint ? getComputedStyle(hint).display !== "none" : false;
       return {
         pillars: document.querySelectorAll(".portal-nav-link").length,
+        topRightCount,
+        dpadHiddenByDefault,
+        hintVisibleByDefault,
         noPanelOverlap: r0.bottom <= r1.top + 2,
         scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
         scrollX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
       };
     })()`);
     assert.equal(mobRes.pillars, 4);
+    assert.equal(mobRes.topRightCount, 2, "Portal topbar right should have only Account + Settings");
+    assert.equal(mobRes.dpadHiddenByDefault, true, "Portal D-Pad must be hidden by default");
+    assert.equal(mobRes.hintVisibleByDefault, true, "Swipe hint must show when D-Pad is off");
     assert.equal(mobRes.noPanelOverlap, true, "Mobile panels must NOT overlap!");
     assert.equal(mobRes.scrollX, 0);
     await snap("v500_play_mobile.png");
+
+    // Perform real swipe on active Tactics board & test Portal Settings D-Pad toggle!
+    const mobSwipeRes = await evalJs(`(() => {
+      const act = document.querySelector(".h4-board-panel.active");
+      const endBefore = document.getElementById("tacEnd")?.disabled;
+      act?.dispatchEvent(new PointerEvent("pointerdown", { clientX: 160, clientY: 320, button: 0, pointerType: "mouse", bubbles: true }));
+      act?.dispatchEvent(new PointerEvent("pointerup", { clientX: 60, clientY: 320, button: 0, pointerType: "mouse", bubbles: true }));
+      const endAfter = document.getElementById("tacEnd")?.disabled;
+      // Open Portal Settings Modal and enable D-Pad
+      document.getElementById("portalSettingsBtn")?.click();
+      const sModalOpen = document.getElementById("portalSettingsModal")?.classList.contains("open");
+      const cb = document.getElementById("pSetDpad");
+      cb.checked = true;
+      cb.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("portalSettingsClose")?.click();
+      const padVisible = getComputedStyle(document.querySelector(".portal-controls-pad")).display === "grid";
+      return { endBefore, endAfter, sModalOpen, padVisible };
+    })()`);
+    assert.equal(mobSwipeRes.endBefore, true, "End Turn starts disabled before move");
+    assert.equal(mobSwipeRes.endAfter, false, "Swiping Tactics board must complete move & enable End Turn!");
+    assert.equal(mobSwipeRes.sModalOpen, true, "Portal Settings button must open settings modal");
+    assert.equal(mobSwipeRes.padVisible, true, "Toggling D-Pad ON in Portal Settings must display arrow buttons");
+    await snap("v501_play_mobile_dpad.png");
+
+    // Restore swipe default before finishing
+    await evalJs(`window.Game2048Portal?.savePrefs({ showDpad: false });`);
 
     assert.equal(jsErrors.length, 0, `JS runtime errors encountered: ${JSON.stringify(jsErrors)}`);
     assert.equal(netErrors.length, 0, `Network errors encountered: ${JSON.stringify(netErrors)}`);
@@ -239,11 +335,14 @@ async function main() {
       ok: true,
       browser: "Headless Chrome (Windows loopback)",
       homeMetrics,
+      homeUx,
+      gameUx,
       createRes,
       labRes,
       acadRes,
       arenaRes,
       mobRes,
+      mobSwipeRes,
       jsErrors: jsErrors.length,
       netErrors: netErrors.length,
     };

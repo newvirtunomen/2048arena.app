@@ -5,16 +5,33 @@
     "title": "2048 Arena",
     "versionPresent": true,
     "viewportHasNoScaleLock": true,
-    "dclMs": 521,
-    "loadMs": 532,
-    "fcpMs": 372,
-    "move200Ms": 8.3,
+    "dclMs": 447,
+    "loadMs": 460,
+    "fcpMs": 284,
+    "move200Ms": 7.3,
     "heapDeltaKB": 0,
     "scrollY": 0
+  },
+  "homeUx": {
+    "topBtns": 2,
+    "noHeroQuick": true,
+    "noDupM3": true,
+    "navCount": 5,
+    "modalOpen": true,
+    "defaultDpadOff": true,
+    "hasLangInSettings": true,
+    "hasThemeInSettings": true
+  },
+  "gameUx": {
+    "hiddenByDefault": true,
+    "gameTopBtns": 4,
+    "visibleAfterToggle": true,
+    "hiddenAgain": true
   },
   "createRes": {
     "pillars": 4,
     "hasSkip": true,
+    "padHiddenDefault": true,
     "lvlScoreOk": true,
     "evalHasAvgMoves": true,
     "dbgOk": true,
@@ -26,7 +43,7 @@
     "hasTabBtn": true,
     "hasStart": true,
     "trNonZero": true,
-    "trTxt": "Progress 50% · Train Avg=4329 · Max=512 · Val=pending · LR=0.1",
+    "trTxt": "Progress 50% · Train Avg=3242 · Max=512 · Val=pending · LR=0.1",
     "exOk": true,
     "scrollY": 0
   },
@@ -41,9 +58,18 @@
   },
   "mobRes": {
     "pillars": 4,
+    "topRightCount": 2,
+    "dpadHiddenByDefault": true,
+    "hintVisibleByDefault": true,
     "noPanelOverlap": true,
     "scrollY": 0,
     "scrollX": 0
+  },
+  "mobSwipeRes": {
+    "endBefore": true,
+    "endAfter": false,
+    "sModalOpen": true,
+    "padVisible": true
   },
   "jsErrors": 0,
   "netErrors": 0

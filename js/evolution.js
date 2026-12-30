@@ -57,18 +57,21 @@
     const homeView = document.getElementById("homeView");
     if (!nav || !homeView || document.getElementById("modPaneHome")) return;
 
-    // Add unified Account Center + Notifications pill in top bar
-    const accBar = homeView.querySelector(".home-account-bar > div");
-    if (accBar && !document.getElementById("evoAccountCenterBtn")) {
+    // Mount Account Center entry cleanly inside Unified Settings Menu (avoiding top-bar clutter)
+    const accHost = document.getElementById("usetAccountCenterHost") || homeView.querySelector(".home-account-bar > div");
+    if (accHost && !document.getElementById("evoAccountCenterBtn")) {
       const btn = document.createElement("button");
       btn.id = "evoAccountCenterBtn";
       btn.type = "button";
       btn.className = "btn-sec";
-      btn.style.cssText = "padding:4px 9px;font-size:11.5px;";
+      btn.style.cssText = "padding:6px 10px;font-size:12px;";
       btn.setAttribute("data-i18n", "evo_account_center");
       btn.textContent = T("evo_account_center", "Account");
-      btn.onclick = () => openAccountCenterModal("accTabData");
-      accBar.insertBefore(btn, accBar.firstChild);
+      btn.onclick = () => {
+        document.getElementById("skinModal")?.classList.remove("open");
+        openAccountCenterModal("accTabData");
+      };
+      accHost.insertBefore(btn, accHost.firstChild);
     }
 
     // Create new dedicated panes (Home, Academy, Workshop) alongside existing Play/Compete(Arena)/Lab
@@ -95,8 +98,8 @@
     homeView.insertBefore(paneAcademy, paneLab);
     homeView.insertBefore(paneWorkshop, paneMe || null);
 
-    // Replace 5-tab nav cleanly with the 6 canonical Evolution modules
-    nav.classList.add("evo-nav-6");
+    // Replace legacy nav with clean 5-tab Architecture aligned with the 4 Pillars + Home
+    nav.classList.add("evo-nav-6", "evo-nav-5");
     nav.innerHTML = `
       <button class="home-mod-tab active" type="button" role="tab" aria-selected="true" data-evo-mod="home">
         <span aria-hidden="true">🏠</span><span data-i18n="evo_nav_home">${esc(T("evo_nav_home", "Home"))}</span>
@@ -107,14 +110,11 @@
       <button class="home-mod-tab" type="button" role="tab" aria-selected="false" data-evo-mod="arena">
         <span aria-hidden="true">🏆</span><span data-i18n="evo_nav_arena">${esc(T("evo_nav_arena", "Arena"))}</span>
       </button>
-      <button class="home-mod-tab" type="button" role="tab" aria-selected="false" data-evo-mod="academy">
-        <span aria-hidden="true">🎓</span><span data-i18n="evo_nav_academy">${esc(T("evo_nav_academy", "Academy"))}</span>
+      <button class="home-mod-tab" type="button" role="tab" aria-selected="false" data-evo-mod="workshop">
+        <span aria-hidden="true">🛠️</span><span data-i18n="evo_nav_workshop">${esc(T("evo_nav_workshop", "Create"))}</span>
       </button>
       <button class="home-mod-tab" type="button" role="tab" aria-selected="false" data-evo-mod="lab">
-        <span aria-hidden="true">🧪</span><span data-i18n="evo_nav_lab">${esc(T("evo_nav_lab", "Lab"))}</span>
-      </button>
-      <button class="home-mod-tab" type="button" role="tab" aria-selected="false" data-evo-mod="workshop">
-        <span aria-hidden="true">🛠️</span><span data-i18n="evo_nav_workshop">${esc(T("evo_nav_workshop", "Workshop"))}</span>
+        <span aria-hidden="true">🧪</span><span data-i18n="evo_nav_lab">${esc(T("evo_nav_lab", "AI Lab"))}</span>
       </button>
     `;
 
@@ -1301,17 +1301,13 @@
     document.getElementById("accTabData").onclick = () => renderData("manual");
     document.getElementById("accTabNotif").onclick = renderNotif;
     const renderMeSettings = () => {
-      const box = document.getElementById("accCenterPane");
-      if (!box) return;
-      box.innerHTML = "";
-      const mePane = document.getElementById("modPaneMe");
-      if (mePane) {
-        mePane.classList.add("active");
-        mePane.style.display = "block";
-        box.appendChild(mePane);
-      } else {
-        box.innerHTML = `<div class="share-tip">Settings pane ready.</div>`;
+      document.getElementById("accountCenterModal")?.classList.remove("open");
+      if (typeof root.openUnifiedSettingsModal === "function") {
+        root.openUnifiedSettingsModal("look");
+        return;
       }
+      const box = document.getElementById("accCenterContent");
+      if (box) box.innerHTML = `<div class="share-tip">Open ⚙ Settings in the top bar for themes & controls.</div>`;
     };
     document.getElementById("accTabPriv").onclick = renderPriv;
     document.getElementById("accTabSync").onclick = renderSync;

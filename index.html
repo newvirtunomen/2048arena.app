@@ -130,16 +130,8 @@
       <div class="home-account-bar">
         <span id="homeAccountStatus">游客模式（本地保存）</span>
         <div style="display:flex;gap:6px;align-items:center;">
-          <button class="btn-sec" id="homeBackLoginBtn" data-i18n="backLoginBtn" type="button" style="padding:4px 8px;font-size:11.5px;">账号页</button>
-          <select class="btn-sec" id="langToggleBtn" aria-label="Language" style="padding:4px 6px;font-size:11.5px;cursor:pointer;">
-            <option value="zh">🌐 简中</option>
-            <option value="zh-TW">🌐 繁中</option>
-            <option value="en">🌐 EN</option>
-            <option value="ja">🌐 日本語</option>
-            <option value="ko">🌐 한국어</option>
-            <option value="es">🌐 ES</option>
-          </select>
           <button class="btn-sec" id="homeSwitchAccountBtn" type="button" style="padding:4px 10px;font-size:12px;">登录 / 切换</button>
+          <button class="btn-sec" id="homeSettingsBtn" type="button" style="padding:4px 10px;font-size:12px;">⚙ 设置</button>
         </div>
       </div>
 
@@ -465,84 +457,11 @@
         </div>
       </div>
 
-      <!-- Module 5: ME (Themes, Accessibility, Stats, Saves, Quests, Achievements, App, Support, Legal) -->
+      <!-- Module 5: ME (Consolidated into Unified Settings Menu; container kept for compatibility) -->
       <div class="home-mod-pane" id="modPaneMe" role="tabpanel">
-        <div class="mod-action-grid">
-          <button class="dock-btn" id="homeStatsBtn" type="button">
-            <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-            <span data-i18n="dockStats">统计</span>
-          </button>
-          <button class="dock-btn" id="homeSaveBtn" type="button">
-            <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-            <span data-i18n="dockSave">存档</span>
-          </button>
-        </div>
-
-        <details class="home-fold" id="homeThemeFold" open>
-          <summary><span data-i18n="skinBarTitle">界面皮肤与设置（15 套主题 · 音效 · 无障碍）</span></summary>
-          <div class="home-fold-body">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <select class="theme-select" id="themeSelect" title="切换皮肤" style="flex:1;">
-                <option value="classic" data-i18n="skin_classic">皮肤：暖纸</option>
-                <option value="minimal" data-i18n="skin_minimal">皮肤：素白</option>
-                <option value="sage" data-i18n="skin_sage">皮肤：豆沙绿</option>
-                <option value="dark" data-i18n="skin_dark">皮肤：静谧黑</option>
-                <option value="cyber" data-i18n="skin_cyber">皮肤：赛博霓虹</option>
-                <option value="aurora" data-i18n="skin_aurora">皮肤：极光幻境</option>
-                <option value="sunset" data-i18n="skin_sunset">皮肤：落日熔金</option>
-                <option value="sakura" data-i18n="skin_sakura">皮肤：樱花初雪</option>
-                <option value="obsidian" data-i18n="skin_obsidian">皮肤：黑金奢华</option>
-                <option value="ocean" data-i18n="skin_ocean">皮肤：深海星渊</option>
-                <option value="matcha" data-i18n="skin_matcha">皮肤：京都抹茶</option>
-                <option value="amber" data-i18n="skin_amber">皮肤：琥珀胶片</option>
-                <option value="lavender" data-i18n="skin_lavender">皮肤：薰衣草梦境</option>
-                <option value="nord" data-i18n="skin_nord">皮肤：北欧极夜</option>
-                <option value="espresso" data-i18n="skin_espresso">皮肤：焦糖拿铁</option>
-                <option value="custom" id="customThemeOption" data-i18n="skin_custom" style="display:none;">皮肤：自定义</option>
-                <option value="__upload__" data-i18n="skin_upload">＋ 自定义皮肤 / 手感与无障碍设置...</option>
-              </select>
-            </div>
-            <div class="skin-swatches" id="skinSwatches">
-              <button class="skin-swatch" data-skin="classic" title="暖纸" style="background:linear-gradient(135deg,#faf8ef,#edc22e);"></button>
-              <button class="skin-swatch" data-skin="minimal" title="素白" style="background:linear-gradient(135deg,#f8fafc,#4f46e5);"></button>
-              <button class="skin-swatch" data-skin="sage" title="豆沙绿" style="background:linear-gradient(135deg,#eff4ef,#4d825d);"></button>
-              <button class="skin-swatch" data-skin="dark" title="静谧黑" style="background:linear-gradient(135deg,#27272a,#52525b);"></button>
-              <button class="skin-swatch" data-skin="cyber" title="赛博霓虹" style="background:linear-gradient(135deg,#070b18,#22d3ee,#c026d3);"></button>
-              <button class="skin-swatch" data-skin="aurora" title="极光幻境" style="background:linear-gradient(135deg,#06131a,#10b981,#38bdf8);"></button>
-              <button class="skin-swatch" data-skin="sunset" title="落日熔金" style="background:linear-gradient(135deg,#1c1022,#f43f5e,#facc15);"></button>
-              <button class="skin-swatch" data-skin="sakura" title="樱花初雪" style="background:linear-gradient(135deg,#fff5f7,#f472b6,#a855f7);"></button>
-              <button class="skin-swatch" data-skin="obsidian" title="黑金奢华" style="background:linear-gradient(135deg,#0c0c0e,#d4af37);"></button>
-              <button class="skin-swatch" data-skin="ocean" title="深海星渊" style="background:linear-gradient(135deg,#06131f,#22d3ee);"></button>
-              <button class="skin-swatch" data-skin="matcha" title="京都抹茶" style="background:linear-gradient(135deg,#f3f6ef,#4d7c4f);"></button>
-              <button class="skin-swatch" data-skin="amber" title="琥珀胶片" style="background:linear-gradient(135deg,#1c140e,#f59e0b);"></button>
-              <button class="skin-swatch" data-skin="lavender" title="薰衣草梦境" style="background:linear-gradient(135deg,#f5f3ff,#7c3aed);"></button>
-              <button class="skin-swatch" data-skin="nord" title="北欧极夜" style="background:linear-gradient(135deg,#2e3440,#88c0d0);"></button>
-              <button class="skin-swatch" data-skin="espresso" title="焦糖拿铁" style="background:linear-gradient(135deg,#f7f2ec,#6f4528);"></button>
-            </div>
-            <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;padding-top:2px;">
-              <button class="footer-link" id="homeShuffleThemeBtn" type="button">随机换肤</button>
-              <button class="footer-link" id="homeMuteBtn" type="button">音效：开</button>
-              <button class="footer-link" id="homeHapticBtn" type="button">震动：开</button>
-              <button class="footer-link" id="homeShortcutsBtn" type="button">快捷键</button>
-              <button class="footer-link" id="homeReplayBtn" type="button">回放库</button>
-              <button class="footer-link" id="homeNoticeBtn" type="button">更新日志 v5.0.0 (Build 500)</button>
-            </div>
-          </div>
-        </details>
-
-        <div class="home-footer-links">
-          <button class="footer-link" id="homeQuestsBtn" type="button">每日任务 ⭐</button>
-          <button class="footer-link" id="homeAchBtn" type="button">成就</button>
-          <button class="footer-link" id="homeAppUpdateBtn" type="button" data-i18n="appUpdateBtn">安卓 App / 更新</button>
-          <button class="footer-link" id="homeTipBtn" type="button" data-i18n="footerTip">☕ 支持作者</button>
-        </div>
-
-        <div class="mod-legal-row" id="modLegalRow">
-          <a href="/privacy" target="_blank" rel="noopener noreferrer" data-i18n="legalPrivacy">隐私政策</a>
-          <span>·</span>
-          <a href="/terms" target="_blank" rel="noopener noreferrer" data-i18n="legalTerms">服务条款</a>
-          <span>·</span>
-          <a href="/license" target="_blank" rel="noopener noreferrer" data-i18n="legalLicense">开源许可</a>
+        <div class="mod-section-card" style="text-align:center;">
+          <p style="font-size:12.5px;color:var(--text-muted);margin:0;">操控设置（滑动 / 屏幕按键）、语言、15 套主题、音效、统计、存档与账号菜单已统一合并至顶部「⚙ 设置」。</p>
+          <button class="btn" id="modMeOpenSettingsBtn" type="button">⚙ 打开设置与菜单</button>
         </div>
       </div>
     </section>
@@ -657,14 +576,9 @@
       <div class="game-top-nav">
         <button class="back-home-btn" id="backHomeBtn" type="button">← 主页</button>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-          <button class="live-pill-btn" id="liveStatusPill" type="button" title="点击切换是否允许他人观战我的对局">
-            <span class="live-dot"></span><span id="liveStatusText">公开对局</span>
-          </button>
-          <button class="back-home-btn" id="pauseGameBtn" type="button" style="padding:4px 9px;" data-i18n="pauseBtn" title="暂停当前对局 (Esc)">暂停</button>
-          <button class="back-home-btn" id="gameSpectateBtn" type="button" style="padding:4px 9px;">观战</button>
-          <button class="back-home-btn" id="gameReplayBtn" type="button" style="padding:4px 9px;">回放</button>
-          <button class="back-home-btn" id="zenModeBtn" type="button" style="padding:4px 9px;" title="快捷键 F 切换极简专注模式">专注</button>
           <span class="game-mode-chip" id="gameModeChip" style="cursor:pointer;" title="点击快速切换创意工坊 18 大玩法">经典模式</span>
+          <button class="back-home-btn" id="pauseGameBtn" type="button" style="padding:4px 9px;" data-i18n="pauseBtn" title="暂停当前对局 (Esc)">暂停</button>
+          <button class="back-home-btn" id="gameSettingsBtn" type="button" style="padding:4px 9px;" title="打开设置菜单（按键/滑动/主题/音效/专注/回放）">⚙ 设置</button>
         </div>
       </div>
 
@@ -707,7 +621,6 @@
         </div>
         <div class="toolbar-right">
           <button class="btn-sec" id="shareBtn" title="生成战绩图片">分享</button>
-          <button class="btn-sec" id="muteBtn" title="切换音效">音效开</button>
           <button class="btn" id="restartBtn">新游戏</button>
         </div>
       </div>
@@ -774,12 +687,19 @@
         </div>
       </div>
 
+      <div class="classic-dpad-wrap" id="classicDpadWrap" role="group" aria-label="On-Screen Direction Controls">
+        <span></span><button class="btn classic-dpad-btn" type="button" data-classic-dir="0" aria-label="Up">↑</button><span></span>
+        <button class="btn classic-dpad-btn" type="button" data-classic-dir="2" aria-label="Left">←</button>
+        <button class="btn classic-dpad-btn" type="button" data-classic-dir="1" aria-label="Down">↓</button>
+        <button class="btn classic-dpad-btn" type="button" data-classic-dir="3" aria-label="Right">→</button>
+      </div>
+
       <div class="extra-stage" id="extraStage"></div>
 
       <div class="footer-note">
         <span data-i18n="gameFooterHint">方向键 / WASD 或滑动移动，合成不设上限。</span>
-        <span style="display:inline-flex;gap:12px;flex-shrink:0;">
-          <button class="footer-link" id="chatBtn" type="button">客服 / 反馈</button>
+        <span style="display:inline-flex;gap:10px;flex-shrink:0;">
+          <button class="footer-link" id="gameFooterSettingsBtn" type="button">⚙ 按键 / 设置</button>
         </span>
       </div>
 
@@ -1047,121 +967,280 @@
     </div>
   </div>
 
-  <!-- 4. Custom Skin Upload Modal -->
+  <!-- 4. Unified Settings & Consolidated Menu Modal (replaces scattered topbar/footer menus) -->
   <div class="modal-backdrop" id="skinModal">
-    <div class="modal-dialog">
+    <div class="modal-dialog uset-dialog">
       <div class="modal-head">
-        <span data-i18n="skinModalTitle">上传自定义皮肤</span>
+        <span>⚙ <span data-i18n="skinModalTitle">设置与菜单</span></span>
         <button class="modal-close" data-close="skinModal">×</button>
       </div>
 
-      <div class="skin-upload-box">
-        <img id="skinPreviewThumb" class="skin-preview-thumb" alt="背景预览" />
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-          <label class="btn" style="cursor:pointer;">
-            <span data-i18n="skinChooseImg">选择背景图片</span>
-            <input id="skinImgInput" type="file" accept="image/*" style="display:none;" />
-          </label>
-          <button class="btn-sec" id="clearSkinImgBtn" data-i18n="skinClearImg" type="button">清除图片</button>
-        </div>
-        <span style="font-size:11.5px;color:var(--text-muted);" data-i18n="skinUploadNote">支持 JPG / PNG / WebP，本地自动压缩保存</span>
+      <div class="uset-tabs" role="tablist" aria-label="Settings Sections">
+        <button class="uset-tab active" type="button" role="tab" aria-selected="true" data-uset-tab="controls">🎮 操控</button>
+        <button class="uset-tab" type="button" role="tab" aria-selected="false" data-uset-tab="look">🎨 外观与语言</button>
+        <button class="uset-tab" type="button" role="tab" aria-selected="false" data-uset-tab="audio">🔊 音效与对局</button>
+        <button class="uset-tab" type="button" role="tab" aria-selected="false" data-uset-tab="more">📦 菜单与账号</button>
       </div>
 
-      <div>
-        <div class="skin-field-row">
-          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-            <input id="skinUseOnBoard" type="checkbox" checked />
-            <span data-i18n="skinUseBoard">同时作为棋盘底图（方块微透）</span>
+      <!-- Tab 1: Controls (Default Swipe + Optional D-Pad + Sensitivity + Animation + Shortcuts) -->
+      <div class="uset-pane active" id="usetPaneControls" role="tabpanel">
+        <div class="uset-section">
+          <div class="uset-section-title" data-i18n="skinFeelHead">操控手感与无障碍设置</div>
+          <div class="uset-note">默认直接滑动棋盘（触屏滑动 / 鼠标拖拽）与键盘方向键 / WASD，下方可按需开启屏幕方向按键。</div>
+          <label class="uset-row">
+            <span>显示屏幕方向按键 (D-Pad)</span>
+            <input id="classicDpadToggle" type="checkbox" />
           </label>
-        </div>
-        <div class="skin-field-row">
-          <span data-i18n="skinDimLabel">背景遮罩浓度</span>
-          <div style="display:inline-flex;align-items:center;gap:8px;">
-            <input id="skinDimSlider" type="range" min="15" max="85" step="5" value="55" style="width:130px;accent-color:var(--btn-bg);" />
-            <span id="skinDimVal" style="min-width:34px;text-align:right;">55%</span>
-          </div>
-        </div>
-        <div class="skin-field-row">
-          <span data-i18n="skinColorsLabel">自定义配色</span>
-          <div class="skin-color-group">
-            <label class="skin-color-item"><span data-i18n="skinBoardLbl">棋盘</span> <input id="skinBoardColor" type="color" value="#bbada0" /></label>
-            <label class="skin-color-item"><span data-i18n="skinBtnLbl">按钮</span> <input id="skinBtnColor" type="color" value="#8f7a66" /></label>
-          </div>
-        </div>
-      </div>
-
-      <div class="skin-field-row" style="border-top:1px solid var(--border);padding-top:10px;flex-direction:column;align-items:stretch;gap:8px;">
-        <div style="font-size:12.5px;font-weight:700;color:var(--text-dark);" data-i18n="skinFeelHead">操控手感与无障碍设置</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-          <span data-i18n="skinSwipeLabel">滑动灵敏度</span>
-          <select id="swipeSensSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
-            <option value="14" data-i18n="swipeFast">灵敏 (14px)</option>
-            <option value="22" selected data-i18n="swipeNormal">标准 (22px)</option>
-            <option value="36" data-i18n="swipeSafe">防误触 (36px)</option>
-          </select>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-          <span data-i18n="skinAnimLabel">滑块动画速度</span>
-          <select id="animSpeedSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
-            <option value="0" data-i18n="animNone">无动画 (0ms)</option>
-            <option value="55" data-i18n="animFast">极速 (55ms)</option>
-            <option value="95" selected data-i18n="animNormal">流畅 (95ms)</option>
-            <option value="145" data-i18n="animSlow">舒缓 (145ms)</option>
-          </select>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-          <span data-i18n="skinSoundPackLabel">音效音色包</span>
-          <div style="display:inline-flex;align-items:center;gap:6px;">
-            <select id="soundPackSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
-              <option value="classic" data-i18n="packClassic">经典木琴</option>
-              <option value="piano" data-i18n="packPiano">水晶钢琴</option>
-              <option value="arcade" data-i18n="packArcade">8-bit 复古街机</option>
-              <option value="cyber" data-i18n="packCyber">赛博合成器</option>
-              <option value="lofi" data-i18n="packLofi">柔和 Lo-Fi</option>
+          <div class="uset-row">
+            <span data-i18n="skinSwipeLabel">滑动灵敏度</span>
+            <select id="swipeSensSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
+              <option value="14" data-i18n="swipeFast">灵敏 (14px)</option>
+              <option value="22" selected data-i18n="swipeNormal">标准 (22px)</option>
+              <option value="36" data-i18n="swipeSafe">防误触 (36px)</option>
             </select>
-            <button class="btn-sec" id="previewSoundPackBtn" data-i18n="soundPreviewBtn" type="button" style="padding:4px 8px;font-size:11.5px;flex-shrink:0;">🔊 试听</button>
           </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-          <span data-i18n="skinSoundVolLabel">主音量调节</span>
-          <div style="display:inline-flex;align-items:center;gap:8px;">
-            <input id="soundVolRange" type="range" min="0" max="100" step="5" value="75" style="width:110px;accent-color:var(--btn-bg);cursor:pointer;" />
-            <span id="soundVolLabel" style="min-width:34px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;">75%</span>
+          <div class="uset-row">
+            <span data-i18n="skinAnimLabel">滑块动画速度</span>
+            <select id="animSpeedSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
+              <option value="0" data-i18n="animNone">无动画 (0ms)</option>
+              <option value="55" data-i18n="animFast">极速 (55ms)</option>
+              <option value="95" selected data-i18n="animNormal">流畅 (95ms)</option>
+              <option value="145" data-i18n="animSlow">舒缓 (145ms)</option>
+            </select>
           </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-          <span data-i18n="skinFxLabel">视觉特效强度</span>
-          <select id="fxLevelSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
-            <option value="rich" selected data-i18n="fxRich">✨ 绚丽（粒子/光弧/微震）</option>
-            <option value="lite" data-i18n="fxLite">🍃 简约（轻量护眼）</option>
-          </select>
-        </div>
-        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;">
-          <input id="hcModeToggle" type="checkbox" />
-          <span data-i18n="skinHcLabel">高对比清晰数字模式（强光/无障碍友好）</span>
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;">
-          <input id="cbModeToggle" type="checkbox" />
-          <span data-i18n="skinCbLabel">色觉障碍友好配色（Okabe-Ito 色盲辅助）</span>
-        </label>
-      </div>
-
-      <div class="skin-field-row" style="border-top:1px solid var(--border);padding-top:10px;">
-        <span style="font-size:12px;color:var(--text-muted);" data-i18n="skinShareLbl">皮肤配置分享</span>
-        <div style="display:flex;gap:6px;">
-          <label class="btn-sec" style="cursor:pointer;padding:5px 9px;font-size:12px;">
-            <span data-i18n="skinImportJson">导入 JSON</span>
-            <input id="skinJsonInput" type="file" accept=".json,application/json" style="display:none;" />
+          <label class="uset-row">
+            <span>减少动态效果 (Reduced Motion)</span>
+            <input id="reducedMotionToggle" type="checkbox" />
           </label>
-          <button class="btn-sec" id="exportSkinJsonBtn" data-i18n="skinExportJson" type="button" style="padding:5px 9px;font-size:12px;">导出 JSON</button>
+        </div>
+
+        <div class="uset-section">
+          <div class="uset-section-title">快捷玩法与按键指南</div>
+          <div class="uset-btn-grid">
+            <button class="btn-sec" id="homeShortcutsBtn" type="button">⌨ 快捷键与规则</button>
+            <button class="btn-sec" id="usetPureClassicBtn" type="button">✨ 纯粹经典·沉浸</button>
+            <button class="btn-sec" id="usetStrategicBtn" type="button">🧭 7 大策略变体</button>
+          </div>
         </div>
       </div>
 
-      <div class="share-tip" id="skinStatusTip"></div>
+      <!-- Tab 2: Appearance, Language, 15 Themes, Accessibility & Custom Skin -->
+      <div class="uset-pane" id="usetPaneLook" role="tabpanel">
+        <div class="uset-section">
+          <div class="uset-row">
+            <span>🌐 语言 / Language</span>
+            <select class="theme-select" id="langToggleBtn" aria-label="Language" style="padding:4px 8px;font-size:12px;cursor:pointer;">
+              <option value="zh">🌐 简体中文</option>
+              <option value="zh-TW">🌐 繁體中文</option>
+              <option value="en">🌐 English</option>
+              <option value="ja">🌐 日本語</option>
+              <option value="ko">🌐 한국어</option>
+              <option value="es">🌐 Español</option>
+            </select>
+          </div>
+          <div class="uset-row">
+            <span data-i18n="skinBarTitle">视觉主题</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select class="theme-select" id="themeSelect" title="切换皮肤" style="padding:4px 8px;font-size:12px;">
+                <option value="classic" data-i18n="skin_classic">皮肤：暖纸</option>
+                <option value="minimal" data-i18n="skin_minimal">皮肤：素白</option>
+                <option value="sage" data-i18n="skin_sage">皮肤：豆沙绿</option>
+                <option value="dark" data-i18n="skin_dark">皮肤：静谧黑</option>
+                <option value="cyber" data-i18n="skin_cyber">皮肤：赛博霓虹</option>
+                <option value="aurora" data-i18n="skin_aurora">皮肤：极光幻境</option>
+                <option value="sunset" data-i18n="skin_sunset">皮肤：落日熔金</option>
+                <option value="sakura" data-i18n="skin_sakura">皮肤：樱花初雪</option>
+                <option value="obsidian" data-i18n="skin_obsidian">皮肤：黑金奢华</option>
+                <option value="ocean" data-i18n="skin_ocean">皮肤：深海星渊</option>
+                <option value="matcha" data-i18n="skin_matcha">皮肤：京都抹茶</option>
+                <option value="amber" data-i18n="skin_amber">皮肤：琥珀胶片</option>
+                <option value="lavender" data-i18n="skin_lavender">皮肤：薰衣草梦境</option>
+                <option value="nord" data-i18n="skin_nord">皮肤：北欧极夜</option>
+                <option value="espresso" data-i18n="skin_espresso">皮肤：焦糖拿铁</option>
+                <option value="custom" id="customThemeOption" data-i18n="skin_custom" style="display:none;">皮肤：自定义</option>
+                <option value="__upload__" data-i18n="skin_upload">＋ 自定义背景皮肤...</option>
+              </select>
+              <button class="btn-sec" id="homeShuffleThemeBtn" type="button" style="padding:4px 8px;font-size:11.5px;">🎲 随机</button>
+            </div>
+          </div>
+          <div class="skin-swatches" id="skinSwatches">
+            <button class="skin-swatch" data-skin="classic" title="暖纸" style="background:linear-gradient(135deg,#faf8ef,#edc22e);"></button>
+            <button class="skin-swatch" data-skin="minimal" title="素白" style="background:linear-gradient(135deg,#f8fafc,#4f46e5);"></button>
+            <button class="skin-swatch" data-skin="sage" title="豆沙绿" style="background:linear-gradient(135deg,#eff4ef,#4d825d);"></button>
+            <button class="skin-swatch" data-skin="dark" title="静谧黑" style="background:linear-gradient(135deg,#27272a,#52525b);"></button>
+            <button class="skin-swatch" data-skin="cyber" title="赛博霓虹" style="background:linear-gradient(135deg,#070b18,#22d3ee,#c026d3);"></button>
+            <button class="skin-swatch" data-skin="aurora" title="极光幻境" style="background:linear-gradient(135deg,#06131a,#10b981,#38bdf8);"></button>
+            <button class="skin-swatch" data-skin="sunset" title="落日熔金" style="background:linear-gradient(135deg,#1c1022,#f43f5e,#facc15);"></button>
+            <button class="skin-swatch" data-skin="sakura" title="樱花初雪" style="background:linear-gradient(135deg,#fff5f7,#f472b6,#a855f7);"></button>
+            <button class="skin-swatch" data-skin="obsidian" title="黑金奢华" style="background:linear-gradient(135deg,#0c0c0e,#d4af37);"></button>
+            <button class="skin-swatch" data-skin="ocean" title="深海星渊" style="background:linear-gradient(135deg,#06131f,#22d3ee);"></button>
+            <button class="skin-swatch" data-skin="matcha" title="京都抹茶" style="background:linear-gradient(135deg,#f3f6ef,#4d7c4f);"></button>
+            <button class="skin-swatch" data-skin="amber" title="琥珀胶片" style="background:linear-gradient(135deg,#1c140e,#f59e0b);"></button>
+            <button class="skin-swatch" data-skin="lavender" title="薰衣草梦境" style="background:linear-gradient(135deg,#f5f3ff,#7c3aed);"></button>
+            <button class="skin-swatch" data-skin="nord" title="北欧极夜" style="background:linear-gradient(135deg,#2e3440,#88c0d0);"></button>
+            <button class="skin-swatch" data-skin="espresso" title="焦糖拿铁" style="background:linear-gradient(135deg,#f7f2ec,#6f4528);"></button>
+          </div>
+          <div class="uset-row">
+            <span data-i18n="skinFxLabel">视觉特效强度</span>
+            <select id="fxLevelSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
+              <option value="rich" selected data-i18n="fxRich">✨ 绚丽（粒子/光弧/微震）</option>
+              <option value="lite" data-i18n="fxLite">🍃 简约（轻量护眼）</option>
+            </select>
+          </div>
+          <label class="uset-row">
+            <span data-i18n="skinHcLabel">高对比清晰数字模式（强光/无障碍友好）</span>
+            <input id="hcModeToggle" type="checkbox" />
+          </label>
+          <label class="uset-row">
+            <span data-i18n="skinCbLabel">色觉障碍友好配色（Okabe-Ito 色盲辅助）</span>
+            <input id="cbModeToggle" type="checkbox" />
+          </label>
+        </div>
 
-      <div class="modal-actions">
-        <button class="btn-sec" id="resetCustomSkinBtn" type="button">恢复默认</button>
-        <button class="btn" id="saveCustomSkinBtn" type="button">保存并应用</button>
+        <details class="uset-details" id="customSkinDetails">
+          <summary>🖼 自定义背景图片与高级配色</summary>
+          <div class="uset-details-body">
+            <div class="skin-upload-box">
+              <img id="skinPreviewThumb" class="skin-preview-thumb" alt="背景预览" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+                <label class="btn" style="cursor:pointer;">
+                  <span data-i18n="skinChooseImg">选择背景图片</span>
+                  <input id="skinImgInput" type="file" accept="image/*" style="display:none;" />
+                </label>
+                <button class="btn-sec" id="clearSkinImgBtn" data-i18n="skinClearImg" type="button">清除图片</button>
+              </div>
+              <span style="font-size:11.5px;color:var(--text-muted);" data-i18n="skinUploadNote">支持 JPG / PNG / WebP，本地自动压缩保存</span>
+            </div>
+            <div class="skin-field-row">
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                <input id="skinUseOnBoard" type="checkbox" checked />
+                <span data-i18n="skinUseBoard">同时作为棋盘底图（方块微透）</span>
+              </label>
+            </div>
+            <div class="skin-field-row">
+              <span data-i18n="skinDimLabel">背景遮罩浓度</span>
+              <div style="display:inline-flex;align-items:center;gap:8px;">
+                <input id="skinDimSlider" type="range" min="15" max="85" step="5" value="55" style="width:130px;accent-color:var(--btn-bg);" />
+                <span id="skinDimVal" style="min-width:34px;text-align:right;">55%</span>
+              </div>
+            </div>
+            <div class="skin-field-row">
+              <span data-i18n="skinColorsLabel">自定义配色</span>
+              <div class="skin-color-group">
+                <label class="skin-color-item"><span data-i18n="skinBoardLbl">棋盘</span> <input id="skinBoardColor" type="color" value="#bbada0" /></label>
+                <label class="skin-color-item"><span data-i18n="skinBtnLbl">按钮</span> <input id="skinBtnColor" type="color" value="#8f7a66" /></label>
+              </div>
+            </div>
+            <div class="skin-field-row" style="border-top:1px solid var(--border);padding-top:8px;">
+              <span style="font-size:12px;color:var(--text-muted);" data-i18n="skinShareLbl">皮肤配置分享</span>
+              <div style="display:flex;gap:6px;">
+                <label class="btn-sec" style="cursor:pointer;padding:5px 9px;font-size:12px;">
+                  <span data-i18n="skinImportJson">导入 JSON</span>
+                  <input id="skinJsonInput" type="file" accept=".json,application/json" style="display:none;" />
+                </label>
+                <button class="btn-sec" id="exportSkinJsonBtn" data-i18n="skinExportJson" type="button" style="padding:5px 9px;font-size:12px;">导出 JSON</button>
+              </div>
+            </div>
+            <div class="share-tip" id="skinStatusTip"></div>
+            <div class="modal-actions">
+              <button class="btn-sec" id="resetCustomSkinBtn" type="button">恢复默认</button>
+              <button class="btn" id="saveCustomSkinBtn" type="button">保存并应用</button>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Tab 3: Audio, Haptics & Consolidated In-Game Controls -->
+      <div class="uset-pane" id="usetPaneAudio" role="tabpanel">
+        <div class="uset-section">
+          <div class="uset-section-title">🔊 声音与触觉反馈</div>
+          <div class="uset-row">
+            <span>主音效开关</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-sec" id="homeMuteBtn" type="button" style="padding:4px 10px;font-size:12px;">音效：开</button>
+              <button class="btn-sec" id="muteBtn" type="button" style="display:none;">音效开</button>
+            </div>
+          </div>
+          <div class="uset-row">
+            <span data-i18n="skinSoundPackLabel">音效音色包</span>
+            <div style="display:inline-flex;align-items:center;gap:6px;">
+              <select id="soundPackSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
+                <option value="classic" data-i18n="packClassic">经典木琴</option>
+                <option value="piano" data-i18n="packPiano">水晶钢琴</option>
+                <option value="arcade" data-i18n="packArcade">8-bit 复古街机</option>
+                <option value="cyber" data-i18n="packCyber">赛博合成器</option>
+                <option value="lofi" data-i18n="packLofi">柔和 Lo-Fi</option>
+              </select>
+              <button class="btn-sec" id="previewSoundPackBtn" data-i18n="soundPreviewBtn" type="button" style="padding:4px 8px;font-size:11.5px;flex-shrink:0;">🔊 试听</button>
+            </div>
+          </div>
+          <div class="uset-row">
+            <span data-i18n="skinSoundVolLabel">主音量调节</span>
+            <div style="display:inline-flex;align-items:center;gap:8px;">
+              <input id="soundVolRange" type="range" min="0" max="100" step="5" value="75" style="width:110px;accent-color:var(--btn-bg);cursor:pointer;" />
+              <span id="soundVolLabel" style="min-width:34px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;">75%</span>
+            </div>
+          </div>
+          <div class="uset-row">
+            <span>触觉震动</span>
+            <button class="btn-sec" id="homeHapticBtn" type="button" style="padding:4px 10px;font-size:12px;">震动：开</button>
+          </div>
+        </div>
+
+        <div class="uset-section">
+          <div class="uset-section-title">🎯 局内视图与观战（已从顶栏合并）</div>
+          <div class="uset-btn-grid">
+            <button class="live-pill-btn" id="liveStatusPill" type="button" title="点击切换是否允许他人观战我的对局" style="justify-content:center;padding:6px 10px;">
+              <span class="live-dot"></span><span id="liveStatusText">公开对局</span>
+            </button>
+            <button class="btn-sec" id="zenModeBtn" type="button" title="快捷键 F 切换极简专注模式">🧘 专注模式</button>
+            <button class="btn-sec" id="gameSpectateBtn" type="button">👁 实时观战</button>
+            <button class="btn-sec" id="gameReplayBtn" type="button">🎬 本局回放</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Merged Secondary Menus, Account, Privacy & Legal -->
+      <div class="uset-pane" id="usetPaneMore" role="tabpanel">
+        <div class="uset-section">
+          <div class="uset-section-title">🧭 快捷功能菜单</div>
+          <div class="uset-btn-grid">
+            <a class="btn-sec" id="usetAcademyLink" href="/academy" style="text-decoration:none;text-align:center;">🎓 策略学院</a>
+            <button class="btn-sec" id="homeStatsBtn" type="button">📊 <span data-i18n="dockStats">统计</span></button>
+            <button class="btn-sec" id="homeSaveBtn" type="button">💾 <span data-i18n="dockSave">存档</span></button>
+            <button class="btn-sec" id="homeReplayBtn" type="button">🎬 回放库</button>
+            <button class="btn-sec" id="homeQuestsBtn" type="button">⭐ 每日任务</button>
+            <button class="btn-sec" id="homeAchBtn" type="button">🏆 成就</button>
+            <button class="btn-sec" id="chatBtn" type="button">💬 客服 / 反馈</button>
+          </div>
+        </div>
+
+        <div class="uset-section">
+          <div class="uset-section-title">👤 账号与隐私</div>
+          <div class="uset-btn-grid" id="usetAccountCenterHost">
+            <button class="btn-sec" id="homeBackLoginBtn" data-i18n="backLoginBtn" type="button">🔑 账号页</button>
+          </div>
+          <label class="uset-row">
+            <span>退出匿名分析统计 (Analytics Opt-Out)</span>
+            <input id="homeAnalyticsOptOutToggle" type="checkbox" />
+          </label>
+        </div>
+
+        <div class="uset-section">
+          <div class="uset-section-title">ℹ 应用与关于</div>
+          <div class="uset-btn-grid">
+            <button class="btn-sec" id="homeAppUpdateBtn" type="button" data-i18n="appUpdateBtn">安卓 App / 更新</button>
+            <button class="btn-sec" id="homeNoticeBtn" type="button">更新日志 v5.0.0</button>
+            <button class="btn-sec" id="homeTipBtn" type="button" data-i18n="footerTip">☕ 支持作者</button>
+          </div>
+          <div class="mod-legal-row" id="modLegalRow" style="margin-top:4px;">
+            <a href="/privacy" target="_blank" rel="noopener noreferrer" data-i18n="legalPrivacy">隐私政策</a>
+            <span>·</span>
+            <a href="/terms" target="_blank" rel="noopener noreferrer" data-i18n="legalTerms">服务条款</a>
+            <span>·</span>
+            <a href="/license" target="_blank" rel="noopener noreferrer" data-i18n="legalLicense">开源许可</a>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -2929,12 +3008,64 @@
         elSkinBtnColor.value = draftSkin.btnColor || "#8f7a66";
       }
 
-      function openSkinModal() {
+      function switchUnifiedSettingsTab(tabName) {
+        const paneMap = {
+          controls: "usetPaneControls",
+          look: "usetPaneLook",
+          audio: "usetPaneAudio",
+          more: "usetPaneMore"
+        };
+        const target = paneMap[tabName] ? tabName : "controls";
+        document.querySelectorAll("#skinModal [data-uset-tab]").forEach((btn) => {
+          const on = btn.getAttribute("data-uset-tab") === target;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        Object.entries(paneMap).forEach(([k, pid]) => {
+          const pane = document.getElementById(pid);
+          if (pane) pane.classList.toggle("active", k === target);
+        });
+      }
+
+      function openUnifiedSettingsModal(tabName = "controls") {
         draftSkin = customSkin ? Object.assign({}, customSkin) : Object.assign({}, DEFAULT_CUSTOM_SKIN);
         elSkinStatusTip.textContent = "";
         syncSkinModalUI();
+        switchUnifiedSettingsTab(tabName);
+        const P = window.Game2048Portal;
+        if (P && typeof P.getPrefs === "function") {
+          const pr = P.getPrefs();
+          const dpadEl = document.getElementById("classicDpadToggle");
+          const rmEl = document.getElementById("reducedMotionToggle");
+          const aoEl = document.getElementById("homeAnalyticsOptOutToggle");
+          const acLink = document.getElementById("usetAcademyLink");
+          if (dpadEl) dpadEl.checked = Boolean(pr.showDpad);
+          if (rmEl) rmEl.checked = Boolean(pr.reducedMotion);
+          if (aoEl) aoEl.checked = Boolean(pr.analyticsOptOut);
+          if (acLink && typeof P.portalUrl === "function") acLink.href = P.portalUrl("academy");
+        }
         elSkinModal.classList.add("open");
       }
+      window.openUnifiedSettingsModal = openUnifiedSettingsModal;
+
+      function openSkinModal() {
+        openUnifiedSettingsModal("look");
+        const det = document.getElementById("customSkinDetails");
+        if (det) det.open = true;
+      }
+
+      document.querySelectorAll("#skinModal [data-uset-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchUnifiedSettingsTab(btn.getAttribute("data-uset-tab")));
+      });
+      ["homeSettingsBtn", "gameSettingsBtn", "gameFooterSettingsBtn", "modMeOpenSettingsBtn"].forEach((id) => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener("click", () => openUnifiedSettingsModal("controls"));
+      });
+      // Close Unified Settings cleanly when launching a sub-modal or secondary view from inside it
+      ["homeShortcutsBtn", "homeStatsBtn", "homeSaveBtn", "homeReplayBtn", "homeQuestsBtn", "homeAchBtn", "homeNoticeBtn", "homeTipBtn", "homeAppUpdateBtn", "chatBtn", "gameSpectateBtn", "gameReplayBtn", "homeBackLoginBtn"].forEach((id) => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener("click", () => elSkinModal.classList.remove("open"), true);
+      });
 
       function compressImageFile(file) {
         return new Promise((resolve, reject) => {
@@ -18212,8 +18343,61 @@
         elSwipeSensSelect.value = String(getSwipeThresholdPx());
         elSwipeSensSelect.addEventListener("change", () => {
           localStorage.setItem("game2048_swipe_px_v1", elSwipeSensSelect.value);
+          if (window.Game2048Portal?.savePrefs) window.Game2048Portal.savePrefs({ swipePx: Number(elSwipeSensSelect.value) });
         });
       }
+      // Unified Controls: Default Swipe + Optional On-Screen D-Pad + Reduced Motion + Analytics Opt-Out
+      const elClassicDpadToggle = document.getElementById("classicDpadToggle");
+      const elReducedMotionToggle = document.getElementById("reducedMotionToggle");
+      const elHomeAnalyticsOptOut = document.getElementById("homeAnalyticsOptOutToggle");
+      const syncPortalPrefsToClassic = () => {
+        const P = window.Game2048Portal;
+        if (!P || typeof P.getPrefs !== "function") return;
+        const pr = P.applyPrefs();
+        if (elClassicDpadToggle) elClassicDpadToggle.checked = Boolean(pr.showDpad);
+        if (elReducedMotionToggle) elReducedMotionToggle.checked = Boolean(pr.reducedMotion);
+        if (elHomeAnalyticsOptOut) elHomeAnalyticsOptOut.checked = Boolean(pr.analyticsOptOut);
+        if (elSwipeSensSelect) elSwipeSensSelect.value = String(pr.swipePx || 22);
+      };
+      syncPortalPrefsToClassic();
+      if (elClassicDpadToggle) {
+        elClassicDpadToggle.addEventListener("change", () => {
+          const on = elClassicDpadToggle.checked;
+          if (window.Game2048Portal?.savePrefs) window.Game2048Portal.savePrefs({ showDpad: on });
+          else document.documentElement.dataset.showDpad = on ? "1" : "0";
+        });
+      }
+      if (elReducedMotionToggle) {
+        elReducedMotionToggle.addEventListener("change", () => {
+          const on = elReducedMotionToggle.checked;
+          if (window.Game2048Portal?.savePrefs) window.Game2048Portal.savePrefs({ reducedMotion: on });
+          document.body.classList.toggle("reduced-motion", on);
+          if (on && elAnimSpeedSelect) {
+            elAnimSpeedSelect.value = "0";
+            localStorage.setItem("game2048_anim_ms_v1", "0");
+            syncAnimDuration();
+          }
+        });
+      }
+      if (elHomeAnalyticsOptOut) {
+        elHomeAnalyticsOptOut.addEventListener("change", () => {
+          const on = elHomeAnalyticsOptOut.checked;
+          if (window.Game2048Portal?.savePrefs) window.Game2048Portal.savePrefs({ analyticsOptOut: on });
+          apiFetch("/api/profile/privacy", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ analyticsOptOut: on })
+          }).catch(() => {});
+        });
+      }
+      document.querySelectorAll("#classicDpadWrap [data-classic-dir]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (state.paused) return;
+          sound.unlock();
+          if (state.aiRunning) setHiddenAi(false);
+          executeMove(mapManualDir(Number(btn.getAttribute("data-classic-dir"))));
+        });
+      });
       if (elAnimSpeedSelect) {
         elAnimSpeedSelect.value = String(getUserAnimMs());
         elAnimSpeedSelect.addEventListener("change", () => {
@@ -18288,6 +18472,7 @@
           const on = elHcModeToggle.checked;
           localStorage.setItem("game2048_hc_v1", on ? "1" : "0");
           document.body.classList.toggle("hc-mode", on);
+          if (window.Game2048Portal?.savePrefs) window.Game2048Portal.savePrefs({ highContrast: on });
         });
       }
       const elCbModeToggle = document.getElementById("cbModeToggle");
@@ -18299,6 +18484,7 @@
           const on = elCbModeToggle.checked;
           localStorage.setItem("game2048_cb_v1", on ? "1" : "0");
           document.body.classList.toggle("cb-mode", on);
+          if (window.Game2048Portal?.savePrefs) window.Game2048Portal.savePrefs({ colorblind: on });
           if (typeof renderBoard === "function") renderBoard();
         });
       }
@@ -18910,9 +19096,7 @@
       if (elPauseSettingsBtn) {
         elPauseSettingsBtn.addEventListener("click", () => {
           setGamePaused(false);
-          refreshShortcutsModeRule();
-          const sm = document.getElementById("shortcutsModal");
-          if (sm) sm.classList.add("open");
+          openUnifiedSettingsModal("controls");
         });
       }
       if (elPauseHomeBtn) elPauseHomeBtn.addEventListener("click", () => { setGamePaused(false); showView("home"); });

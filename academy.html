@@ -68,6 +68,7 @@
               <span class="portal-kpi">Optimal <strong>${v.optimalMoves ?? v.moves ?? "?"}</strong></span>
               <span class="portal-kpi">Tier <strong>${esc(puzzle.difficulty?.tier || "Balanced")}</strong></span>
             </div>
+            ${P.renderControlHintHtml()}
             <div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-pf-d="0">↑</button><span></span>
               <button class="btn" type="button" data-pf-d="2">←</button><button class="btn" type="button" data-pf-d="1">↓</button><button class="btn" type="button" data-pf-d="3">→</button>
@@ -76,6 +77,12 @@
             <div id="pfMsg" class="share-tip" style="text-align:left;">D4 Hash: <code>${esc(puzzle.canonicalHashD4)}</code> · Solver: ${esc(v.solver || "bfs")} · Basis: ${esc(puzzle.difficulty?.difficultyBasis || "algorithm_estimated")}</div>
           </aside>
         </div>`;
+        const doFoundryMove = (dir) => {
+          const mv = Core.moveMatrixPure(playGrid, dir, "normal");
+          if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
+        };
+        const pfGridEl = main.querySelector(".h4-grid");
+        if (pfGridEl) P.bindBoardSwipe(pfGridEl, doFoundryMove);
         document.getElementById("pfGen").onclick = () => {
           puzzle = Pf.generateProceduralPuzzle(document.getElementById("pfArch").value, `PF-${Date.now().toString(36)}`);
           playGrid = puzzle.grid.map((r) => r.slice());
@@ -84,10 +91,7 @@
         };
         document.getElementById("pfReset").onclick = () => { playGrid = puzzle.grid.map((r) => r.slice()); playMoves = 0; render(); };
         main.querySelectorAll("[data-pf-d]").forEach((b) => {
-          b.onclick = () => {
-            const mv = Core.moveMatrixPure(playGrid, Number(b.getAttribute("data-pf-d")), "normal");
-            if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
-          };
+          b.onclick = () => doFoundryMove(Number(b.getAttribute("data-pf-d")));
         });
         document.getElementById("pfPub").onclick = async () => {
           const r = await P.apiFetch("/api/v4/foundry/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ puzzle }) }).then((x) => x.json()).catch(() => null);
@@ -194,6 +198,16 @@
         else if (tab === "lessons") renderLessons();
         else renderFoundry();
       }
+
+      window.addEventListener("keydown", (e) => {
+        if (tab !== "foundry") return;
+        if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        const map = { ArrowUp: 0, w: 0, W: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowRight: 3, d: 3, D: 3 };
+        if (!(e.key in map)) return;
+        e.preventDefault();
+        const mv = Core.moveMatrixPure(playGrid, map[e.key], "normal");
+        if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
+      });
 
       P.mountPortalShell({
         active: "academy",
