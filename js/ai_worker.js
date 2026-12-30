@@ -4,7 +4,7 @@
  */
 "use strict";
 
-importScripts("/js/core.js?v=600", "/js/engine.js?v=600", "/js/engine_v5.js?v=600", "/js/wasm_ai.js?v=600", "/js/ai.js?v=600", "/js/ntuple_pretrained.js?v=600", "/js/ntuple.js?v=600", "/js/ai_agent_v5.js?v=600");
+importScripts("/js/core.js?v=601", "/js/engine.js?v=601", "/js/engine_v5.js?v=601", "/js/wasm_ai.js?v=601", "/js/ai.js?v=601", "/js/ntuple_pretrained.js?v=601", "/js/ntuple.js?v=601", "/js/ai_agent_v5.js?v=601");
 
 const Core = self.Game2048Core;
 const Engine = self.Game2048Engine;

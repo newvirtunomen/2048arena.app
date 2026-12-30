@@ -5,10 +5,10 @@
     "title": "2048 Arena",
     "versionPresent": false,
     "viewportHasNoScaleLock": true,
-    "dclMs": 1078,
-    "loadMs": 1088,
-    "fcpMs": 852,
-    "move200Ms": 7.8,
+    "dclMs": 555,
+    "loadMs": 570,
+    "fcpMs": 316,
+    "move200Ms": 6.6,
     "heapDeltaKB": 0,
     "scrollY": 0
   },
@@ -51,7 +51,7 @@
     "hasTabBtn": true,
     "hasStart": true,
     "trNonZero": true,
-    "trTxt": "Progress 50% · Train Avg=2449 · Max=512 · Val=pending · LR=0.1",
+    "trTxt": "Progress 50% · Train Avg=3454 · Max=512 · Val=pending · LR=0.1",
     "exOk": true,
     "scrollY": 0
   },
