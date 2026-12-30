@@ -3,19 +3,46 @@
   "use strict";
 
   const PROD_ROOT = "2048arena.app";
+  const NATIVE_API_ORIGIN = "https://2048arena.app";
   const PORTALS = Object.freeze([
-    { id: "home",     sub: "",         path: "/",         icon: "🏠", en: "Home",     zh: "首页",   "zh-TW": "首頁",   ja: "ホーム",     ko: "홈",       es: "Inicio" },
-    { id: "play",     sub: "play",     path: "/play",     icon: "🎮", en: "Play",     zh: "游戏",   "zh-TW": "遊戲",   ja: "プレイ",     ko: "플레이",   es: "Jugar" },
-    { id: "arena",    sub: "arena",    path: "/arena",    icon: "🏆", en: "Arena",    zh: "竞技场", "zh-TW": "競技場", ja: "アリーナ",   ko: "아레나",   es: "Arena" },
-    { id: "academy",  sub: "academy",  path: "/academy",  icon: "🎓", en: "Academy",  zh: "学院",   "zh-TW": "學院",   ja: "アカデミー", ko: "아카데미", es: "Academia" },
-    { id: "lab",      sub: "lab",      path: "/lab",      icon: "🧪", en: "Lab",      zh: "实验室", "zh-TW": "實驗室", ja: "AIラボ",     ko: "연구소",   es: "Lab IA" },
-    { id: "workshop", sub: "workshop", path: "/workshop", icon: "🛠️", en: "Workshop", zh: "工坊",   "zh-TW": "工坊",   ja: "工房",       ko: "워크숍",   es: "Taller" },
+    { id: "home",     sub: "",         path: "/",         file: "index.html",    icon: "🏠", en: "Home",     zh: "首页",   "zh-TW": "首頁",   ja: "ホーム",     ko: "홈",       es: "Inicio" },
+    { id: "play",     sub: "play",     path: "/play",     file: "play.html",     icon: "🎮", en: "Play",     zh: "游戏",   "zh-TW": "遊戲",   ja: "プレイ",     ko: "플레이",   es: "Jugar" },
+    { id: "arena",    sub: "arena",    path: "/arena",    icon: "🏆", file: "arena.html",    en: "Arena",    zh: "竞技场", "zh-TW": "競技場", ja: "アリーナ",   ko: "아레나",   es: "Arena" },
+    { id: "academy",  sub: "academy",  path: "/academy",  icon: "🎓", file: "academy.html",  en: "Academy",  zh: "学院",   "zh-TW": "學院",   ja: "アカデミー", ko: "아카데미", es: "Academia" },
+    { id: "lab",      sub: "lab",      path: "/lab",      icon: "🧪", file: "lab.html",      en: "Lab",      zh: "实验室", "zh-TW": "實驗室", ja: "AIラボ",     ko: "연구소",   es: "Lab IA" },
+    { id: "workshop", sub: "workshop", path: "/workshop", icon: "🛠️", file: "workshop.html", en: "Workshop", zh: "工坊",   "zh-TW": "工坊",   ja: "工房",       ko: "워크숍",   es: "Taller" },
   ]);
 
   function isProdSubdomainEnv() {
     try {
       const h = (root.location && root.location.hostname || "").toLowerCase();
       return h === PROD_ROOT || h.endsWith("." + PROD_ROOT);
+    } catch {
+      return false;
+    }
+  }
+
+  function isCapacitorApp() {
+    try {
+      if (root.Capacitor && typeof root.Capacitor.isNativePlatform === "function" && root.Capacitor.isNativePlatform()) return true;
+      const p = root.location ? root.location.protocol : "";
+      const h = (root.location && root.location.hostname || "").toLowerCase();
+      const port = root.location ? root.location.port : "";
+      return p === "capacitor:" || p === "ionic:" || (h === "localhost" && !port && p === "https:");
+    } catch {
+      return false;
+    }
+  }
+
+  function isStaticHtmlOrigin() {
+    try {
+      if (isProdSubdomainEnv()) return false;
+      if (isCapacitorApp()) return true;
+      const p = root.location ? root.location.protocol : "";
+      const pn = root.location ? (root.location.pathname || "") : "";
+      if (p === "file:") return true;
+      if (/\.html$/i.test(pn)) return true;
+      return false;
     } catch {
       return false;
     }
@@ -89,6 +116,9 @@
       const host = p.sub ? `${p.sub}.${PROD_ROOT}` : PROD_ROOT;
       return `https://${host}/${qStr}`;
     }
+    if (isStaticHtmlOrigin()) {
+      return `./${p.file}${qStr}`;
+    }
     return `${p.path}${qStr}`;
   }
 
@@ -117,8 +147,10 @@
         headers["X-Session-Token"] = auth.sessionToken;
       }
     } catch {}
-    const init = Object.assign({ credentials: "same-origin" }, opts, { headers });
-    return fetch(path, init);
+    const native = isCapacitorApp();
+    const targetUrl = (native && typeof path === "string" && path.startsWith("/")) ? (NATIVE_API_ORIGIN + path) : path;
+    const init = Object.assign({ credentials: native ? "omit" : "same-origin" }, opts, { headers });
+    return fetch(targetUrl, init);
   }
 
   function renderGridHtml(grid, opts = {}) {

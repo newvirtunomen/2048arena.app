@@ -57,19 +57,28 @@ function main() {
     }
   }
 
-  // Rewrite root-absolute static asset links in index.html to relative ./ paths for itch.io CDN subpaths
-  let idx = fs.readFileSync(path.join(APP_DIR, "index.html"), "utf8");
-  idx = idx
-    .replace("<head>", "<head>\n  <script>window.__PLAY_STORE_BUILD__ = true;</script>")
-    .replace(/href="\/css\//g, 'href="./css/')
-    .replace(/src="\/js\//g, 'src="./js/')
-    .replace(/href="\/icon/g, 'href="./icon')
-    .replace(/href="\/manifest\.json"/g, 'href="./manifest.json"')
-    .replace(/href="\/privacy"/g, 'href="./privacy.html"')
-    .replace(/href="\/terms"/g, 'href="./terms.html"')
-    .replace(/href="\/license"/g, 'href="./LICENSE"')
-    .replace(/new Worker\("\/js\/ai_worker\.js/g, 'new Worker("./js/ai_worker.js');
-  fs.writeFileSync(path.join(STAGE_DIR, "index.html"), idx, "utf8");
+  const rewriteHtml = (raw, isIndex = false) => {
+    let out = raw;
+    if (isIndex) out = out.replace("<head>", "<head>\n  <script>window.__PLAY_STORE_BUILD__ = true;</script>");
+    return out
+      .replace(/href="\/css\//g, 'href="./css/')
+      .replace(/src="\/js\//g, 'src="./js/')
+      .replace(/href="\/icon/g, 'href="./icon')
+      .replace(/href="\/manifest\.json"/g, 'href="./manifest.json"')
+      .replace(/href="\/privacy"/g, 'href="./privacy.html"')
+      .replace(/href="\/terms"/g, 'href="./terms.html"')
+      .replace(/href="\/license"/g, 'href="./LICENSE"')
+      .replace(/new Worker\("\/js\/ai_worker\.js/g, 'new Worker("./js/ai_worker.js');
+  };
+
+  // Rewrite root-absolute static asset links in index.html & dedicated multi-domain portal pages for itch.io CDN subpaths
+  fs.writeFileSync(path.join(STAGE_DIR, "index.html"), rewriteHtml(fs.readFileSync(path.join(APP_DIR, "index.html"), "utf8"), true), "utf8");
+  for (const page of ["play.html", "arena.html", "academy.html", "lab.html", "workshop.html", "embed.html"]) {
+    const pSrc = path.join(APP_DIR, page);
+    if (fs.existsSync(pSrc)) {
+      fs.writeFileSync(path.join(STAGE_DIR, page), rewriteHtml(fs.readFileSync(pSrc, "utf8"), false), "utf8");
+    }
+  }
 
   // Zip via Python zipfile (portable, zero external zip binary needed)
   const py = `import zipfile, os, sys

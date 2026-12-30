@@ -46,3 +46,4 @@ store_assets/
 *.apk
 *.aab
 *-itch-web.zip
+*-chrome-extension.zip
