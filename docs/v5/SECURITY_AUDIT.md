@@ -1,0 +1,32 @@
+# 2048 Arena — Phase 0 Security & Data Reliability Audit
+
+**Audit Basis:** Direct line-by-line review of `server.py` (7,780 L), `db.py` (5,225 L), `moderation.py`, `scripts/backup_data.py`, `js/portal_nav.js`, `admin.html`, and client UGC modules.  
+**Git Secret Hygiene:** Verified **0 secrets committed** in tracked files or git history (`.env`, `release.keystore`, `keystore.properties`, `game2048.db` all gitignored).
+
+## P0 — Release Blockers (Must Fix Immediately)
+| ID | Vulnerability | Location | Remediation in v5.0 |
+| :--- | :--- | :--- | :--- |
+| **SEC-P0-1** | **Static-file blocklist bypass** via percent-encoding (`/%2eenv`), Windows case-insensitivity (`/.ENV`, `/SERVER.PY`), and dot-segments (`/./backups/*.zip`) enabling unauthenticated local file/secret/DB read | `server.py:1832-1856, 2114` | Replace denylist + `super().do_GET()` with strict **allowlist** static file handler (`unquote` + `posixpath.normpath` + `os.path.realpath` containment); reject all non-allowlisted paths (`403`/`404`). |
+| **SEC-P0-2** | **Arbitrary Glicko-2 & PvP Elo forgery** via client-writable `/api/glicko/match`, `/api/glicko/ruleset_match`, unauth `/api/challenges/complete`, unauth `/api/pvp/*` | `server.py:1536, 5933, 6806, 7148, 7383` | Lock `/api/glicko/match` & `/api/glicko/ruleset_match` (require server-verified match token / disable arbitrary client score mutation); gate ranked PvP/async rating updates strictly on authenticated verified settlements. |
+| **SEC-P0-3** | **Client-authoritative Tactics v4 state & instant-win forgery** (accepts raw `next_state`, `status:"won"`, `winner:0`) | `server.py:7632-7647`, `db.py:4954-4996` | Implement authoritative server-side Tactics move/skill simulation & win determination from validated actions only; reject tampered client state. |
+| **SEC-P0-4** | **Deterministic Replay Verifier bypasses** (`customStart:true` disables PRNG check; arbitrary `initialBoard` accepted; `verifiedReplayId` not bound to user/mode/single-use) | `db.py:3041-3142`, `server.py:3131-3136` | Reject `customStart` and arbitrary `initialBoard` for standard ranked verification; derive initial board from server seed; bind replay ID to `(user_key, mode_key, board_size)` with single-use consumption; quarantine unverified extreme scores from `world_records`. |
+| **SEC-P0-5** | **CSRF bypass (`Origin: null`) & overly permissive prod `localhost` CORS with `Credentials: true`** | `server.py:1634-1677, 1711-1731` | Reject `Origin: null` on state-changing requests; enforce `Sec-Fetch-Site` check when `Origin` absent; restrict `localhost`/`127.0.0.1` CORS with credentials strictly to dev/local server mode (`DEV_MODE` or non-prod host). |
+| **SEC-P0-6** | **6 Direct IDORs / missing ownership checks** (`/api/v4/tournaments/save`, `/api/v4/models/register`, `/api/v4/clubs/challenge`, `/api/v4/spectator/push`, `/api/series/record`, `/api/live/push`) | `server.py:5123, 6847, 7649-7742`; `db.py:5015-5196` | Enforce strict `owner_key`/`creator_key`/participant/club-officer RBAC checks on every write; require auth on spectator/live push with room ownership binding. |
+
+## P1 — Major Security & Data Reliability Findings
+| ID | Issue | Location | Remediation in v5.0 |
+| :--- | :--- | :--- | :--- |
+| **SEC-P1-1** | Lockout bypass on `/api/profile/recovery_code` (skips `check_account_lockout_locked`) + volatile in-memory lockout | `server.py:116, 3926-3932` | Route through `_authenticate_account_locked` + DB-persisted failure tracking. |
+| **SEC-P1-2** | Sub-OWASP PBKDF2 iterations (120k vs 600k) + 4-char PIN allowed on new registrations | `server.py:1073, 1144` | Raise new PBKDF2 hashes to 600,000 iterations (transparent auto-upgrade on login); preserve backward compat for existing 120k hashes. |
+| **SEC-P1-3** | `Set-Cookie` missing `Secure` on non-`2048arena.app` HTTPS hosts | `server.py:1750-1759` | Add `Secure` whenever `X-Forwarded-Proto == https` or `CF-Visitor` HTTPS or non-localhost host. |
+| **SEC-P1-4** | Incomplete GDPR account deletion (`followee_key` bug, 15+ tables missed, cookie not cleared) | `server.py:3642-3701`, `db.py:4786-4820` | Fix `target_key`, cascade all user tables & `plaza_messages.json`, return `loggedOut: True` to clear cookie. |
+| **SEC-P1-5** | Account rename leaves old `user_key` in v2/v3/v4 SQLite tables (key-reuse hijack) | `server.py:3553-3640` | Atomically migrate `old_key -> new_key` across all SQLite user tables in a single transaction on rename. |
+| **SEC-P1-6** | Server-side ARL/Model/Foundry validation gaps & missing UGC moderation on v2/v3/v4 endpoints | `db.py:4697-4745, 5112-5196` | Add full server-side schema + DAG cycle check + canonical D4/model hash validation + `moderation.check_text()`. |
+| **SEC-P1-7** | Admin token accepted via `?token=` query string (leaked to `server.log`) | `server.py:6203, 6241, 7748` | Remove `?token=` query param support (header only) and redact query strings containing secrets in `log_message()`. |
+| **SEC-P1-8** | Unrated POST endpoints & spoofable `CF-Connecting-IP` on non-CF proxies | `server.py:1680-1709, 2800-3013` | Add default POST rate-limit gate across all mutating endpoints (incl. `/api/match/token` & `/api/admin/*`) and gate `CF-Connecting-IP` safely. |
+| **SEC-P1-9** | `analytics_opt_out` silently reset to `0` on privacy save & ignored by telemetry; privacy ignored on public profile reads | `server.py:5362, 7318`; `db.py:4298` | Wire `analyticsOptOut` save + server-side opt-out gate + enforce `profileVisibility` across all profile read endpoints + remove unauth `?viewer=` oracle on `/api/plaza`. |
+| **SEC-P1-10** | Club `join_policy` bypass, client-supplied `weeklyScore`, ownerless club leave | `server.py:5756-5780`, `db.py:2753` | Enforce `join_policy`, block owner leave without transfer/disband. |
+| **SEC-P1-11** | Non-transactional migrations (no `user_version`/rollback) & `backup_data.py` empty-sha256 / missing `integrity_check` | `db.py:874-935`, `scripts/backup_data.py:124` | Add `scripts/migrate_v5.py` with `PRAGMA user_version`, real SHA-256 checksums, pre-migration backup & tested `--rollback`; harden `backup_data.py` strict SHA-256 + `PRAGMA integrity_check`. |
+
+## Operational Notice (Post-Fix)
+Because `SEC-P0-1` existed in prior versions on public servers, after deploying the allowlist static server fix to production, the operator should rotate `.env` secrets (`ADMIN_TOKEN`, `GLM_API_KEY`, `TELEGRAM_BOT_TOKEN`, `RESEND_API_KEY`) as defense-in-depth.
