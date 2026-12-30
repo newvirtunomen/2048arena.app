@@ -1,4 +1,4 @@
-/* 2048 Arena v5.0.0 — Shared Multi-Subdomain Navigation, Unified Settings, Swipe Engine & Cookie Sync */
+/* 2048 Arena v6.0.0 — Shared Multi-Subdomain Navigation, SVG Icons, Ctrl+K Command Palette, Unified Settings, Swipe Engine & Cookie Sync */
 (function (root) {
   "use strict";
 
@@ -7,11 +7,50 @@
   const PREFS_LS_KEY = "arena2048_prefs_v5";
   const PREFS_COOKIE = "arena_prefs";
 
+  // Unified crisp SVG Icon Registry (zero raw-emoji nav/control inconsistency)
+  const SVG_ICONS = Object.freeze({
+    home:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>`,
+    play:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>`,
+    expedition: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>`,
+    puzzles:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h4a2 2 0 1 1 4 0h4a1 1 0 0 1 1 1v4a2 2 0 1 1 0 4v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/></svg>`,
+    arena:      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v5a6 6 0 0 1-12 0V4Z"/><path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3M12 15v5M8 20h8"/></svg>`,
+    academy:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c0 2 3 3.5 6 3.5s6-1.5 6-3.5v-5"/></svg>`,
+    workshop:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a2 2 0 1 0 2.8 2.8l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.1 2.1-2.8-2.8 2.1-2.1Z"/></svg>`,
+    lab:        `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5.5L4.8 18A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-3L14 8.5V3"/><path d="M7.5 15h9"/></svg>`,
+    profile:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>`,
+    developer:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+    search:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+    grid:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+    settings:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>`,
+    wifiOff:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5a15 15 0 0 1 11.3 3.8"/></svg>`,
+  });
+
+  function icon(name) {
+    const svg = SVG_ICONS[name] || SVG_ICONS.grid;
+    return `<span class="ds-icon" aria-hidden="true">${svg}</span>`;
+  }
+
+  // 6-language shell UI strings (eliminating binary zh/en limitation across all sub-portals)
+  const SHELL_I18N = Object.freeze({
+    zh:      { portals: "门户", guest: "游客", settings: "设置", search: "搜索", skip: "跳至主要内容", offline: "当前处于离线模式 — 单机玩法与本地存档可正常运行，联网后自动同步。", cmdPh: "搜索门户、玩法模式、AI 算法或快捷操作…", cmdEmpty: "未找到匹配项", retry: "重试" },
+    "zh-TW": { portals: "門戶", guest: "遊客", settings: "設定", search: "搜尋", skip: "跳至主要內容", offline: "目前為離線模式 — 單機玩法與本地存檔正常運行，連線後自動同步。", cmdPh: "搜尋門戶、玩法模式、AI 演算法或快捷操作…", cmdEmpty: "找不到相符項目", retry: "重試" },
+    en:      { portals: "Portals", guest: "Guest", settings: "Settings", search: "Search", skip: "Skip to main content", offline: "Offline Mode — Local gameplay & saves work normally; sync resumes when online.", cmdPh: "Search portals, game modes, AI agents, themes, or actions…", cmdEmpty: "No matching results", retry: "Retry" },
+    ja:      { portals: "ポータル", guest: "ゲスト", settings: "設定", search: "検索", skip: "メインコンテンツへ", offline: "オフラインモード — ローカルプレイと保存は利用可能です。", cmdPh: "ポータル・モード・AI・テーマを検索…", cmdEmpty: "一致する結果がありません", retry: "再試行" },
+    ko:      { portals: "포털", guest: "게스트", settings: "설정", search: "검색", skip: "본문으로 건너뛰기", offline: "오프라인 모드 — 로컬 플레이와 저장이 정상 작동합니다.", cmdPh: "포털, 게임 모드, AI, 테마 검색…", cmdEmpty: "일치하는 항목이 없습니다", retry: "다시 시도" },
+    es:      { portals: "Portales", guest: "Invitado", settings: "Ajustes", search: "Buscar", skip: "Ir al contenido principal", offline: "Modo sin conexión — El juego local y los guardados funcionan normalmente.", cmdPh: "Buscar portales, modos, IA, temas o acciones…", cmdEmpty: "Sin resultados", retry: "Reintentar" },
+  });
+  function tShell(key) {
+    const lang = getLang();
+    return (SHELL_I18N[lang] && SHELL_I18N[lang][key]) || SHELL_I18N.en[key] || key;
+  }
+
   const THEMES = Object.freeze([
+    { id: "system",   zh: "跟随系统",     en: "System (Auto)" },
     { id: "classic",  zh: "暖纸（默认）", en: "Warm Paper" },
     { id: "minimal",  zh: "素白",         en: "Minimal White" },
     { id: "sage",     zh: "豆沙绿",       en: "Sage Green" },
     { id: "dark",     zh: "静谧黑",       en: "Quiet Dark" },
+    { id: "oled",     zh: "OLED 纯黑",    en: "OLED Pure Black" },
     { id: "cyber",    zh: "赛博霓虹",     en: "Cyber Neon" },
     { id: "aurora",   zh: "极光幻境",     en: "Aurora" },
     { id: "sunset",   zh: "落日熔金",     en: "Sunset Gold" },
@@ -25,16 +64,24 @@
     { id: "espresso", zh: "焦糖拿铁",     en: "Espresso" },
   ]);
 
+  const BOARD_THEMES = Object.freeze([
+    { id: "classic",       zh: "经典棋盘",   en: "Classic Board" },
+    { id: "minimal",       zh: "极简浅灰",   en: "Minimal Gray" },
+    { id: "high-contrast", zh: "高对比黑框", en: "High-Contrast" },
+    { id: "neon",          zh: "霓虹深空",   en: "Neon Grid" },
+  ]);
+
   const PORTALS = Object.freeze([
-    { id: "home",       sub: "",           path: "/",           file: "index.html",      icon: "🏠", navPillar: false, subZh: "极简大厅与经典 2048",     subEn: "Minimal Lobby & Classic",       en: "Home",       zh: "首页",      "zh-TW": "首頁",      ja: "ホーム",     ko: "홈",       es: "Inicio" },
-    { id: "play",       sub: "play",       path: "/play",       file: "play.html",       icon: "🎮", navPillar: true,  subZh: "枢纽 · 战术 · 动态世界 · 38 玩法", subEn: "Nexus · Tactics · Worlds · 38 Modes", en: "Play",       zh: "策略模式",  "zh-TW": "策略模式",  ja: "プレイ",     ko: "플레이",   es: "Jugar" },
-    { id: "expedition", sub: "expedition", path: "/expedition", file: "expedition.html", icon: "🧭", navPillar: false, subZh: "6 职业 · 44 遗物 · 无尽远征",  subEn: "6 Roles · 44 Relics · Endless", en: "Expedition", zh: "肉鸽远征",  "zh-TW": "肉鴿遠征",  ja: "遠征",       ko: "원정",     es: "Expedición" },
-    { id: "puzzles",    sub: "puzzles",    path: "/puzzles",    file: "puzzles.html",    icon: "🧩", navPillar: false, subZh: "精确求解 · 20 题库 · 每日残局", subEn: "Exact Solvers · 20 Endgames",   en: "Puzzles",    zh: "残局解谜",  "zh-TW": "殘局解謎",  ja: "パズル",     ko: "퍼즐",     es: "Puzles" },
-    { id: "arena",      sub: "arena",      path: "/arena",      file: "arena.html",      icon: "🏆", navPillar: true,  subZh: "8 赛制锦标赛 · 全服排行榜",    subEn: "Tournaments · Leaderboards",    en: "Arena",      zh: "竞技场",    "zh-TW": "競技場",    ja: "アリーナ",   ko: "아레나",   es: "Arena" },
-    { id: "academy",    sub: "academy",    path: "/academy",    file: "academy.html",    icon: "🎓", navPillar: false, subZh: "6 区域战役 · 12 节策略课",     subEn: "24-Stage Campaign · 12 Lessons", en: "Academy",    zh: "策略学院",  "zh-TW": "策略學院",  ja: "アカデミー", ko: "아카데미", es: "Academia" },
-    { id: "workshop",   sub: "workshop",   path: "/workshop",   file: "workshop.html",   icon: "🛠️", navPillar: true,  subZh: "关卡编辑 · ARL 规则 · 社区",   subEn: "Level & ARL Rule Studio",       en: "Create",     zh: "创意工坊",  "zh-TW": "創意工坊",  ja: "クリエイト", ko: "창작",     es: "Crear" },
-    { id: "lab",        sub: "lab",        path: "/lab",        file: "lab.html",        icon: "🧪", navPillar: true,  subZh: "11 算法评测 · RL 训练 · SDK",  subEn: "11 AI Agents · RL · SDK",       en: "AI Lab",     zh: "AI 实验室", "zh-TW": "AI 實驗室", ja: "AIラボ",     ko: "AI 연구소", es: "Lab IA" },
-    { id: "profile",    sub: "profile",    path: "/profile",    file: "profile.html",    icon: "📈", navPillar: false, subZh: "个人数据 · 成长里程碑 · 回放", subEn: "Data Center · Growth · Replays", en: "Profile",    zh: "档案回放",  "zh-TW": "檔案重播",  ja: "プロフィール", ko: "프로필",  es: "Perfil" },
+    { id: "home",       sub: "",           path: "/",           file: "index.html",      icon: "🏠", iconName: "home",       navPillar: false, subZh: "极简大厅与经典 2048",           subEn: "Minimal Lobby & Classic",       en: "Home",       zh: "首页",      "zh-TW": "首頁",      ja: "ホーム",     ko: "홈",       es: "Inicio" },
+    { id: "play",       sub: "play",       path: "/play",       file: "play.html",       icon: "🎮", iconName: "play",       navPillar: true,  subZh: "枢纽 · 战术 · 动态世界 · 41 玩法", subEn: "Nexus · Tactics · Worlds · 41 Modes", en: "Play",       zh: "策略模式",  "zh-TW": "策略模式",  ja: "プレイ",     ko: "플레이",   es: "Jugar" },
+    { id: "expedition", sub: "expedition", path: "/expedition", file: "expedition.html", icon: "🧭", iconName: "expedition", navPillar: false, subZh: "6 职业 · 44 遗物 · 无尽远征",    subEn: "6 Roles · 44 Relics · Endless", en: "Expedition", zh: "肉鸽远征",  "zh-TW": "肉鴿遠征",  ja: "遠征",       ko: "원정",     es: "Expedición" },
+    { id: "puzzles",    sub: "puzzles",    path: "/puzzles",    file: "puzzles.html",    icon: "🧩", iconName: "puzzles",    navPillar: false, subZh: "精确求解 · 20 题库 · 每日残局",  subEn: "Exact Solvers · 20 Endgames",   en: "Puzzles",    zh: "残局解谜",  "zh-TW": "殘局解謎",  ja: "パズル",     ko: "퍼즐",     es: "Puzles" },
+    { id: "arena",      sub: "arena",      path: "/arena",      file: "arena.html",      icon: "🏆", iconName: "arena",      navPillar: true,  subZh: "8 赛制锦标赛 · 全服排行榜",      subEn: "Tournaments · Leaderboards",    en: "Arena",      zh: "竞技场",    "zh-TW": "競技場",    ja: "アリーナ",   ko: "아레나",   es: "Arena" },
+    { id: "academy",    sub: "academy",    path: "/academy",    file: "academy.html",    icon: "🎓", iconName: "academy",    navPillar: false, subZh: "6 区域战役 · 12 节策略课",       subEn: "24-Stage Campaign · 12 Lessons", en: "Academy",    zh: "策略学院",  "zh-TW": "策略學院",  ja: "アカデミー", ko: "아카데미", es: "Academia" },
+    { id: "workshop",   sub: "workshop",   path: "/workshop",   file: "workshop.html",   icon: "🛠️", iconName: "workshop",   navPillar: true,  subZh: "关卡编辑 · ARL 规则 · 社区",     subEn: "Level & ARL Rule Studio",       en: "Create",     zh: "创意工坊",  "zh-TW": "創意工坊",  ja: "クリエイト", ko: "창작",     es: "Crear" },
+    { id: "lab",        sub: "lab",        path: "/lab",        file: "lab.html",        icon: "🧪", iconName: "lab",        navPillar: true,  subZh: "11 算法评测 · RL 训练 · 研究",   subEn: "11 AI Agents · RL · Research",  en: "AI Lab",     zh: "AI 实验室", "zh-TW": "AI 實驗室", ja: "AIラボ",     ko: "AI 연구소", es: "Lab IA" },
+    { id: "profile",    sub: "profile",    path: "/profile",    file: "profile.html",    icon: "📈", iconName: "profile",    navPillar: false, subZh: "个人数据 · 成长里程碑 · 回放",   subEn: "Data Center · Growth · Replays", en: "Profile",    zh: "档案回放",  "zh-TW": "檔案重播",  ja: "プロフィール", ko: "프로필",  es: "Perfil" },
+    { id: "developer",  sub: "developer",  path: "/developer",  file: "developer.html",  icon: "💻", iconName: "developer",  navPillar: false, subZh: "SDK · API 文档 · 模型格式 · 开源", subEn: "JS/Python SDK · API · Open Source", en: "Developer",  zh: "开发者中心", "zh-TW": "開發者中心", ja: "開発者",     ko: "개발자",   es: "Desarrollador" },
   ]);
   const SUB_PORTALS = Object.freeze(PORTALS.filter((p) => p.id !== "home"));
   const NAV_PILLARS = Object.freeze(PORTALS.filter((p) => p.navPillar));
@@ -43,6 +90,7 @@
     showDpad: false,        // Swipe is default; users can opt-in to On-Screen D-Pad in Settings
     swipePx: 22,
     uiScale: "normal",      // compact | normal | large
+    boardTheme: "classic",  // classic | minimal | high-contrast | neon (independent from platform theme)
     reducedMotion: false,
     highContrast: false,
     colorblind: false,
@@ -143,7 +191,7 @@
     try {
       if (!root.ArenaNativeAuth || typeof root.ArenaNativeAuth.setSystemBarStyle !== "function") return;
       const darkMap = {
-        dark: "#18181b", cyber: "#070b18", aurora: "#06131a", sunset: "#1c1022",
+        dark: "#18181b", oled: "#000000", cyber: "#070b18", aurora: "#06131a", sunset: "#1c1022",
         obsidian: "#0c0c0e", ocean: "#06131f", amber: "#1c140e", nord: "#2e3440",
       };
       const lightMap = {
@@ -205,6 +253,7 @@
           if (typeof c.dpad === "number") base.showDpad = c.dpad === 1;
           if (typeof c.sp === "number" && c.sp >= 12 && c.sp <= 48) base.swipePx = c.sp;
           if (c.sc === "compact" || c.sc === "normal" || c.sc === "large") base.uiScale = c.sc;
+          if (c.bt && ["classic", "minimal", "high-contrast", "neon"].includes(c.bt)) base.boardTheme = c.bt;
           if (typeof c.rm === "number") base.reducedMotion = c.rm === 1;
           if (typeof c.hc === "number") base.highContrast = c.hc === 1;
           if (typeof c.cb === "number") base.colorblind = c.cb === 1;
@@ -222,7 +271,10 @@
     if (typeof document !== "undefined") {
       document.documentElement.dataset.showDpad = p.showDpad ? "1" : "0";
       document.documentElement.dataset.uiScale = p.uiScale || "normal";
+      document.documentElement.dataset.boardTheme = p.boardTheme || "classic";
       document.documentElement.dataset.reducedMotion = p.reducedMotion ? "1" : "0";
+      if (p.highContrast) document.documentElement.setAttribute("data-a11y", "high-contrast");
+      else document.documentElement.removeAttribute("data-a11y");
       if (document.body) {
         document.body.classList.toggle("hc-mode", Boolean(p.highContrast));
         document.body.classList.toggle("cb-mode", Boolean(p.colorblind));
@@ -236,6 +288,7 @@
     const next = Object.assign(getPrefs(), patch);
     next.swipePx = (Number(next.swipePx) >= 12 && Number(next.swipePx) <= 48) ? Number(next.swipePx) : 22;
     if (!["compact", "normal", "large"].includes(next.uiScale)) next.uiScale = "normal";
+    if (!["classic", "minimal", "high-contrast", "neon"].includes(next.boardTheme)) next.boardTheme = "classic";
     try {
       localStorage.setItem(PREFS_LS_KEY, JSON.stringify(next));
       localStorage.setItem("game2048_swipe_px_v1", String(next.swipePx));
@@ -248,6 +301,7 @@
       dpad: next.showDpad ? 1 : 0,
       sp: next.swipePx,
       sc: next.uiScale,
+      bt: next.boardTheme,
       rm: next.reducedMotion ? 1 : 0,
       hc: next.highContrast ? 1 : 0,
       cb: next.colorblind ? 1 : 0,
@@ -472,6 +526,12 @@
               </select>
             </label>
             <label class="portal-settings-row">
+              <span>${en ? "Board Theme" : "棋盘样式"}</span>
+              <select id="pSetBoardTheme" class="theme-select" style="padding:4px 8px;font-size:12px;">
+                ${BOARD_THEMES.map((bt) => `<option value="${bt.id}" ${(p.boardTheme || "classic") === bt.id ? "selected" : ""}>${esc(en ? bt.en : bt.zh)}</option>`).join("")}
+              </select>
+            </label>
+            <label class="portal-settings-row">
               <span>${en ? "Display Scale" : "界面缩放尺寸"}</span>
               <select id="pSetScale" class="theme-select" style="padding:4px 8px;font-size:12px;">
                 <option value="compact" ${p.uiScale === "compact" ? "selected" : ""}>${en ? "Compact (Small Screen)" : "紧凑（小屏适配）"}</option>
@@ -537,6 +597,8 @@
     modal.querySelector("#pSetDpad").onchange = (e) => savePrefs({ showDpad: e.target.checked });
     modal.querySelector("#pSetSwipe").onchange = (e) => savePrefs({ swipePx: Number(e.target.value) });
     modal.querySelector("#pSetTheme").onchange = (e) => setTheme(e.target.value);
+    const btSel = modal.querySelector("#pSetBoardTheme");
+    if (btSel) btSel.onchange = (e) => savePrefs({ boardTheme: e.target.value });
     modal.querySelector("#pSetScale").onchange = (e) => savePrefs({ uiScale: e.target.value });
     modal.querySelector("#pSetHc").onchange = (e) => savePrefs({ highContrast: e.target.checked });
     modal.querySelector("#pSetCb").onchange = (e) => savePrefs({ colorblind: e.target.checked });
@@ -568,6 +630,8 @@
     const dpadEl = modal.querySelector("#pSetDpad");
     const swipeEl = modal.querySelector("#pSetSwipe");
     const themeEl = modal.querySelector("#pSetTheme");
+    const btEl = modal.querySelector("#pSetBoardTheme");
+    if (btEl) btEl.value = p.boardTheme || "classic";
     const scaleEl = modal.querySelector("#pSetScale");
     if (scaleEl) scaleEl.value = p.uiScale || "normal";
     const hcEl = modal.querySelector("#pSetHc");
@@ -588,6 +652,153 @@
     modal.classList.add("open");
   }
 
+  // Screen-reader aria-live announcer + State UI Helpers + Global Ctrl+K Command Palette
+  function announce(msg) {
+    if (typeof document === "undefined" || !msg) return;
+    let el = document.getElementById("arenaLiveAnnouncer");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "arenaLiveAnnouncer";
+      el.className = "sr-only";
+      el.setAttribute("aria-live", "polite");
+      el.setAttribute("aria-atomic", "true");
+      document.body.appendChild(el);
+    }
+    el.textContent = "";
+    requestAnimationFrame(() => { el.textContent = String(msg); });
+  }
+
+  function renderSkeleton(lines = 3) {
+    return `<div style="display:flex;flex-direction:column;gap:8px;width:100%;">${Array.from({ length: lines }, () => `<div class="ds-skeleton"></div>`).join("")}</div>`;
+  }
+
+  function renderEmptyState(msg, actionHtml = "") {
+    return `<div class="ds-empty" role="status">${esc(msg)}${actionHtml ? `<div style="margin-top:8px;">${actionHtml}</div>` : ""}</div>`;
+  }
+
+  function renderErrorState(msg, retryId = "") {
+    return `<div class="ds-error" role="alert"><strong>${esc(msg)}</strong>${retryId ? `<div style="margin-top:8px;"><button class="btn-sec" type="button" id="${esc(retryId)}">${esc(tShell("retry"))}</button></div>` : ""}</div>`;
+  }
+
+  function ensureCommandPalette() {
+    if (typeof document === "undefined") return null;
+    let ov = document.getElementById("arenaCmdOverlay");
+    if (ov) return ov;
+    ov = document.createElement("div");
+    ov.id = "arenaCmdOverlay";
+    ov.className = "ds-cmd-overlay";
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-label", "Command Palette");
+    ov.innerHTML = `
+      <div class="ds-cmd-palette">
+        <div class="ds-cmd-head">
+          ${icon("search")}
+          <input class="ds-cmd-input" id="arenaCmdInput" type="search" autocomplete="off" placeholder="${esc(tShell("cmdPh"))}" />
+          <span class="ds-cmd-kbd">ESC</span>
+        </div>
+        <div class="ds-cmd-list" id="arenaCmdList" role="listbox"></div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    const input = ov.querySelector("#arenaCmdInput");
+    const listEl = ov.querySelector("#arenaCmdList");
+    let activeIdx = 0;
+    let curItems = [];
+
+    const buildCatalog = () => {
+      const lang = getLang();
+      const en = isEn();
+      const items = [];
+      for (const p of PORTALS) {
+        items.push({
+          group: en ? "Portal" : "门户",
+          icon: icon(p.iconName || "grid"),
+          label: p[lang] || p.en,
+          sub: en ? p.subEn : p.subZh,
+          keywords: `${p.id} ${p.en} ${p.zh} ${p.subEn} ${p.subZh}`.toLowerCase(),
+          run: () => navigatePortal(p.id),
+        });
+      }
+      if (root.Game2048ModesRegistry && Array.isArray(root.Game2048ModesRegistry.MODES_CATALOG)) {
+        for (const m of root.Game2048ModesRegistry.MODES_CATALOG) {
+          items.push({
+            group: en ? "Mode" : "玩法",
+            icon: icon("play"),
+            label: en ? m.nameEn : m.nameZh,
+            sub: `${m.category} · ${m.boardSize}x${m.boardSize}`,
+            keywords: `${m.id} ${m.nameEn} ${m.nameZh} ${m.category}`.toLowerCase(),
+            run: () => navigatePortal("home", `launch=${encodeURIComponent(m.id)}`),
+          });
+        }
+      }
+      items.push(
+        { group: en ? "Theme" : "主题", icon: icon("settings"), label: en ? "Switch to OLED Pure Black" : "切换至 OLED 纯黑主题", sub: "data-theme=oled", keywords: "oled black dark theme 主题 纯黑", run: () => { setTheme("oled"); announce("OLED theme enabled"); } },
+        { group: en ? "Theme" : "主题", icon: icon("settings"), label: en ? "Follow System Theme" : "主题跟随系统", sub: "data-theme=system", keywords: "system auto theme 系统 主题", run: () => { setTheme("system"); announce("System theme enabled"); } },
+        { group: en ? "Action" : "快捷", icon: icon("settings"), label: en ? "Open Settings & Controls" : "打开设置与操控选项", sub: "D-Pad / Theme / A11y", keywords: "settings dpad swipe a11y 设置 按键 滑动", run: () => openPortalSettings() },
+      );
+      return items;
+    };
+
+    const renderList = () => {
+      const q = (input.value || "").trim().toLowerCase();
+      const all = buildCatalog();
+      curItems = q ? all.filter((x) => x.keywords.includes(q) || x.label.toLowerCase().includes(q)).slice(0, 14) : all.slice(0, 12);
+      activeIdx = Math.min(activeIdx, Math.max(0, curItems.length - 1));
+      if (!curItems.length) {
+        listEl.innerHTML = `<div class="ds-empty" style="margin:6px;">${esc(tShell("cmdEmpty"))}</div>`;
+        return;
+      }
+      listEl.innerHTML = curItems.map((it, idx) => `
+        <button type="button" class="ds-cmd-item ${idx === activeIdx ? "is-active" : ""}" data-cmd-idx="${idx}" role="option" aria-selected="${idx === activeIdx}">
+          <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+            ${it.icon}
+            <span style="display:flex;flex-direction:column;min-width:0;">
+              <strong>${esc(it.label)}</strong>
+              <small>${esc(it.sub)}</small>
+            </span>
+          </span>
+          <span class="ds-badge">${esc(it.group)}</span>
+        </button>
+      `).join("");
+      listEl.querySelectorAll("[data-cmd-idx]").forEach((b) => {
+        b.onclick = () => {
+          const item = curItems[Number(b.getAttribute("data-cmd-idx"))];
+          ov.classList.remove("open");
+          if (item && item.run) item.run();
+        };
+      });
+    };
+
+    input.oninput = () => { activeIdx = 0; renderList(); };
+    input.onkeydown = (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); activeIdx = Math.min(curItems.length - 1, activeIdx + 1); renderList(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); activeIdx = Math.max(0, activeIdx - 1); renderList(); }
+      else if (e.key === "Enter" && curItems[activeIdx]) { e.preventDefault(); ov.classList.remove("open"); curItems[activeIdx].run(); }
+      else if (e.key === "Escape") { e.preventDefault(); ov.classList.remove("open"); }
+    };
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.remove("open"); });
+    ov.__refresh = () => { input.value = ""; activeIdx = 0; renderList(); setTimeout(() => input.focus(), 10); };
+    return ov;
+  }
+
+  function openCommandPalette() {
+    const ov = ensureCommandPalette();
+    if (!ov) return;
+    ov.classList.add("open");
+    if (typeof ov.__refresh === "function") ov.__refresh();
+  }
+
+  if (typeof document !== "undefined" && !document.__arenaCmdBound) {
+    document.__arenaCmdBound = true;
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        openCommandPalette();
+      }
+    });
+  }
+
   function mountPortalShell(opts = {}) {
     _portalOpts = opts;
     applySharedTheme();
@@ -599,6 +810,7 @@
     const lang = getLang();
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     }
     const hostLabel = isProdSubdomainEnv()
       ? (root.location.hostname || PROD_ROOT)
@@ -607,7 +819,8 @@
     const headerHost = document.getElementById("portalTopbarHost");
     if (headerHost) {
       headerHost.innerHTML = `
-        <a class="skip-link" href="#mainPortalLandmark">${isEn() ? "Skip to main content" : "跳至主要内容"}</a>
+        <a class="skip-link" href="#mainPortalLandmark">${esc(tShell("skip"))}</a>
+        <div class="ds-offline-banner" id="portalOfflineBar" role="status">${icon("wifiOff")}<span>${esc(tShell("offline"))}</span></div>
         <header class="portal-topbar">
           <a class="portal-brand" href="${esc(portalUrl("home"))}" title="${isEn() ? "Beyond 2048. Play, Compete, Create, Research." : "超越 2048 · 游玩、竞技、创作与研究"}">
             <span class="portal-logo" aria-hidden="true"><span>2</span><span>0</span><span>4</span><span>8</span></span>
@@ -621,23 +834,33 @@
               const label = p[lang] || p.en;
               const isAct = p.id === activePillar;
               return `<a class="portal-nav-link ${isAct ? "active" : ""}" href="${esc(portalUrl(p.id))}" data-portal-id="${p.id}" ${isAct ? 'aria-current="page"' : ""}>
-                <span aria-hidden="true">${p.icon}</span><span>${esc(label)}</span>
+                ${icon(p.iconName || "grid")}<span>${esc(label)}</span>
               </a>`;
             }).join("")}
           </nav>
           <div class="portal-right">
+            <button class="portal-settings-btn" id="portalCmdBtn" type="button" title="${esc(tShell("search"))} (Ctrl+K)" aria-label="${esc(tShell("search"))}">${icon("search")} <span>Ctrl+K</span></button>
             <div class="portal-switcher-wrap">
-              <button class="portal-settings-btn" id="portalSwitcherBtn" type="button" aria-expanded="false" aria-controls="portalSwitcherPop">⊞ <span>${isEn() ? "Portals" : "门户"}</span></button>
-              <div class="portal-switcher-pop" id="portalSwitcherPop" role="menu" aria-label="${isEn() ? "All Sub-Portals" : "全部子门户"}">
-                <a class="portal-sw-item ${active === "home" ? "active" : ""}" href="${esc(portalUrl("home"))}" role="menuitem"><span>🏠</span><span><strong>${isEn() ? "Home" : "极简首页"}</strong><small>${isEn() ? "Classic 2048" : "经典模式与入口"}</small></span></a>
-                ${SUB_PORTALS.map((sp) => `<a class="portal-sw-item ${sp.id === active ? "active" : ""}" href="${esc(portalUrl(sp.id))}" role="menuitem"><span>${sp.icon}</span><span><strong>${esc(sp[lang] || sp.en)}</strong><small>${esc(isEn() ? sp.subEn : sp.subZh)}</small></span></a>`).join("")}
+              <button class="portal-settings-btn" id="portalSwitcherBtn" type="button" aria-expanded="false" aria-controls="portalSwitcherPop">${icon("grid")} <span>${esc(tShell("portals"))}</span></button>
+              <div class="portal-switcher-pop" id="portalSwitcherPop" role="menu" aria-label="${esc(tShell("portals"))}">
+                <a class="portal-sw-item ${active === "home" ? "active" : ""}" href="${esc(portalUrl("home"))}" role="menuitem">${icon("home")}<span><strong>${esc(PORTALS[0][lang] || PORTALS[0].en)}</strong><small>${isEn() ? PORTALS[0].subEn : PORTALS[0].subZh}</small></span></a>
+                ${SUB_PORTALS.map((sp) => `<a class="portal-sw-item ${sp.id === active ? "active" : ""}" href="${esc(portalUrl(sp.id))}" role="menuitem">${icon(sp.iconName || "grid")}<span><strong>${esc(sp[lang] || sp.en)}</strong><small>${esc(isEn() ? sp.subEn : sp.subZh)}</small></span></a>`).join("")}
               </div>
             </div>
-            <a class="portal-auth-pill" id="portalAuthPill" href="${esc(portalUrl("home", "login=1"))}">👤 ${isEn() ? "Guest" : "游客"}</a>
-            <button class="portal-settings-btn" id="portalSettingsBtn" type="button" aria-label="${isEn() ? "Settings" : "设置"}">⚙ <span>${isEn() ? "Settings" : "设置"}</span></button>
+            <a class="portal-auth-pill" id="portalAuthPill" href="${esc(portalUrl("home", "login=1"))}">${icon("profile")} <span>${esc(tShell("guest"))}</span></a>
+            <button class="portal-settings-btn" id="portalSettingsBtn" type="button" aria-label="${esc(tShell("settings"))}">${icon("settings")} <span>${esc(tShell("settings"))}</span></button>
           </div>
         </header>
       `;
+
+      const offBar = document.getElementById("portalOfflineBar");
+      const syncOnline = () => { if (offBar) offBar.classList.toggle("is-offline", typeof navigator !== "undefined" && navigator.onLine === false); };
+      syncOnline();
+      root.addEventListener("online", syncOnline);
+      root.addEventListener("offline", syncOnline);
+
+      const cmdBtn = document.getElementById("portalCmdBtn");
+      if (cmdBtn) cmdBtn.onclick = () => openCommandPalette();
 
       ensurePortalSettingsModal();
       const setBtn = document.getElementById("portalSettingsBtn");
@@ -732,7 +955,15 @@
     PORTALS,
     SUB_PORTALS,
     THEMES,
+    BOARD_THEMES,
     PROD_ROOT,
+    icon,
+    tShell,
+    announce,
+    renderSkeleton,
+    renderEmptyState,
+    renderErrorState,
+    openCommandPalette,
     isProdSubdomainEnv,
     isSpaFallbackMode,
     getCookie,

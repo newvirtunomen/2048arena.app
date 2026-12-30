@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Developer Portal · SDK, REST API & Open Research — 2048 Arena</title>
+  <meta name="description" content="2048 Arena Developer Portal: @2048arena/sdk (JS/TS), arena2048-env (Python Gymnasium), REST API Explorer, NTBIN Model Format & ARL 5.0 Schema." />
+  <link rel="canonical" href="https://developer.2048arena.app/" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/design_system.css?v=600" />
+  <link rel="stylesheet" href="/css/app.css?v=600" />
+  <link rel="stylesheet" href="/css/portal.css?v=600" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="devPortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
+  </div>
+
+  <script src="/js/portal_nav.js?v=600"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("devPortalMain");
+      let tab = new URLSearchParams(location.search).get("tab") || "sdk";
+      let apiOutput = "";
+
+      function renderSDK() {
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>${P.icon("developer")} ${en() ? "JavaScript / TypeScript SDK (@2048arena/sdk)" : "JavaScript / TypeScript SDK（@2048arena/sdk）"}</h2>
+              <span class="ds-badge ds-badge-ok">ESM + .d.ts</span>
+            </div>
+            <pre style="font-size:11px;margin:0;padding:10px;border-radius:10px;background:var(--bg-subtle);overflow-x:auto;">import { createSession, applyAction, createAgent } from "./sdk/js/index.mjs";
+
+const sess = createSession({ seed: "DEMO-6", rules: { modeId: "normal" } });
+const agent = createAgent("expectimax", { seed: "DEMO-6" });
+const step = applyAction(sess, { type: "move", dir: agent.act(sess).dir });
+console.log(step.session.score, step.session.stateHash);
+
+# CLI Benchmark (JSON / CSV)
+node sdk/js/benchmark_cli.mjs --algo=minimax_ab --games=10</pre>
+            <div class="ds-notice">${en() ? "100% deterministic Mulberry32 PRNG + Dual-FNV1a 64-bit stateHash, verified bit-exact against Python across 100 games and 8 rulesets." : "100% 确定性 Mulberry32 PRNG 与 64 位 Dual-FNV1a 状态哈希，通过跨语言 100 局 × 8 规则位级一致验证。"}</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🐍 ${en() ? "Python Gymnasium SDK (arena2048-env)" : "Python Gymnasium 环境（arena2048-env）"}</h2>
+              <span class="ds-badge">PEP 621</span>
+            </div>
+            <pre style="font-size:11px;margin:0;padding:10px;border-radius:10px;background:var(--bg-subtle);overflow-x:auto;">pip install -e ./sdk/python
+
+from arena2048_env import Arena2048Env
+env = Arena2048Env({"modeId": "normal"})
+obs, info = env.reset(seed="RL-EXP-1")
+obs, reward, terminated, truncated, info = env.step(2)</pre>
+            <div class="ds-notice">${en() ? "Returns numpy.ndarray observations automatically when NumPy/Gymnasium is installed; falls back cleanly to pure-Python lists with zero dependencies." : "检测到 NumPy/Gymnasium 时自动返回 numpy.ndarray 观测张量；无依赖环境自动回退纯 Python 列表。"}</div>
+          </aside>
+        </div>`;
+      }
+
+      function renderAPI() {
+        const endpoints = [
+          { method: "GET", path: "/api/health", descEn: "Service health, DB schema version & uptime", descZh: "服务健康检查、数据库版本与运行时长" },
+          { method: "GET", path: "/api/app/version", descEn: "Latest release version, build & APK SHA-256", descZh: "最新版本号、Build 号与 APK SHA-256" },
+          { method: "GET", path: "/api/leaderboard?board=normal", descEn: "Global verified Classic leaderboard", descZh: "全服经典模式排行榜" },
+          { method: "GET", path: "/api/v4/tournaments", descEn: "Public auditable tournaments archive", descZh: "公开可审计赛事列表" },
+          { method: "GET", path: "/api/v4/arl/list", descEn: "Community declarative ARL rules", descZh: "社区声明式 ARL 规则库" },
+        ];
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🔌 ${en() ? "Live REST API Explorer" : "实时 REST API 接口浏览器"}</h2>
+              <span class="ds-badge">JSON · HTTPS</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${endpoints.map((ep) => `<div class="portal-mini-card" style="flex-direction:row;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <span class="ds-badge ds-badge-ok">${ep.method}</span> <code style="font-size:11.5px;">${esc(ep.path)}</code>
+                  <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${esc(en() ? ep.descEn : ep.descZh)}</div>
+                </div>
+                <button class="btn-sec" type="button" data-try-api="${esc(ep.path)}" style="padding:4px 9px;font-size:11px;">▶ Try</button>
+              </div>`).join("")}
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>📄 ${en() ? "Response Inspector" : "实时响应预览"}</h2></div>
+            <pre id="devApiOut" style="font-size:10.5px;margin:0;padding:10px;border-radius:10px;background:var(--bg-subtle);overflow:auto;max-height:360px;">${esc(apiOutput || (en() ? "Click any Try button on the left to inspect live JSON." : "点击左侧任意 Try 按钮发起真实请求并查看响应。"))}</pre>
+          </aside>
+        </div>`;
+        main.querySelectorAll("[data-try-api]").forEach((btn) => {
+          btn.onclick = async () => {
+            const ep = btn.getAttribute("data-try-api");
+            const out = document.getElementById("devApiOut");
+            if (out) out.textContent = `Fetching ${ep}...`;
+            try {
+              const r = await P.apiFetch(ep);
+              const txt = await r.text();
+              try { apiOutput = JSON.stringify(JSON.parse(txt), null, 2); } catch { apiOutput = txt; }
+            } catch (e) {
+              apiOutput = `Error: ${e.message}`;
+            }
+            if (out) out.textContent = apiOutput;
+          };
+        });
+      }
+
+      function renderSpecs() {
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head"><h2>🛡 ${en() ? "Zero-Code Model Format & ARL Sandbox" : "零代码模型格式与 ARL 安全沙盒"}</h2></div>
+            <div class="portal-mini-card">
+              <strong>NTBIN / JSON-V5 N-Tuple Weights</strong>
+              <span style="font-size:11px;color:var(--text-muted);">${en() ? "Strictly pure numeric Float32 weight tables with SHA-256 digest verification. Arbitrary user code execution is forbidden." : "仅允许纯数值 Float32 权重表并强制 SHA-256 哈希校验，严禁执行任何用户脚本。"}</span>
+            </div>
+            <div class="portal-mini-card">
+              <strong>ARL 5.0 Declarative Rule DAG</strong>
+              <span style="font-size:11px;color:var(--text-muted);">${en() ? "Bounded to <=24 KB JSON, <=64 nodes, <=48 eval steps, <=25 ms timeout, static cycle & forbidden-token rejection." : "严格限制 ≤24 KB、≤64 节点、≤48 步、≤25 ms 超时，前后端双重静态无环与违禁词拦截。"}</span>
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🌍 ${en() ? "Open Source & Contributing" : "开源社区与贡献指南"}</h2></div>
+            <div class="portal-mini-card" style="gap:6px;">
+              <strong>GitHub Repository</strong>
+              <a href="https://github.com/newvirtunomen/2048arena.app" target="_blank" rel="noopener noreferrer" style="font-size:12px;">https://github.com/newvirtunomen/2048arena.app</a>
+              <span style="font-size:11px;color:var(--text-muted);">${en() ? "Free, ad-free, open-source. Contributions welcome for AI agents, translations, rulesets, and verified endgames." : "永久免费、无广告、开源。欢迎提交 AI 算法、多语言翻译、声明式规则与验证残局。"}</span>
+            </div>
+          </aside>
+        </div>`;
+      }
+
+      function render() {
+        if (tab === "api") renderAPI();
+        else if (tab === "specs") renderSpecs();
+        else renderSDK();
+      }
+
+      P.mountPortalShell({
+        active: "developer",
+        activeTab: tab,
+        tabs: [
+          { id: "sdk", zh: "🧩 JS & Python SDK", en: "🧩 JS & Python SDK" },
+          { id: "api", zh: "🔌 REST API 浏览", en: "🔌 REST API" },
+          { id: "specs", zh: "🛡 协议与开源", en: "🛡 Specs & Open Source" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

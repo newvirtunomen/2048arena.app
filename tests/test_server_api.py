@@ -677,6 +677,7 @@ def run_tests():
                     # 42. v14.0 PBKDF2-SHA256 hashing, legacy SHA-256 transparent migration, 4-16 char passphrases & brute-force lockout
                     srv_mod.API_RATE.clear()
                     srv_mod.AUTH_LOCKOUT.clear()
+                    srv_mod.LOCKOUT_STORE_V6.clear("strongpass")
                     # Seed a legacy single-round SHA-256 account directly in PROFILE_FILE
                     with srv_mod.LOCK:
                         profs = srv_mod.load_json(srv_mod.PROFILE_FILE, {})
@@ -706,6 +707,7 @@ def run_tests():
                     c_still_locked, _, _ = req("/api/sync", method="POST", body={"name": "StrongPass", "pin": "Arena#2048"})
                     assert c_still_locked == 429, "Locked account must reject even right password during cooldown"
                     srv_mod.AUTH_LOCKOUT.clear()
+                    srv_mod.LOCKOUT_STORE_V6.clear("strongpass")
                     print("[PASS] 42. v14.0 PBKDF2-SHA256 transparent migration, 4-16 char passphrases & 5-strike brute-force lockout")
 
                     # 43. v14.0 Session Token auth across sync/export/logout (no raw PIN needed!)
@@ -1414,7 +1416,9 @@ def run_tests():
                     c_g1, _, b_g1 = req("/api/sync", method="POST", body={"name": "GlickoOne", "pin": "glicko11", "data": {"bestScore": 8000}})
                     c_g2, _, b_g2 = req("/api/sync", method="POST", body={"name": "GlickoTwo", "pin": "glicko22", "data": {"bestScore": 7000}})
                     gtok1, gtok2 = json.loads(b_g1)["sessionToken"], json.loads(b_g2)["sessionToken"]
-                    c_gm, _, b_gm = req("/api/glicko/match", method="POST", body={"opponent": "GlickoTwo", "score": 1.0}, headers={"X-Session-Token": gtok1})
+                    _, _, b_mt60 = req("/api/match/token", method="POST", body={"modeKey": "normal", "seed": "GLICKO-60"}, headers={"X-Session-Token": gtok1})
+                    mt60 = json.loads(b_mt60)["token"]
+                    c_gm, _, b_gm = req("/api/glicko/match", method="POST", body={"opponent": "GlickoTwo", "score": 1.0, "matchToken": mt60}, headers={"X-Session-Token": gtok1})
                     d_gm = json.loads(b_gm)["result"]
                     assert c_gm == 200 and d_gm["playerA"]["rating"] > 1500.0 and d_gm["playerB"]["rating"] < 1500.0 and d_gm["playerA"]["rd"] < 350.0
                     c_gl, _, b_gl = req("/api/glicko/leaderboard")
@@ -1498,7 +1502,9 @@ def run_tests():
                     assert c_e1 == 200 and c_e2 == 200
                     etok1 = json.loads(b_e1)["sessionToken"]
                     etok2 = json.loads(b_e2)["sessionToken"]
-                    c_gm, _, b_gm = req("/api/glicko/match", method="POST", body={"opponent": "EvoBeta", "score": 1.0}, headers={"X-Session-Token": etok1})
+                    _, _, b_mt64 = req("/api/match/token", method="POST", body={"modeKey": "normal", "seed": "GLICKO-64"}, headers={"X-Session-Token": etok1})
+                    mt64 = json.loads(b_mt64)["token"]
+                    c_gm, _, b_gm = req("/api/glicko/match", method="POST", body={"opponent": "EvoBeta", "score": 1.0, "matchToken": mt64}, headers={"X-Session-Token": etok1})
                     d_gm = json.loads(b_gm)
                     assert c_gm == 200 and d_gm["result"]["playerA"]["tier"]["en"] in ("Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Grandmaster", "Legend")
                     c_gh, _, b_gh = req("/api/glicko/history?name=EvoAlpha")
@@ -1565,9 +1571,11 @@ def run_tests():
                     print("[PASS] 67. Notifications, Privacy, Sessions, Guest Migration, Feature Flags & D1/D7/D30 Retention verified")
 
                     # 68. v3.0.0 Multi-Ruleset Glicko-2, Duplicate Settlement 409, Inactivity RD Decay & Extreme Value Clamping
-                    c_r1, _, b_r1 = req("/api/glicko/ruleset_match", method="POST", body={"matchId": "m3_unique_01", "ruleset": "daily_seed", "opponent": "EvoBeta", "score": 1.0}, headers={"X-Session-Token": etok1})
+                    _, _, b_mt68a = req("/api/match/token", method="POST", body={"modeKey": "daily_seed", "seed": "GLICKO-68A"}, headers={"X-Session-Token": etok1})
+                    _, _, b_mt68b = req("/api/match/token", method="POST", body={"modeKey": "daily_seed", "seed": "GLICKO-68B"}, headers={"X-Session-Token": etok1})
+                    c_r1, _, b_r1 = req("/api/glicko/ruleset_match", method="POST", body={"matchId": "m3_unique_01", "ruleset": "daily_seed", "opponent": "EvoBeta", "score": 1.0, "matchToken": json.loads(b_mt68a)["token"]}, headers={"X-Session-Token": etok1})
                     assert c_r1 == 200 and json.loads(b_r1)["playerA"]["rating"] > 1500
-                    c_rdup, _, _ = req("/api/glicko/ruleset_match", method="POST", body={"matchId": "m3_unique_01", "ruleset": "daily_seed", "opponent": "EvoBeta", "score": 1.0}, headers={"X-Session-Token": etok1})
+                    c_rdup, _, _ = req("/api/glicko/ruleset_match", method="POST", body={"matchId": "m3_unique_01", "ruleset": "daily_seed", "opponent": "EvoBeta", "score": 1.0, "matchToken": json.loads(b_mt68b)["token"]}, headers={"X-Session-Token": etok1})
                     assert c_rdup == 409, f"Duplicate match settlement must return 409, got {c_rdup}"
                     c_gp, _, b_gp = req("/api/glicko/profile?name=EvoAlpha&ruleset=daily_seed")
                     d_gp = json.loads(b_gp)["profile"]

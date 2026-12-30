@@ -24,11 +24,18 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from db import CloudSaveConflictError, GameDatabase
+from backend.security import (
+    AuthLockoutStore,
+    ReplayConsumptionStore,
+    evaluate_pbkdf2_upgrade,
+)
 import moderation
 import bots
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB = GameDatabase(os.path.join(BASE_DIR, "game2048.db"))
+LOCKOUT_STORE_V6 = AuthLockoutStore(DB.db_path, max_fails=5, lockout_sec=300)
+REPLAY_CONSUME_STORE_V6 = ReplayConsumptionStore(DB.db_path)
 BOT_ARENA = bots.BotArenaManager()
 LB_FILE = os.path.join(BASE_DIR, "leaderboard.json")
 LB_SPEEDDEATH_FILE = os.path.join(BASE_DIR, "leaderboard_speeddeath.json")
@@ -65,14 +72,14 @@ def _load_version_manifest():
                 return d
     except Exception:
         pass
-    return {"version": "5.0.0", "tag": "v5.0.0", "codename": "Arena Ascension", "build": 500, "domain": "2048arena.app"}
+    return {"version": "6.0.0", "tag": "v6.0.0", "codename": "Beyond the Grid", "build": 600, "domain": "2048arena.app"}
 
 
 _VER = _load_version_manifest()
-APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '5.0.0')}")
-APP_VERSION_NAME = str(_VER.get("version") or "5.0.0")
-APP_VERSION_CODE = int(_VER.get("build") or 500)
-APP_CODENAME = str(_VER.get("codename") or "Arena Ascension")
+APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '6.0.0')}")
+APP_VERSION_NAME = str(_VER.get("version") or "6.0.0")
+APP_VERSION_CODE = int(_VER.get("build") or 600)
+APP_CODENAME = str(_VER.get("codename") or "Beyond the Grid")
 APP_BUILD_LABEL = f"{APP_VERSION} (Build {APP_VERSION_CODE})"
 APP_PRIMARY_ORIGIN = f"https://{_VER.get('domain', '2048arena.app')}"
 SUBDOMAIN_PAGE_MAP = {
@@ -85,6 +92,7 @@ SUBDOMAIN_PAGE_MAP = {
     "workshop.2048arena.app": "workshop.html",
     "create.2048arena.app": "workshop.html",
     "profile.2048arena.app": "profile.html",
+    "developer.2048arena.app": "developer.html",
 }
 CLEAN_PATH_PAGE_MAP = {
     "/play": "play.html",
@@ -107,6 +115,8 @@ CLEAN_PATH_PAGE_MAP = {
     "/create": "workshop.html",
     "/profile": "profile.html",
     "/profile.html": "profile.html",
+    "/developer": "developer.html",
+    "/developer.html": "developer.html",
 }
 TRUSTED_WEB_HOSTS = {
     "2048arena.app",
@@ -121,6 +131,7 @@ TRUSTED_WEB_HOSTS = {
     "workshop.2048arena.app",
     "create.2048arena.app",
     "profile.2048arena.app",
+    "developer.2048arena.app",
 }
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000
@@ -1099,15 +1110,11 @@ def verify_profile_pin(prof, pin):
     if not stored:
         return False, False
     if stored.startswith("pbkdf2$"):
-        parts = stored.split("$")
-        if len(parts) != 3:
-            return False, False
-        try:
-            iters = max(10000, min(600000, int(parts[1])))
-        except ValueError:
-            return False, False
+        iters, needs_upgrade = evaluate_pbkdf2_upgrade(stored)
         cand = hash_pin(pin, salt, iterations=iters)
-        return hmac.compare_digest(cand, stored), False
+        if hmac.compare_digest(cand, stored):
+            return True, needs_upgrade
+        return False, False
     # Legacy single-round SHA-256 fallback (marks profile for immediate transparent PBKDF2 rehash)
     cand_legacy = hash_pin_legacy(pin, salt)
     if hmac.compare_digest(cand_legacy, stored):
@@ -1430,39 +1437,32 @@ def hash_session_token(raw_token):
     return hashlib.sha256(str(raw_token or "").encode("utf-8")).hexdigest()
 
 
+def _sync_v6_stores():
+    if LOCKOUT_STORE_V6.db_path != DB.db_path:
+        LOCKOUT_STORE_V6.db_path = DB.db_path
+        LOCKOUT_STORE_V6._init_table()
+    if REPLAY_CONSUME_STORE_V6.db_path != DB.db_path:
+        REPLAY_CONSUME_STORE_V6.db_path = DB.db_path
+        REPLAY_CONSUME_STORE_V6._init_table()
+
+
 def check_account_lockout_locked(user_key):
-    now = time.time()
-    rec = AUTH_LOCKOUT.get(user_key)
-    if not rec:
-        return False, 0
-    locked_until = float(rec.get("until", 0))
-    if locked_until > now:
-        return True, int(locked_until - now)
-    if now - float(rec.get("lastFail", 0)) > AUTH_LOCKOUT_SEC:
-        AUTH_LOCKOUT.pop(user_key, None)
-    return False, 0
+    _sync_v6_stores()
+    return LOCKOUT_STORE_V6.check(user_key)
 
 
 def record_auth_failure_locked(user_key, ip=""):
-    now = time.time()
-    if len(AUTH_LOCKOUT) > 500:
-        stale = [k for k, v in AUTH_LOCKOUT.items() if now - float(v.get("lastFail", 0)) > AUTH_LOCKOUT_SEC and float(v.get("until", 0)) <= now]
-        for k in stale:
-            AUTH_LOCKOUT.pop(k, None)
-    rec = AUTH_LOCKOUT.get(user_key)
-    if not rec or now - float(rec.get("lastFail", 0)) > AUTH_LOCKOUT_SEC:
-        rec = {"fails": 0, "until": 0.0, "lastFail": now}
-    rec["fails"] = int(rec.get("fails", 0)) + 1
-    rec["lastFail"] = now
-    if rec["fails"] >= AUTH_MAX_FAILS:
-        rec["until"] = now + AUTH_LOCKOUT_SEC
-        DB.record_security_event("auth_lockout", actor=user_key, ip=ip, detail=f"{rec['fails']} failed attempts; locked {AUTH_LOCKOUT_SEC}s")
-    AUTH_LOCKOUT[user_key] = rec
-    return rec["fails"], max(0, int(rec["until"] - now))
+    _sync_v6_stores()
+    fails, remaining = LOCKOUT_STORE_V6.record_failure(user_key)
+    if remaining > 0:
+        DB.record_security_event("auth_lockout", actor=user_key, ip=ip, detail=f"{fails} failed attempts; locked {remaining}s")
+    return fails, remaining
 
 
 def clear_auth_failures_locked(user_key):
+    _sync_v6_stores()
     AUTH_LOCKOUT.pop(user_key, None)
+    LOCKOUT_STORE_V6.clear(user_key)
 
 
 def issue_session_token_for_user(user_key):
@@ -2721,6 +2721,11 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(403, {"ok": False, "error": "Invalid Origin"})
             return
         path = self._normalize_api_path(self.path.split("?", 1)[0])
+        # Global default POST rate-limiting guard (SEC-V6-03: covers all POST routes incl. /api/admin/* & /api/match/token)
+        global_limit = 30 if (path.startswith("/api/admin/") or path == "/api/match/token") else 120
+        if not self.check_rate_limit(f"post:{path}", global_limit):
+            self.send_json(429, {"ok": False, "error": "请求过于频繁，请稍后再试"})
+            return
         if path == "/api/leaderboard":
             if not self.check_rate_limit("lb", 20):
                 self.send_json(429, {"ok": False, "error": "请求过于频繁，请稍后再试"})
@@ -3176,13 +3181,20 @@ class GameHandler(SimpleHTTPRequestHandler):
                     return
                 RECENT_LB_NONCES[nonce_key] = now_ts
 
-        # Non-auto-ban anomaly audit flagging for extreme unverified scores (never bans on a single signal)
+        # Non-auto-ban anomaly audit flagging + single-use user/mode-bound verifiedReplayId consumption (SEC-V6-02)
         verified_replay_id = str(payload.get("verifiedReplayId", "")).strip()[:32]
         is_verified_replay = False
         if verified_replay_id:
             vrep = DB.get_verified_replay(verified_replay_id)
-            if vrep and vrep.get("verified") and int(vrep.get("score") or 0) == score and int(vrep.get("maxTile") or 0) == max_tile:
-                is_verified_replay = True
+            submitter_key = (self._require_authed_user_key() or name.lower())
+            rep_owner = str((vrep or {}).get("userKey") or (vrep or {}).get("user_key") or "").lower()
+            rep_mode = str((vrep or {}).get("modeKey") or (vrep or {}).get("mode_key") or "").lower()
+            owner_ok = (not rep_owner) or (rep_owner == submitter_key) or (rep_owner == "guest")
+            mode_ok = (not rep_mode) or (rep_mode == board.lower()) or (board.lower() in ("normal", "daily", "weekly") and rep_mode == "normal")
+            if vrep and vrep.get("verified") and owner_ok and mode_ok and int(vrep.get("score") or 0) == score and int(vrep.get("maxTile") or 0) == max_tile:
+                _sync_v6_stores()
+                if REPLAY_CONSUME_STORE_V6.try_consume(verified_replay_id, submitter_key, board):
+                    is_verified_replay = True
         if not is_verified_replay and not is_speeddeath and (score >= 120000 or max_tile >= 8192):
             DB.flag_score_anomaly(name.lower(), name, board, score, max_tile, moves, "Extreme score submitted without deterministic replay verification")
 
@@ -6871,6 +6883,12 @@ class GameHandler(SimpleHTTPRequestHandler):
         if not opp_name or opp_name.lower() == uk:
             self.send_json(400, {"ok": False, "error": "无效对手"})
             return
+        # SEC-V6-01: Require server-issued single-use matchToken to prevent direct client rating forgery
+        match_token = str(payload.get("matchToken") or "").strip()
+        tok_ok, tok_err = DB.consume_match_token(match_token, uk)
+        if not tok_ok:
+            self.send_json(403, {"ok": False, "error": f"需要服务端签发的对局令牌：{tok_err}"})
+            return
         try:
             score_a = float(payload.get("score", 0.5))
         except (TypeError, ValueError):
@@ -7465,6 +7483,12 @@ class GameHandler(SimpleHTTPRequestHandler):
         name_b = str(payload.get("opponent") or "").strip()[:24]
         if not name_b or name_b.lower() == uk:
             self.send_json(400, {"ok": False, "error": "Invalid opponent"})
+            return
+        # SEC-V6-01: Require server-issued single-use matchToken to prevent direct client rating forgery
+        match_token = str(payload.get("matchToken") or "").strip()
+        tok_ok, tok_err = DB.consume_match_token(match_token, uk)
+        if not tok_ok:
+            self.send_json(403, {"ok": False, "error": f"Match token required: {tok_err}"})
             return
         res = DB.update_ruleset_glicko2_match(
             match_id=payload.get("matchId", ""),

@@ -73,7 +73,7 @@ function main() {
 
   // Rewrite root-absolute static asset links in index.html & dedicated multi-domain portal pages for itch.io CDN subpaths
   fs.writeFileSync(path.join(STAGE_DIR, "index.html"), rewriteHtml(fs.readFileSync(path.join(APP_DIR, "index.html"), "utf8"), true), "utf8");
-  for (const page of ["play.html", "expedition.html", "puzzles.html", "arena.html", "academy.html", "lab.html", "workshop.html", "profile.html", "embed.html"]) {
+  for (const page of ["play.html", "expedition.html", "puzzles.html", "arena.html", "academy.html", "lab.html", "workshop.html", "profile.html", "developer.html", "embed.html"]) {
     const pSrc = path.join(APP_DIR, page);
     if (fs.existsSync(pSrc)) {
       fs.writeFileSync(path.join(STAGE_DIR, page), rewriteHtml(fs.readFileSync(pSrc, "utf8"), false), "utf8");

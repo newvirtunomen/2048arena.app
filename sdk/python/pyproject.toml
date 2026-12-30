@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arena2048-env"
+version = "6.0.0"
+description = "Bit-exact deterministic 2048 Arena Gymnasium environment & multi-ruleset research SDK."
+readme = "../README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "2048 Arena Contributors" }]
+keywords = ["2048", "reinforcement-learning", "gymnasium", "expectimax", "ntuple", "game-ai"]
+dependencies = []
+
+[project.optional-dependencies]
+gym = ["gymnasium>=0.29", "numpy>=1.24"]
+
+[project.urls]
+Homepage = "https://2048arena.app"
+Repository = "https://github.com/newvirtunomen/2048arena.app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["arena2048_env*"]

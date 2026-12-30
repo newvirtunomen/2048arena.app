@@ -7,9 +7,9 @@
   <meta name="description" content="2048 Arena AI Lab: 11 Real Algorithms (incl. Minimax Alpha-Beta), Benchmark Studio, N-Tuple TD/TC Training Studio, Safe Model Registry, Strategy Explorer & JS/Python Gymnasium SDK." />
   <link rel="canonical" href="https://lab.2048arena.app/" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="stylesheet" href="/css/design_system.css?v=501" />
-  <link rel="stylesheet" href="/css/app.css?v=501" />
-  <link rel="stylesheet" href="/css/portal.css?v=501" />
+  <link rel="stylesheet" href="/css/design_system.css?v=600" />
+  <link rel="stylesheet" href="/css/app.css?v=600" />
+  <link rel="stylesheet" href="/css/portal.css?v=600" />
 </head>
 <body>
   <div class="portal-shell">
@@ -18,19 +18,19 @@
     <main class="portal-main" id="labPortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
   </div>
 
-  <script src="/js/core.js?v=501"></script>
-  <script src="/js/engine.js?v=501"></script>
-  <script src="/js/engine_v4.js?v=501"></script>
-  <script src="/js/engine_v5.js?v=501"></script>
-  <script src="/js/storage_idb.js?v=501"></script>
-  <script src="/js/ai.js?v=501"></script>
-  <script src="/js/ntuple_pretrained.js?v=501"></script>
-  <script src="/js/ntuple.js?v=501"></script>
-  <script src="/js/ai_agent_v5.js?v=501"></script>
-  <script src="/js/ai_lab_v3.js?v=501"></script>
-  <script src="/js/ai_lab_v4.js?v=501"></script>
-  <script src="/js/analytics_v4.js?v=501"></script>
-  <script src="/js/portal_nav.js?v=501"></script>
+  <script src="/js/core.js?v=600"></script>
+  <script src="/js/engine.js?v=600"></script>
+  <script src="/js/engine_v4.js?v=600"></script>
+  <script src="/js/engine_v5.js?v=600"></script>
+  <script src="/js/storage_idb.js?v=600"></script>
+  <script src="/js/ai.js?v=600"></script>
+  <script src="/js/ntuple_pretrained.js?v=600"></script>
+  <script src="/js/ntuple.js?v=600"></script>
+  <script src="/js/ai_agent_v5.js?v=600"></script>
+  <script src="/js/ai_lab_v3.js?v=600"></script>
+  <script src="/js/ai_lab_v4.js?v=600"></script>
+  <script src="/js/analytics_v4.js?v=600"></script>
+  <script src="/js/portal_nav.js?v=600"></script>
   <script>
     (() => {
       "use strict";
@@ -48,9 +48,20 @@
       let trSession = null;
       let trMsg = "";
       let benchOut = null;
+      let benchRunning = false;
+      let benchCancelled = false;
+      let benchProgress = { done: 0, total: 0 };
       let expBoard = [[256, 128, 64, 16], [32, 64, 16, 4], [8, 16, 4, 2], [2, 4, 0, 0]];
       let expAlgo = "minimax_ab";
-      const reg = L4.createModelRegistry([]);
+      let expCompareOut = null;
+      const MODEL_REG_KEY = "arena2048_lab_models_v6";
+      function loadSavedModels() {
+        try { const raw = JSON.parse(localStorage.getItem(MODEL_REG_KEY) || "[]"); return Array.isArray(raw) ? raw : []; } catch { return []; }
+      }
+      function persistModels(list) {
+        try { localStorage.setItem(MODEL_REG_KEY, JSON.stringify((list || []).slice(0, 20))); } catch {}
+      }
+      const reg = L4.createModelRegistry(loadSavedModels());
 
       function renderBenchmark() {
         main.innerHTML = `<div class="portal-split">
@@ -70,9 +81,11 @@
                 <option value="threes">Threes</option>
               </select></label>
               <label style="font-size:11px;">Games <input id="bmGames" type="number" class="lb-input" value="4" min="1" max="30" style="width:54px;padding:3px 5px;font-size:11px;" /></label>
-              <button class="btn" id="bmRun" type="button" style="padding:5px 11px;font-size:11.5px;">▶ ${en() ? "Run Benchmark" : "运行真实评测"}</button>
+              <button class="btn" id="bmRun" type="button" ${benchRunning ? "disabled" : ""} style="padding:5px 11px;font-size:11.5px;">▶ ${benchRunning ? (en() ? `Running ${benchProgress.done}/${benchProgress.total}...` : `评测中 ${benchProgress.done}/${benchProgress.total}...`) : (en() ? "Run Benchmark" : "运行真实评测")}</button>
+              ${benchRunning ? `<button class="btn-sec" id="bmCancel" type="button" style="padding:5px 9px;font-size:11px;">✕ ${en() ? "Cancel" : "取消"}</button>` : ""}
               ${benchOut && benchOut.ok ? `<button class="btn-sec" id="bmJson" type="button" style="padding:5px 9px;font-size:11px;">⬇ JSON</button>` : ""}
             </div>
+            ${benchRunning ? `<div class="ds-bar-track" style="margin:6px 0;"><div class="ds-bar-fill" style="width:${Math.round((benchProgress.done / Math.max(1, benchProgress.total)) * 100)}%;"></div></div>` : ""}
             <div id="bmRes">
               ${benchOut ? (benchOut.ok ? `
                 <div class="portal-kpi-row" style="margin:6px 0;">
@@ -99,15 +112,47 @@
           </aside>
         </div>`;
         document.getElementById("bmRun").onclick = () => {
-          benchOut = AG5.runBenchmarkV5({
-            agentId: document.getElementById("bmAlgo").value,
-            modeId: document.getElementById("bmMode").value,
-            games: Number(document.getElementById("bmGames").value) || 4,
-            maxMoves: 120,
-            budget: { depth: 2, maxNodes: 1500 },
-          });
+          const agentId = document.getElementById("bmAlgo").value;
+          const modeId = document.getElementById("bmMode").value;
+          const games = Math.max(1, Math.min(30, Number(document.getElementById("bmGames").value) || 4));
+          // Fast path for <=4 games (keeps sync E2E snappy); async chunked non-blocking path for >4 games
+          if (games <= 4) {
+            benchOut = AG5.runBenchmarkV5({ agentId, modeId, games, maxMoves: 120, budget: { depth: 2, maxNodes: 1500 } });
+            render();
+            return;
+          }
+          benchRunning = true;
+          benchCancelled = false;
+          benchProgress = { done: 0, total: games };
+          const perGame = [];
+          const runNext = () => {
+            if (benchCancelled || benchProgress.done >= games) {
+              benchRunning = false;
+              if (perGame.length) {
+                const scores = perGame.map((g) => g.score);
+                benchOut = {
+                  ok: true, agentId, modeId, games: perGame.length, perGame,
+                  scoreStats: E5.computeQuantiles(scores),
+                  avgLatencyMs: Number((perGame.reduce((a, g) => a + (g.latencyMs || 1), 0) / perGame.length).toFixed(2)),
+                  nodesPerSec: Math.round(perGame.reduce((a, g) => a + (g.nodesPerSec || 0), 0) / perGame.length),
+                  epistemicNote: "Measured deterministically across disjoint chunked seeds without blocking the UI thread.",
+                };
+              }
+              render();
+              return;
+            }
+            const single = AG5.runBenchmarkV5({ agentId, modeId, games: 1, seedPrefix: `CHUNK-${benchProgress.done}`, maxMoves: 120, budget: { depth: 2, maxNodes: 1500 } });
+            if (!single.ok) { benchRunning = false; benchOut = single; render(); return; }
+            perGame.push(Object.assign({}, single.perGame[0], { latencyMs: single.avgLatencyMs, nodesPerSec: single.nodesPerSec }));
+            benchProgress.done++;
+            render();
+            setTimeout(runNext, 0);
+          };
           render();
+          setTimeout(runNext, 0);
         };
+        const bc = document.getElementById("bmCancel");
+        if (bc) bc.onclick = () => { benchCancelled = true; };
         const bj = document.getElementById("bmJson");
         if (bj) bj.onclick = () => {
           const blob = new Blob([JSON.stringify(benchOut, null, 2)], { type: "application/json" });
@@ -171,7 +216,8 @@
           if (!trSession || !trSession.net) { trMsg = "Train a model first."; render(); return; }
           const r = reg.registerFromSession(trSession, `NTuple ${trSession.config.arch} (${trSession.config.algorithm})`);
           const mdl = r.model || r.entry;
-          trMsg = r.ok && mdl ? `Registered ${mdl.name} (hash ${mdl.modelHash})` : (r.error || "Register failed");
+          if (r.ok) persistModels(reg.listModels());
+          trMsg = r.ok && mdl ? `Registered & persisted ${mdl.name} (hash ${mdl.modelHash})` : (r.error || "Register failed");
           render();
         };
       }
@@ -186,17 +232,23 @@
           grid: expBoard,
           legalDirections: E5.getLegalDirectionsForGrid(expBoard, E5.createRuleSetV5()),
         };
-        const ag = AG5.createAgent(expAlgo, { seed: "EXPLORER-5" });
+        const ag = AG5.createAgent(expAlgo, { seed: "EXPLORER-6" });
         const ex = ag.explain(obs, { depth: 2, maxNodes: 1200 });
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🔎 ${en() ? "Strategy Explorer 5.0 · Action Valuations & Risk" : "策略透视器 5.0 · 走法估值与风险分析"}</h2>
+              <h2>🔎 ${en() ? "Interactive AI Playground · Edit Board & Compare" : "交互式 AI 游乐场 · 点击改盘与多算法对比"}</h2>
               <select id="exAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;">
                 ${AG5.AGENTS_V5.map((a) => `<option value="${esc(a.id)}" ${a.id === expAlgo ? "selected" : ""}>${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
               </select>
             </div>
-            ${P.renderGridHtml(expBoard, { maxW: 300 })}
+            <div style="font-size:11px;color:var(--text-muted);">${en() ? "Tip: Click any tile to cycle its value (0 -> 2 -> ... -> 2048)." : "提示：点击任意棋盘格可循环修改数值（0 → 2 → … → 2048），实时刷新估值。"}</div>
+            ${P.renderGridHtml(expBoard, { maxW: 300, clickAttr: "data-ex-cell" })}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+              <button class="btn" id="exStep" type="button" style="padding:5px 11px;font-size:11.5px;">▶ ${en() ? "Step AI Move" : "AI 单步推演"}</button>
+              <button class="btn-sec" id="exCmp" type="button" style="padding:5px 10px;font-size:11px;">⚖ ${en() ? "Compare 3 Algos" : "三算法同盘对比"}</button>
+              <button class="btn-sec" id="exReset" type="button" style="padding:5px 10px;font-size:11px;">↺ ${en() ? "Reset" : "重置示例盘"}</button>
+            </div>
             <div class="portal-kpi-row">
               <span class="portal-kpi">Empty <strong>${ex.currentFeatures.empty}</strong></span>
               <span class="portal-kpi">Danger <strong>${Math.round(ex.currentFeatures.dangerRatio * 100)}%</strong></span>
@@ -205,7 +257,7 @@
             </div>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>📊 ${en() ? "Candidate Actions & Epistemic Notice" : "候选方向估值与可解释性说明"}</h2></div>
+            <div class="portal-panel-head"><h2>📊 ${en() ? "Candidate Actions & Multi-Agent Comparison" : "候选方向估值与多算法对比"}</h2></div>
             <table class="portal-table">
               <thead><tr><th>Dir</th><th>Valuation</th><th>Gain</th><th>ΔEmpty</th><th>Risk</th></tr></thead>
               <tbody>${ex.branches.map((b, i) => `<tr>
@@ -213,10 +265,49 @@
                 <td>${b.valuation}</td><td>+${b.immediateGain}</td><td>${b.emptyDelta >= 0 ? "+" : ""}${b.emptyDelta}</td><td>${Math.round(b.dangerRatio * 100)}%</td>
               </tr>`).join("")}</tbody>
             </table>
+            ${expCompareOut ? `<div class="portal-mini-card" style="gap:4px;">
+              <strong>⚖ ${en() ? "Multi-Algorithm Consensus" : "多算法同盘推荐对比"}</strong>
+              ${expCompareOut.map((c) => `<div style="font-size:11px;display:flex;justify-content:space-between;"><span>${esc(c.algo)}</span><strong>${esc(c.bestDir)} (${c.val}, ${c.ms}ms)</strong></div>`).join("")}
+            </div>` : ""}
             <div class="ds-notice"><strong>${ex.explainable ? "✓ Explainable Search" : "⚠ Opaque Learned Weights"}:</strong> ${esc(ex.epistemicLimitation)}</div>
           </aside>
         </div>`;
-        document.getElementById("exAlgo").onchange = (e) => { expAlgo = e.target.value; render(); };
+        document.getElementById("exAlgo").onchange = (e) => { expAlgo = e.target.value; expCompareOut = null; render(); };
+        const cycleVals = [0, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048];
+        main.querySelectorAll("[data-ex-cell]").forEach((btn) => {
+          btn.onclick = () => {
+            const [r, c] = btn.getAttribute("data-ex-cell").split(",").map(Number);
+            const idx = cycleVals.indexOf(expBoard[r][c]);
+            expBoard[r][c] = cycleVals[(idx + 1) % cycleVals.length];
+            expCompareOut = null;
+            render();
+          };
+        });
+        document.getElementById("exStep").onclick = () => {
+          if (!ex.branches.length) return;
+          const bestDir = ex.branches[0].dir;
+          const mv = E5.applyBoardMove(expBoard, bestDir, E5.createRuleSetV5());
+          if (mv.changed) {
+            expBoard = mv.grid;
+            const sp = E5.spawnDeterministicTile(expBoard, E5.hashSeed32(`STEP-${Date.now()}`), E5.createRuleSetV5(), 0);
+            expCompareOut = null;
+            render();
+          }
+        };
+        document.getElementById("exCmp").onclick = () => {
+          expCompareOut = ["expectimax", "minimax_ab", "ntuple"].map((aid) => {
+            const a = AG5.createAgent(aid, { seed: "CMP-6" });
+            const r = a.explain(obs, { depth: 2, maxNodes: 800 });
+            const top = r.branches[0] || { dirLabel: "—", valuation: 0 };
+            return { algo: aid, bestDir: top.dirLabel, val: top.valuation, ms: r.latencyMs };
+          });
+          render();
+        };
+        document.getElementById("exReset").onclick = () => {
+          expBoard = [[256, 128, 64, 16], [32, 64, 16, 4], [8, 16, 4, 2], [2, 4, 0, 0]];
+          expCompareOut = null;
+          render();
+        };
       }
 
       async function renderAnalytics() {
@@ -242,7 +333,15 @@
             <div class="ds-notice">${esc(prof.disclaimer)}</div>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>🧩 ${en() ? "Developer SDK (JS/TS & Python Gymnasium)" : "开发者 SDK（JS/TS 与 Python Gymnasium）"}</h2></div>
+            <div class="portal-panel-head">
+              <h2>📚 ${en() ? "2048 AI Literature & Developer SDK" : "2048 AI 经典文献与开发者 SDK"}</h2>
+              <a class="btn-sec" href="${esc(P.portalUrl("developer"))}" style="padding:3px 8px;font-size:11px;text-decoration:none;">💻 Developer Portal</a>
+            </div>
+            <div class="portal-mini-card" style="font-size:11px;line-height:1.45;">
+              <strong>Szubert &amp; Jaśkowski (IEEE CIG 2014)</strong> — Temporal Difference Learning of N-Tuple Networks for 2048.<br/>
+              <strong>Matsuzaki (2016)</strong> — Systematic Selection of N-Tuple Networks &amp; Multi-Stage Value Functions.<br/>
+              <strong>Yeh et al. (IEEE TCIAIG 2017)</strong> — Multi-Stage Temporal Difference Learning with Expectimax Search.
+            </div>
             <pre style="font-size:10.5px;margin:0;padding:8px;border-radius:8px;background:var(--bg-subtle);overflow-x:auto;"># JS Benchmark CLI
 node sdk/js/benchmark_cli.mjs --algo=minimax_ab --games=10
 

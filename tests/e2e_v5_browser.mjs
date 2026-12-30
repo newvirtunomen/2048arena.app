@@ -160,7 +160,7 @@ async function main() {
     assert.equal(homeUx.noDupM3, true, "Duplicate Expedition 3.0 card on Home must be merged away");
     assert.equal(homeUx.noH4Card, true, "Stacked Strategic Horizons card must not clutter minimal Home");
     assert.equal(homeUx.navHidden, true, "Duplicate Home nav bar must be hidden on minimal Home");
-    assert.equal(homeUx.portalTiles, 8, `Minimal Home should display 8 sub-portal tiles, got ${homeUx.portalTiles}`);
+    assert.equal(homeUx.portalTiles, 9, `Minimal Home should display 9 sub-portal tiles, got ${homeUx.portalTiles}`);
     assert.equal(homeUx.modalOpen, true, "Home Settings button must open Unified Settings Modal");
     assert.equal(homeUx.defaultDpadOff, true, "On-screen D-Pad must be OFF by default");
     assert.equal(homeUx.hasLangInSettings && homeUx.hasThemeInSettings, true, "Language & Theme must be inside Unified Settings Modal");
@@ -174,7 +174,7 @@ async function main() {
       scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
       scrollX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
     }))()`);
-    assert.equal(homeMob.portalTiles, 8);
+    assert.equal(homeMob.portalTiles, 9);
     assert.equal(homeMob.navHidden, true);
     assert.equal(homeMob.scrollX, 0);
     await snap("v502_home_minimal_mobile.png");
@@ -313,7 +313,7 @@ async function main() {
       };
     })()`);
     assert.equal(mobRes.pillars, 4);
-    assert.equal(mobRes.topRightCount, 3, "Portal topbar right should have Portals Switcher + Account + Settings");
+    assert.equal(mobRes.topRightCount, 4, "Portal topbar right should have Ctrl+K + Portals Switcher + Account + Settings");
     assert.equal(mobRes.dpadHiddenByDefault, true, "Portal D-Pad must be hidden by default");
     assert.equal(mobRes.hintVisibleByDefault, true, "Swipe hint must show when D-Pad is off");
     assert.equal(mobRes.noPanelOverlap, true, "Mobile panels must NOT overlap!");
@@ -388,7 +388,7 @@ async function main() {
     assert.equal(expRes.hasMovesBar, true, "Expedition combat must display Moves Left progress bar");
     assert.equal(expRes.hasMovesPill, true, "Expedition combat must display Moves Left pill");
     assert.equal(expRes.switcherOpen, true, "Portal switcher popover must open");
-    assert.equal(expRes.switcherCount, 9, `Portal switcher must list all 9 portals, got ${expRes.switcherCount}`);
+    assert.equal(expRes.switcherCount, 10, `Portal switcher must list all 10 portals, got ${expRes.switcherCount}`);
     await snap("v502_expedition_desktop.png");
 
     const expCodexCount = await evalJs(`(() => {
@@ -426,6 +426,22 @@ async function main() {
     })()`);
     assert.equal(profRes.hasStats && profRes.hasGrowth && profRes.hasReplays, true, `Profile sub-portal tabs must render cleanly: ${JSON.stringify(profRes)}`);
     await snap("v502_profile_desktop.png");
+
+    // 8. v6.0.0 Beyond the Grid: Developer Portal, Ctrl+K Command Palette & OLED Theme
+    await goto("/developer", 1280, 720, false);
+    const devRes = await evalJs(`(() => {
+      document.getElementById("portalCmdBtn")?.click();
+      const cmdOpen = document.getElementById("arenaCmdOverlay")?.classList.contains("open");
+      const cmdItems = document.querySelectorAll(".ds-cmd-item").length;
+      document.documentElement.setAttribute("data-theme", "oled");
+      const oledBg = getComputedStyle(document.documentElement).getPropertyValue("--bg-page").trim();
+      return { cmdOpen, cmdItems, oledBg, hasSdk: document.body.innerText.includes("@2048arena/sdk") };
+    })()`);
+    assert.equal(devRes.cmdOpen, true, "Ctrl+K Command Palette must open");
+    assert.ok(devRes.cmdItems >= 10, `Command Palette must index >=10 items, got ${devRes.cmdItems}`);
+    assert.equal(devRes.oledBg, "#000000", `OLED theme --bg-page must be #000000, got ${devRes.oledBg}`);
+    assert.equal(devRes.hasSdk, true, "Developer portal must document @2048arena/sdk");
+    await snap("v600_developer_desktop.png");
 
     assert.equal(jsErrors.length, 0, `JS runtime errors encountered: ${JSON.stringify(jsErrors)}`);
     assert.equal(netErrors.length, 0, `Network errors encountered: ${JSON.stringify(netErrors)}`);

@@ -35,11 +35,17 @@ jobs:
       - name: Run Unified Engine 5.0 Unit, Competitive Lock & 500-Game Fuzz Suite
         run: node tests/test_engine_v5.mjs
 
+      - name: Run Beyond the Grid v6.0.0 Engine, Modes & Portal Verification Suite
+        run: node tests/test_v6_beyond_grid.mjs
+
       - name: Run Cross-Language JS <-> Python Gymnasium SDK Parity Test (100 games)
         run: python3 tests/test_sdk_parity.py
 
       - name: Run Security, Allowlist, CSRF, IDOR, GDPR & Transactional DB Migration Suite
         run: python3 tests/test_security_v5.py
+
+      - name: Run v6.0.0 Security Regression Suite (Glicko Token, Replay Consumption, PBKDF2 600k, Lockout)
+        run: python3 tests/test_security_v6.py
 
       - name: Run Full Backend API & Multi-Subdomain Integration Tests (76 suites)
         run: python3 tests/test_server_api.py

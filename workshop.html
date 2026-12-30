@@ -7,9 +7,9 @@
   <meta name="description" content="2048 Arena Create: Visual Level Studio with Live Test-Play, Declarative ARL Safe Rule Studio & Step Debugger, and Community Workshop." />
   <link rel="canonical" href="https://workshop.2048arena.app/" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="stylesheet" href="/css/design_system.css?v=501" />
-  <link rel="stylesheet" href="/css/app.css?v=501" />
-  <link rel="stylesheet" href="/css/portal.css?v=501" />
+  <link rel="stylesheet" href="/css/design_system.css?v=600" />
+  <link rel="stylesheet" href="/css/app.css?v=600" />
+  <link rel="stylesheet" href="/css/portal.css?v=600" />
 </head>
 <body>
   <div class="portal-shell">
@@ -18,12 +18,12 @@
     <main class="portal-main" id="wsPortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
   </div>
 
-  <script src="/js/core.js?v=501"></script>
-  <script src="/js/engine.js?v=501"></script>
-  <script src="/js/engine_v4.js?v=501"></script>
-  <script src="/js/engine_v5.js?v=501"></script>
-  <script src="/js/arl.js?v=501"></script>
-  <script src="/js/portal_nav.js?v=501"></script>
+  <script src="/js/core.js?v=600"></script>
+  <script src="/js/engine.js?v=600"></script>
+  <script src="/js/engine_v4.js?v=600"></script>
+  <script src="/js/engine_v5.js?v=600"></script>
+  <script src="/js/arl.js?v=600"></script>
+  <script src="/js/portal_nav.js?v=600"></script>
   <script>
     (() => {
       "use strict";
@@ -94,6 +94,8 @@
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button class="btn-sec" id="lvDraft" type="button" style="padding:5px 9px;font-size:11px;">💾 ${en() ? "Save Draft" : "存草稿"}</button>
+              <button class="btn-sec" id="lvLoadDraft" type="button" style="padding:5px 9px;font-size:11px;">📂 ${en() ? "Load Draft" : "载入草稿"}</button>
+              <button class="btn" id="lvPub" type="button" style="padding:5px 9px;font-size:11px;">🌐 ${en() ? "Publish Level" : "发布到社区"}</button>
               <button class="btn-sec" id="lvExport" type="button" style="padding:5px 9px;font-size:11px;">⬇ JSON</button>
               <button class="btn-sec" id="lvClear" type="button" style="padding:5px 9px;font-size:11px;">🧹 ${en() ? "Clear" : "清空"}</button>
             </div>
@@ -142,7 +144,34 @@
         document.getElementById("lvDraft").onclick = () => {
           const payload = { title: lvlTitle, rows: lvlSize, cols: lvlSize, goalTile: lvlGoal, moveLimit: lvlMoveLimit, grid: lvlGrid };
           try { localStorage.setItem("arena2048_level_draft_v5", JSON.stringify(payload)); } catch {}
-          lvlStatusMsg = `Draft saved locally (${lvlTitle}, ${lvlSize}×${lvlSize}).`;
+          lvlStatusMsg = en() ? `Draft saved locally (${lvlTitle}, ${lvlSize}×${lvlSize}).` : `已保存本地草稿「${lvlTitle}」（${lvlSize}×${lvlSize}）。`;
+          render();
+        };
+        document.getElementById("lvLoadDraft").onclick = () => {
+          try {
+            const raw = JSON.parse(localStorage.getItem("arena2048_level_draft_v5") || "null");
+            if (raw && Array.isArray(raw.grid) && raw.grid.length >= 3) {
+              lvlTitle = raw.title || lvlTitle;
+              lvlSize = raw.grid.length;
+              lvlGoal = Number(raw.goalTile) || 128;
+              lvlMoveLimit = Number(raw.moveLimit) || 20;
+              lvlGrid = raw.grid.map((r) => r.slice());
+              lvlPlaySess = null;
+              lvlStatusMsg = en() ? `Loaded draft "${lvlTitle}".` : `已恢复本地草稿「${lvlTitle}」。`;
+            } else {
+              lvlStatusMsg = en() ? "No saved local draft found." : "未找到已保存的本地草稿。";
+            }
+          } catch { lvlStatusMsg = "Failed to load draft."; }
+          render();
+        };
+        document.getElementById("lvPub").onclick = async () => {
+          const arlWrap = ARL.compileGraphToARL(
+            [{ id: "t1", type: "trigger", config: { trigger: "on_move" } }, { id: "e1", type: "effect", config: { type: "bonus_score", amount: 10 } }],
+            [{ from: "t1", to: "e1" }],
+            { meta: { title: lvlTitle, levelGrid: lvlGrid, goalTile: lvlGoal, moveLimit: lvlMoveLimit } }
+          );
+          const r = await P.apiFetch("/api/v4/arl/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: `[Level] ${lvlTitle}`, arl: arlWrap.arl }) }).then((x) => x.json()).catch(() => null);
+          lvlStatusMsg = r && r.ok ? (en() ? `Published level #${r.id} to Community!` : `关卡已发布至社区（#${r.id}）！`) : (r?.error || (en() ? "Sign in on main portal to publish." : "请先登录账号再发布到社区。"));
           render();
         };
         document.getElementById("lvExport").onclick = () => {
@@ -254,9 +283,15 @@
             <h2>🌍 ${en() ? "Community Workshop · Published ARL Rules" : "社区创意工坊 · 已发布声明式规则"}</h2>
             <input class="lb-input" id="cmSrch" placeholder="${en() ? "Search rules..." : "搜索规则..."}" style="font-size:11.5px;padding:4px 8px;width:180px;" />
           </div>
-          <div id="cmList" class="portal-card-grid">Loading...</div>
+          <div id="cmList" class="portal-card-grid">${P.renderSkeleton(3)}</div>
         </section>`;
         const r = await P.apiFetch("/api/v4/arl/list").then((x) => x.json()).catch(() => null);
+        if (!r) {
+          document.getElementById("cmList").innerHTML = P.renderErrorState(en() ? "Unable to reach Community Workshop (offline or server unavailable)." : "无法连接社区工坊（离线或网络异常）。", "cmRetry");
+          const rt = document.getElementById("cmRetry");
+          if (rt) rt.onclick = () => renderCommunity();
+          return;
+        }
         const allItems = r?.rules || [];
         const drawList = (q = "") => {
           const low = q.trim().toLowerCase();
@@ -267,13 +302,36 @@
                   <strong>${esc(x.title)}</strong>
                   <div style="font-size:10.5px;color:var(--text-muted);">by ${esc(x.author || x.creatorKey || "creator")} · v${x.version || 1}</div>
                 </div>
-                <button class="btn-sec" type="button" data-cm-remix="${esc(x.id)}" style="padding:4px 8px;font-size:11px;">🔀 ${en() ? "Inspect / Remix" : "载入二次创作"}</button>
+                <button class="btn-sec" type="button" data-cm-remix="${esc(x.id)}" style="padding:4px 8px;font-size:11px;">🔀 ${en() ? "Load & Remix" : "载入二次创作"}</button>
               </div>`).join("")
-            : `<div class="ds-empty">${en() ? "No published community rules yet — create and publish the first in ARL Rule Studio!" : "暂无社区公开规则，快去 ARL 规则工坊发布第一条吧！"}</div>`;
+            : P.renderEmptyState(en() ? "No published community rules yet — create and publish the first in ARL Rule Studio!" : "暂无社区公开规则，快去 ARL 规则工坊发布第一条吧！");
           document.querySelectorAll("[data-cm-remix]").forEach((btn) => {
             btn.onclick = () => {
               const item = allItems.find((x) => String(x.id) === btn.getAttribute("data-cm-remix"));
-              if (item) { arlTitle = `${item.title} (Remix)`; tab = "arl"; render(); }
+              if (item) {
+                arlTitle = `${item.title} (Remix)`;
+                // Reconstruct real ARL graph nodes & edges from item.arl.rules
+                const rules = (item.arl && Array.isArray(item.arl.rules)) ? item.arl.rules : [];
+                if (rules.length) {
+                  const first = rules[0];
+                  const nextNodes = [{ id: "t1", type: "trigger", config: { trigger: first.trigger || "on_merge" } }];
+                  const nextEdges = [];
+                  const cond = (first.conditions && first.conditions[0]) || { metric: "merges", op: "gte", value: 1 };
+                  nextNodes.push({ id: "c1", type: "condition", config: cond });
+                  nextEdges.push({ from: "t1", to: "c1" });
+                  rules.forEach((rl, i) => {
+                    const effs = Array.isArray(rl.effects) ? rl.effects : (rl.effect ? [rl.effect] : []);
+                    effs.forEach((ef, j) => {
+                      const eid = `e${i}_${j + 1}`;
+                      nextNodes.push({ id: eid, type: "effect", config: ef });
+                      nextEdges.push({ from: "c1", to: eid });
+                    });
+                  });
+                  if (nextNodes.length >= 3) { arlNodes = nextNodes; arlEdges = nextEdges; }
+                }
+                tab = "arl";
+                render();
+              }
             };
           });
         };

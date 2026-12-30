@@ -89,7 +89,7 @@ patchFile("index.html", (s) =>
 );
 
 // 6. embed.html & dedicated multi-subdomain portal HTML pages
-for (const htmlFile of ["embed.html", "play.html", "expedition.html", "puzzles.html", "arena.html", "academy.html", "lab.html", "workshop.html", "profile.html"]) {
+for (const htmlFile of ["embed.html", "play.html", "expedition.html", "puzzles.html", "arena.html", "academy.html", "lab.html", "workshop.html", "profile.html", "developer.html"]) {
   patchFile(htmlFile, (s) => s.replace(/\?v=\d{3}/g, `?v=${v.assetRev}`));
 }
 

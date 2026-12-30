@@ -2,8 +2,8 @@
 (function (root) {
   "use strict";
 
-  const ENGINE_VERSION = "5.0.0";
-  const RULES_VERSION = "5.0";
+  const ENGINE_VERSION = "6.0.0";
+  const RULES_VERSION = "6.0";
 
   // Canonical Fibonacci sequence (30 terms — unified single source of truth)
   const FIB_SEQ = Object.freeze([
@@ -154,6 +154,9 @@
     const moveLimit = Math.max(0, Math.floor(Number(overrides.moveLimit || (modeId === "move_limit" ? 150 : 0))));
     const timeLimitSec = Math.max(0, Math.floor(Number(overrides.timeLimitSec || (modeId === "blitz" ? 60 : 0))));
     const endlessAfterGoal = overrides.endlessAfterGoal !== false;
+    const conveyorRow = overrides.conveyorRow != null ? Number(overrides.conveyorRow) : (modeId === "conveyor" ? Math.min(1, rows - 1) : -1);
+    const fogEnabled = Boolean(overrides.fogEnabled || modeId === "fog");
+    const bombInterval = Math.max(0, Math.floor(Number(overrides.bombInterval ?? (modeId === "bomb" ? 10 : 0))));
 
     // Hard competitive lock: competitive sessions NEVER allow undo, hints, or AI assist
     const allowUndo = competitive ? false : (overrides.allowUndo !== false);
@@ -177,6 +180,9 @@
       allowUndo,
       allowHints,
       allowAiAssist,
+      conveyorRow,
+      fogEnabled,
+      bombInterval,
       obstacles: Array.isArray(overrides.obstacles) ? overrides.obstacles.map((p) => [p[0], p[1]]) : [],
       blackholes: Array.isArray(overrides.blackholes) ? overrides.blackholes.map((p) => [p[0], p[1]]) : [],
       portals: Array.isArray(overrides.portals) ? overrides.portals.map((p) => Object.assign({}, p)) : [],
@@ -561,6 +567,60 @@
       const sp = spawnDeterministicTile(session.grid, session.rngState, session.rules, session.deckCursor);
       session.rngState = sp.rngState;
       session.deckCursor = sp.deckCursor;
+      session.lastSpawnCell = sp.cell;
+    }
+
+    // Engine 6.0 Strategic Mutators: Conveyor Belt, Timed Bomb & Fog Visibility
+    if (session.rules.conveyorRow >= 0 && session.rules.conveyorRow < session.rules.rows) {
+      const cr = session.rules.conveyorRow;
+      const row = session.grid[cr];
+      const movableCols = [];
+      for (let c = 0; c < row.length; c++) if (row[c] >= 0) movableCols.push(c);
+      if (movableCols.length >= 2) {
+        const lastVal = row[movableCols[movableCols.length - 1]];
+        for (let i = movableCols.length - 1; i > 0; i--) row[movableCols[i]] = row[movableCols[i - 1]];
+        row[movableCols[0]] = lastVal;
+      }
+    }
+    if (session.rules.bombInterval > 0) {
+      // Tick expired bomb-lock cells
+      if (session.bombLock && session.bombLock.turnsLeft > 0) {
+        session.bombLock.turnsLeft--;
+        if (session.bombLock.turnsLeft === 0 && session.grid[session.bombLock.r][session.bombLock.c] === -1) {
+          session.grid[session.bombLock.r][session.bombLock.c] = 0;
+          session.bombLock = null;
+        }
+      }
+      if (session.activeBomb) {
+        const b = session.activeBomb;
+        if (session.grid[b.r][b.c] === 0 || session.grid[b.r][b.c] > b.val) {
+          // Defused by moving/merging!
+          session.score += 128;
+          session.events.push({ turn: session.turn, type: "bomb_defused", bonus: 128 });
+          session.activeBomb = null;
+        } else {
+          b.turnsLeft--;
+          if (b.turnsLeft <= 0) {
+            session.grid[b.r][b.c] = -1;
+            session.bombLock = { r: b.r, c: b.c, turnsLeft: 4 };
+            session.events.push({ turn: session.turn, type: "bomb_detonated", cell: [b.r, b.c] });
+            session.activeBomb = null;
+          }
+        }
+      }
+      if (!session.activeBomb && session.moves > 0 && session.moves % session.rules.bombInterval === 0) {
+        const cands = [];
+        for (let r = 0; r < session.rules.rows; r++) {
+          for (let c = 0; c < session.rules.cols; c++) {
+            if (session.grid[r][c] > 0 && session.grid[r][c] <= 16) cands.push([r, c, session.grid[r][c]]);
+          }
+        }
+        if (cands.length) {
+          const [br, bc, bv] = cands[session.moves % cands.length];
+          session.activeBomb = { r: br, c: bc, val: bv, turnsLeft: 6 };
+          session.events.push({ turn: session.turn, type: "bomb_armed", cell: [br, bc], turnsLeft: 6 });
+        }
+      }
     }
 
     session.maxTile = getMaxTile(session.grid);
@@ -800,6 +860,46 @@
     };
   }
 
+  function getFogVisibilityMask(session) {
+    const rows = session.rules.rows, cols = session.rules.cols;
+    const mask = Array.from({ length: rows }, () => new Array(cols).fill(!session.rules.fogEnabled));
+    if (!session.rules.fogEnabled) return mask;
+    const sp = session.lastSpawnCell;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (session.grid[r][c] >= 16 || session.grid[r][c] < 0) {
+          mask[r][c] = true;
+          if (r > 0) mask[r - 1][c] = true;
+          if (r + 1 < rows) mask[r + 1][c] = true;
+          if (c > 0) mask[r][c - 1] = true;
+          if (c + 1 < cols) mask[r][c + 1] = true;
+        }
+      }
+    }
+    if (sp) {
+      const [sr, sc] = sp;
+      if (sr >= 0 && sr < rows && sc >= 0 && sc < cols) mask[sr][sc] = true;
+    }
+    return mask;
+  }
+
+  function branchSessionAtMove(session, moveIndex) {
+    if (!session || !session.rules) return null;
+    const targetMoves = Math.max(0, Math.min(Number(moveIndex || 0), (session.actions || []).length));
+    const branch = createSession({
+      rules: Object.assign({}, session.rules, { competitive: false }),
+      seed: session.seed,
+      initialGrid: session.customStart ? session.initialGrid : undefined,
+      metadata: Object.assign({}, session.metadata, { branchedFrom: session.sessionId, branchMove: targetMoves }),
+    });
+    for (let i = 0; i < targetMoves; i++) {
+      const act = session.actions[i];
+      if (!act) break;
+      applyAction(branch, { type: "move", dir: act.d });
+    }
+    return branch;
+  }
+
   const api = {
     ENGINE_VERSION,
     RULES_VERSION,
@@ -829,6 +929,8 @@
     exportReplayEnvelope,
     replayAndVerify,
     createAgentObservation,
+    getFogVisibilityMask,
+    branchSessionAtMove,
   };
 
   root.Game2048EngineV5 = api;

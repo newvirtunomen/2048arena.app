@@ -1,0 +1,25 @@
+{
+  "name": "@2048arena/sdk",
+  "version": "6.0.0",
+  "description": "Deterministic 2048 Arena Engine & 11-Algorithm AI Research SDK for Node.js and browsers.",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    }
+  },
+  "bin": {
+    "arena2048-bench": "./benchmark_cli.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/newvirtunomen/2048arena.app.git"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

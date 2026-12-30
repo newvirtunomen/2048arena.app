@@ -12,6 +12,13 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
+    import numpy as _np  # type: ignore
+    _HAS_NUMPY = True
+except Exception:
+    _np = None
+    _HAS_NUMPY = False
+
+try:
     import gymnasium as gym  # type: ignore
     from gymnasium import spaces  # type: ignore
     _HAS_GYM = True
@@ -20,8 +27,8 @@ except Exception:
     spaces = None
     _HAS_GYM = False
 
-ENGINE_VERSION = "5.0.0"
-RULES_VERSION = "5.0"
+ENGINE_VERSION = "6.0.0"
+RULES_VERSION = "6.0"
 
 FIB_SEQ = (
     1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597,
@@ -344,7 +351,16 @@ class Arena2048Env(_BaseEnv):
         legals = set(self.legal_directions())
         return [1 if d in legals else 0 for d in range(4)]
 
-    def reset(self, seed: Optional[Any] = None, options: Optional[Dict[str, Any]] = None) -> Tuple[List[List[int]], Dict[str, Any]]:
+    def _obs(self) -> Any:
+        if _HAS_GYM and _HAS_NUMPY and _np is not None:
+            return _np.array(self.grid, dtype=_np.int32)
+        return [row[:] for row in self.grid]
+
+    @property
+    def state_hash(self) -> str:
+        return self.compute_state_hash()
+
+    def reset(self, seed: Optional[Any] = None, options: Optional[Dict[str, Any]] = None) -> Tuple[Any, Dict[str, Any]]:
         self.seed_val = str(seed) if seed is not None else self.seed_val
         self.rng_state = hash_seed_32(seed if seed is not None else self.seed_val)
         self.deck_cursor = 0
@@ -362,14 +378,14 @@ class Arena2048Env(_BaseEnv):
         self.moves = 0
         self.goal_reached = False
         self.status = "active" if self.legal_directions() else "lost"
-        return [row[:] for row in self.grid], self._info()
+        return self._obs(), self._info()
 
-    def step(self, action: int) -> Tuple[List[List[int]], float, bool, bool, Dict[str, Any]]:
+    def step(self, action: int) -> Tuple[Any, float, bool, bool, Dict[str, Any]]:
         if self.status != "active":
-            return [row[:] for row in self.grid], 0.0, True, False, self._info(ok=False)
+            return self._obs(), 0.0, True, False, self._info(ok=False)
         nxt, gained, merges, changed = apply_board_move(self.grid, int(action), self.rules)
         if not changed:
-            return [row[:] for row in self.grid], 0.0, False, False, self._info(ok=False)
+            return self._obs(), 0.0, False, False, self._info(ok=False)
         self.grid = nxt
         self.score += gained
         self.moves += 1
@@ -384,7 +400,7 @@ class Arena2048Env(_BaseEnv):
         if self.status == "active" and not self.legal_directions():
             self.status = "won" if self.goal_reached else "lost"
         terminated = self.status in ("won", "lost")
-        return [row[:] for row in self.grid], float(gained), terminated, False, self._info(ok=True, merges=merges)
+        return self._obs(), float(gained), terminated, False, self._info(ok=True, merges=merges)
 
     def _info(self, ok: bool = True, merges: int = 0) -> Dict[str, Any]:
         return {

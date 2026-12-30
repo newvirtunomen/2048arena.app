@@ -3,12 +3,12 @@
   "browser": "Headless Chrome (Windows loopback)",
   "homeMetrics": {
     "title": "2048 Arena",
-    "versionPresent": true,
+    "versionPresent": false,
     "viewportHasNoScaleLock": true,
-    "dclMs": 1278,
-    "loadMs": 1290,
-    "fcpMs": 1088,
-    "move200Ms": 8.1,
+    "dclMs": 1078,
+    "loadMs": 1088,
+    "fcpMs": 852,
+    "move200Ms": 7.8,
     "heapDeltaKB": 0,
     "scrollY": 0
   },
@@ -18,14 +18,14 @@
     "noDupM3": true,
     "noH4Card": true,
     "navHidden": true,
-    "portalTiles": 8,
+    "portalTiles": 9,
     "modalOpen": true,
     "defaultDpadOff": true,
     "hasLangInSettings": true,
     "hasThemeInSettings": true
   },
   "homeMob": {
-    "portalTiles": 8,
+    "portalTiles": 9,
     "navHidden": true,
     "scrollY": 0,
     "scrollX": 0
@@ -51,7 +51,7 @@
     "hasTabBtn": true,
     "hasStart": true,
     "trNonZero": true,
-    "trTxt": "Progress 50% · Train Avg=3007 · Max=512 · Val=pending · LR=0.1",
+    "trTxt": "Progress 50% · Train Avg=2449 · Max=512 · Val=pending · LR=0.1",
     "exOk": true,
     "scrollY": 0
   },
@@ -66,7 +66,7 @@
   },
   "mobRes": {
     "pillars": 4,
-    "topRightCount": 3,
+    "topRightCount": 4,
     "dpadHiddenByDefault": true,
     "hintVisibleByDefault": true,
     "noPanelOverlap": true,
@@ -85,7 +85,7 @@
     "hasMovesBar": true,
     "hasMovesPill": true,
     "switcherOpen": true,
-    "switcherCount": 9,
+    "switcherCount": 10,
     "scrollY": 0
   },
   "pzRes": {

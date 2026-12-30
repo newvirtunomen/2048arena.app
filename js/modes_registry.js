@@ -60,6 +60,8 @@
     { id: "quantum", category: "adventure", titleEn: "Quantum Leap", titleZh: "量子跃迁", descEn: "Quantum tiles phase-swap across the grid.", descZh: "量子态方块周期性跃迁换位。", rulesEn: "Periodic quantum phase shifts create tactical opportunities.", rulesZh: "触发量子跃迁打通被封死的大块。", difficulty: 4, estMin: 8, ranked: false, seedable: true, aiSupported: true, launch: "builtin:quantum" },
     { id: "magnet", category: "adventure", titleEn: "Magnet Pull", titleZh: "磁力聚合", descEn: "Magnetic waves pull matching pairs together.", descZh: "磁力脉冲主动吸合同值方块。", rulesEn: "Periodic magnetic pulse draws equal tiles adjacent.", rulesZh: "磁力充能触发同值吸附。", difficulty: 3, estMin: 8, ranked: false, seedable: true, aiSupported: true, launch: "builtin:magnet" },
     { id: "fog", category: "adventure", titleEn: "Fog of War", titleZh: "迷雾盲棋", descEn: "Unmerged tiles fade into fog — test your memory.", descZh: "低阶方块隐入迷雾，考验空间记忆力。", rulesEn: "Partial board visibility; merges briefly reveal neighbors.", rulesZh: "棋盘部分区域被迷雾遮蔽。", difficulty: 5, estMin: 8, ranked: false, seedable: true, aiSupported: true, launch: "builtin:fog" },
+    { id: "conveyor", category: "adventure", titleEn: "Conveyor Belt", titleZh: "传送带流水线", descEn: "Row 2 automatically shifts right after every move.", descZh: "第 2 行作为自动传送带，每步结束后循环右移一格。", rulesEn: "Plan merges around the deterministic belt shift each turn.", rulesZh: "利用传送带周期位移规划跨列合并。", difficulty: 4, estMin: 7, ranked: false, seedable: true, aiSupported: true, launch: "builtin:conveyor" },
+    { id: "bomb", category: "adventure", titleEn: "Timed Bomb", titleZh: "定时拆弹", descEn: "Every 10 moves arms a 6-turn bomb tile; defuse by merging for +128 bonus.", descZh: "每 10 步激活 6 回合定时炸弹块，合并拆弹奖 +128 分，超时则封锁格子 4 回合。", rulesEn: "Balance long-term corner anchoring with urgent bomb defusal.", rulesZh: "在角位布局与紧急拆弹间做出战术取舍。", difficulty: 4, estMin: 7, ranked: false, seedable: true, aiSupported: true, launch: "builtin:bomb" },
     { id: "gravity", category: "adventure", titleEn: "Shifting Gravity", titleZh: "动态重力", descEn: "Gravity pulls every N moves in rotating directions.", descZh: "重力方向周期切换自动牵引棋盘。", rulesEn: "Automatic gravity shift every few turns.", rulesZh: "周期性自动施加额外重力方向滑动。", difficulty: 4, estMin: 8, ranked: false, seedable: true, aiSupported: true, launch: "builtin:gravity" },
 
     // Puzzle (Campaign, Puzzle Foundry & Endgames)
@@ -184,6 +186,7 @@
   const api = {
     CATEGORIES,
     MODES,
+    MODES_CATALOG: MODES.map((m) => Object.assign({}, m, { nameEn: m.titleEn, nameZh: m.titleZh, boardSize: 4 })),
     getFavorites,
     toggleFavorite,
     getHiddenModes,

@@ -1,11 +1,11 @@
 {
-  "version": "5.0.0",
-  "tag": "v5.0.0",
-  "codename": "Arena Ascension",
-  "build": 500,
-  "assetRev": 501,
-  "engineVersion": "5.0.0",
-  "ruleSchemaVersion": "5.0",
+  "version": "6.0.0",
+  "tag": "v6.0.0",
+  "codename": "Beyond the Grid",
+  "build": 600,
+  "assetRev": 600,
+  "engineVersion": "6.0.0",
+  "ruleSchemaVersion": "6.0",
   "packageId": "com.newvirtunom.arena2048",
   "domain": "2048arena.app"
 }

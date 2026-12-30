@@ -399,11 +399,12 @@ html, body {
     right: 10px;
     width: auto;
   }
-  .portal-settings-btn span {
+  .portal-settings-btn > span:not(.ds-icon),
+  .portal-auth-pill > span:not(.ds-icon) {
     display: none;
   }
   .portal-settings-btn {
-    padding: 4px 8px;
+    padding: 5px 8px;
   }
 }
 
