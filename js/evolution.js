@@ -137,6 +137,8 @@
         btn.setAttribute("aria-selected", on ? "true" : "false");
       });
       allPanes.forEach((p) => p.classList.remove("active"));
+      const hv = document.getElementById("homeView");
+      if (hv) hv.classList.toggle("is-subtab", target !== "home");
       (paneMap[target] || []).forEach((p) => p && p.classList.add("active"));
       if (target === "home") renderHomePane();
       else if (target === "play") renderPlayCatalogSection();
@@ -178,70 +180,67 @@
     pane.innerHTML = `
       <div class="evo-home-grid">
         <div class="evo-card evo-card-hero">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div>
-              <div style="font-size:15px;font-weight:800;color:var(--text-strong);" data-i18n="evo_home_quick_title">${esc(T("evo_home_quick_title", "Jump Right In"))}</div>
-              <div style="font-size:12px;color:var(--text-muted);" data-i18n="evo_home_quick_sub">${esc(T("evo_home_quick_sub", "Zero-lag Classic, Daily Seed, Campaign & Async Duels"))}</div>
+          <div class="evo-card-head">
+            <div style="min-width:0;">
+              <div class="evo-card-title" data-i18n="evo_home_quick_title">${esc(T("evo_home_quick_title", "Jump Right In"))}</div>
+              <div class="evo-card-sub evo-hide-sm" data-i18n="evo_home_quick_sub">${esc(T("evo_home_quick_sub", "Zero-lag Classic, Daily Seed, Campaign & Async Duels"))}</div>
             </div>
             <span class="lb-mode-tag" id="evoHomeTierPill">Glicko-2 · 8-Tier</span>
           </div>
-          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">
-            <button class="btn" id="evoHomePlayClassic" type="button" style="flex:1 1 130px;">▶ <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span></button>
-            <button class="btn-sec" id="evoHomeDailyBtn" type="button" style="flex:1 1 115px;">📅 <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span></button>
-            <button class="btn-sec" id="evoHomeCampaignBtn" type="button" style="flex:1 1 115px;">🗺️ <span data-i18n="evo_btn_campaign">${esc(T("evo_btn_campaign", "Campaign"))}</span> (${campStars}★)</button>
-            <button class="btn-sec" id="evoHomeRushBtn" type="button" style="flex:1 1 115px;">⚡ <span data-i18n="evo_btn_rush">${esc(T("evo_btn_rush", "Puzzle Rush"))}</span></button>
+          <div class="evo-quick-grid">
+            <button class="btn" id="evoHomePlayClassic" type="button">▶ <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span></button>
+            <button class="btn-sec" id="evoHomeDailyBtn" type="button">📅 <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span></button>
+            <button class="btn-sec" id="evoHomeCampaignBtn" type="button">🗺️ <span data-i18n="evo_btn_campaign">${esc(T("evo_btn_campaign", "Campaign"))}</span> (${campStars}★)</button>
+            <button class="btn-sec" id="evoHomeRushBtn" type="button">⚡ <span data-i18n="evo_btn_rush">${esc(T("evo_btn_rush", "Puzzle Rush"))}</span></button>
           </div>
         </div>
 
-        <div class="evo-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:13px;" data-i18n="evo_home_recs_title">${esc(T("evo_home_recs_title", "Recommended For You"))}</strong>
-            <button class="btn-sec" id="evoHomeExploreAllBtn" type="button" style="padding:3px 8px;font-size:11px;" data-i18n="evo_btn_all_modes">${esc(T("evo_btn_all_modes", "All 30+ Modes →"))}</button>
+        <div class="evo-card evo-card-recs">
+          <div class="evo-card-head">
+            <strong class="evo-card-title" data-i18n="evo_home_recs_title">${esc(T("evo_home_recs_title", "Recommended For You"))}</strong>
+            <div style="display:flex;gap:5px;align-items:center;">
+              ${recentIds.length ? `<div class="evo-recent-inline evo-hide-sm">${recentIds.slice(0, 3).map((id) => {
+                const m = Reg() && Reg().getModeById(id);
+                return m ? `<button class="btn-sec evo-mini-chip" type="button" data-evo-launch="${esc(m.id)}">${esc(isEn() ? m.titleEn : m.titleZh)}</button>` : "";
+              }).join("")}</div>` : ""}
+              <button class="btn-sec evo-mini-chip" id="evoHomeExploreAllBtn" type="button" data-i18n="evo_btn_all_modes">${esc(T("evo_btn_all_modes", "All 30+ Modes →"))}</button>
+            </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
-            ${recs.map((r) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);">
-                <div>
-                  <div style="font-size:12.5px;font-weight:800;">${esc(isEn() ? r.mode.titleEn : r.mode.titleZh)}</div>
-                  <div style="font-size:11px;color:var(--text-muted);">${esc(isEn() ? r.reasonEn : r.reasonZh)}</div>
+          <div class="evo-recs-grid">
+            ${recs.slice(0, 3).map((r) => `
+              <button class="evo-rec-item" type="button" data-evo-launch="${esc(r.mode.id)}">
+                <div style="min-width:0;text-align:left;">
+                  <div class="evo-rec-title">${esc(isEn() ? r.mode.titleEn : r.mode.titleZh)}</div>
+                  <div class="evo-rec-desc evo-hide-sm">${esc(isEn() ? r.reasonEn : r.reasonZh)}</div>
                 </div>
-                <button class="btn-sec" type="button" data-evo-launch="${esc(r.mode.id)}" style="padding:4px 10px;font-size:11.5px;">▶</button>
-              </div>
+                <span class="evo-rec-go" aria-hidden="true">▶</span>
+              </button>
             `).join("")}
           </div>
         </div>
 
-        ${recentIds.length ? `
-        <div class="evo-card">
-          <strong style="font-size:12.5px;" data-i18n="evo_home_recent_title">${esc(T("evo_home_recent_title", "Recently Played"))}</strong>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-            ${recentIds.map((id) => {
-              const m = Reg() && Reg().getModeById(id);
-              return m ? `<button class="btn-sec" type="button" data-evo-launch="${esc(m.id)}" style="padding:4px 9px;font-size:11.5px;">${esc(isEn() ? m.titleEn : m.titleZh)}</button>` : "";
-            }).join("")}
+        <div class="evo-card evo-card-season">
+          <div class="evo-card-head">
+            <strong class="evo-card-title" data-i18n="evo_home_season_title">${esc(T("evo_home_season_title", "Season & Async Invites"))}</strong>
+            <div style="display:flex;gap:5px;align-items:center;">
+              ${!guideSeen ? `<button class="btn-sec evo-mini-chip" id="evoToggleGuideBtn" type="button">❔ <span data-i18n="evo_guide_title">${esc(T("evo_guide_title", "Quick Guide"))}</span></button>` : ""}
+              <button class="btn-sec evo-mini-chip" id="evoHomeOpenArenaBtn" type="button" data-i18n="evo_nav_arena">${esc(T("evo_nav_arena", "Arena"))}</button>
+            </div>
           </div>
-        </div>` : ""}
-
-        <div class="evo-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <strong style="font-size:12.5px;" data-i18n="evo_home_season_title">${esc(T("evo_home_season_title", "Season & Async Invites"))}</strong>
-            <button class="btn-sec" id="evoHomeOpenArenaBtn" type="button" style="padding:3px 8px;font-size:11px;" data-i18n="evo_nav_arena">${esc(T("evo_nav_arena", "Arena"))}</button>
-          </div>
-          <div id="evoHomeAsyncSummary" style="font-size:11.5px;color:var(--text-muted);margin-top:5px;" data-i18n="evo_home_async_hint">${esc(T("evo_home_async_hint", "Play Daily Cup, challenge friends with non-spoiling Ghost Replays, or climb Bronze→Legend."))}</div>
+          <div id="evoHomeAsyncSummary" class="evo-card-sub evo-clamp-1" data-i18n="evo_home_async_hint">${esc(T("evo_home_async_hint", "Play Daily Cup, challenge friends with non-spoiling Ghost Replays, or climb Bronze→Legend."))}</div>
+          ${!guideSeen ? `
+          <div class="evo-guide-drawer" id="evoOnboardingCard" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:11.5px;" data-i18n="evo_guide_title">${esc(T("evo_guide_title", "Quick Interactive Guide"))}</strong>
+              <button class="btn-sec" id="evoDismissGuideBtn" type="button" style="padding:1px 6px;font-size:10.5px;">×</button>
+            </div>
+            <ol style="margin:4px 0 0 16px;font-size:11px;color:var(--text-muted);line-height:1.4;">
+              <li data-i18n="evo_guide_s1">${esc(T("evo_guide_s1", "Keep your highest tile anchored in one corner and build a descending snake."))}</li>
+              <li data-i18n="evo_guide_s2">${esc(T("evo_guide_s2", "Use Academy for 12 interactive lessons, 20 verified endgames & Puzzle Rush."))}</li>
+              <li data-i18n="evo_guide_s3">${esc(T("evo_guide_s3", "Use AI Coach in Free Practice or test 120k N-Tuple & WASM solvers in Lab."))}</li>
+            </ol>
+          </div>` : ""}
         </div>
-
-        ${!guideSeen ? `
-        <div class="evo-card" id="evoOnboardingCard" style="border-color:var(--arena-gold);">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:12.5px;" data-i18n="evo_guide_title">${esc(T("evo_guide_title", "Quick Interactive Guide"))}</strong>
-            <button class="btn-sec" id="evoDismissGuideBtn" type="button" style="padding:2px 7px;font-size:11px;">×</button>
-          </div>
-          <ol style="margin:6px 0 0 18px;font-size:11.5px;color:var(--text-muted);line-height:1.55;">
-            <li data-i18n="evo_guide_s1">${esc(T("evo_guide_s1", "Keep your highest tile anchored in one corner and build a descending snake."))}</li>
-            <li data-i18n="evo_guide_s2">${esc(T("evo_guide_s2", "Use Academy for 12 interactive lessons, 20 verified endgames & Puzzle Rush."))}</li>
-            <li data-i18n="evo_guide_s3">${esc(T("evo_guide_s3", "Use AI Coach in Free Practice or test 120k N-Tuple & WASM solvers in Lab."))}</li>
-          </ol>
-        </div>` : ""}
       </div>
     `;
 
@@ -251,8 +250,15 @@
     document.getElementById("evoHomeRushBtn").onclick = () => openPuzzleRushModal();
     document.getElementById("evoHomeExploreAllBtn").onclick = () => root.Game2048EvolutionSwitch?.("play");
     document.getElementById("evoHomeOpenArenaBtn").onclick = () => root.Game2048EvolutionSwitch?.("arena");
+    const togGuide = document.getElementById("evoToggleGuideBtn");
+    if (togGuide) {
+      togGuide.onclick = () => {
+        const box = document.getElementById("evoOnboardingCard");
+        if (box) box.style.display = box.style.display === "none" ? "block" : "none";
+      };
+    }
     const dis = document.getElementById("evoDismissGuideBtn");
-    if (dis) dis.onclick = () => { localStorage.setItem(GUIDE_SEEN_KEY, "1"); document.getElementById("evoOnboardingCard")?.remove(); };
+    if (dis) dis.onclick = () => { localStorage.setItem(GUIDE_SEEN_KEY, "1"); document.getElementById("evoOnboardingCard")?.remove(); document.getElementById("evoToggleGuideBtn")?.remove(); };
     pane.querySelectorAll("[data-evo-launch]").forEach((btn) => {
       btn.onclick = () => launchModeById(btn.getAttribute("data-evo-launch"));
     });

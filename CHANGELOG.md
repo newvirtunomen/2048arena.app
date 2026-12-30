@@ -3,6 +3,13 @@
 All notable changes follow the single-source version manifest (`version.json`):
 `v<Major>.<Minor>.<Patch> (Build <MonotonicVersionCode>)`
 
+## v4.0.1 — Single-Viewport Zero-Scroll Layout Update (Build 401) — 2026-12-30
+- **Desktop & Mobile Zero-Scroll (`100dvh`) Redesign (`css/app.css`, `js/evolution.js`, `js/horizons_ui.js`, `js/mastery_ui.js`)**:
+  - Desktop (`>= 960px`): Expanded container (`1240px`), single-row horizontal Hero + inline 4 shortcuts, and balanced 2-column × 3-row Home Bento Grid fitting 100% inside `1280×720` and `1280×800` with `0px` vertical/horizontal scrolling.
+  - Mobile (`< 960px`): Single-row non-wrapping account bar, compact 2-row Hero (`38×38` crisp emblem), symmetrical 3+2 Strategic Horizons 4.0 grid, 3-column Expedition 3.0 & Recommendations strip, collapsible Quick Guide, and auto-collapsed Hero on sub-tabs (`Play/Arena/Academy/Lab/Workshop`) — fitting `390×844` and `375×667` (iPhone SE) on one single screen with `0px` scrolling.
+  - Active Gameplay (`#gameView`): Dynamic viewport-aware `--board-size` keeping the full board, scores, HUD density bar, and controls inside one screen (`0px` page scroll) on both Desktop and Mobile.
+  - Verified across 5 real Chrome viewports (`1280×720`, `1280×800`, `768×1024`, `390×844`, `375×667`) + full v4 E2E + all automated tests (`58/58` engine + `21/21` v4).
+
 ## v4.0.0 — Strategic Horizons (Build 400) — 2026-12-29
 **Multi-Board Linked Strategy, Dynamic Terrains, Turn-Based 24-Skill Tactics, Expedition 4.0 Roles/Evolutions/Endless, Procedural Puzzle Foundry, Sandboxed ARL 4.0, AI Lab 4.0, 8-Format Tournaments & Research Analytics**
 

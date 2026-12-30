@@ -635,20 +635,20 @@
     if (paneHome && !document.getElementById("m3HomeFlagshipCard")) {
       const card = document.createElement("div");
       card.id = "m3HomeFlagshipCard";
-      card.className = "evo-card";
+      card.className = "evo-card evo-card-m3";
       card.style.borderColor = "var(--arena-gold)";
       card.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          <div>
-            <strong style="font-size:13.5px;" data-i18n="m3_home_exp_title">${esc(T("m3_home_exp_title", "Expedition 3.0 · Mastery & Competition"))}</strong>
-            <div style="font-size:11.5px;color:var(--text-muted);" data-i18n="m3_home_exp_sub">${esc(T("m3_home_exp_sub", "3-Act branching map · 44 Relics · 6 Telegraphed Bosses · 8-Dim Skill Profile"))}</div>
+        <div class="evo-card-head">
+          <div style="min-width:0;">
+            <strong class="evo-card-title" data-i18n="m3_home_exp_title">${esc(T("m3_home_exp_title", "Expedition 3.0 · Mastery & Competition"))}</strong>
+            <div class="evo-card-sub evo-hide-sm" data-i18n="m3_home_exp_sub">${esc(T("m3_home_exp_sub", "3-Act branching map · 44 Relics · 6 Telegraphed Bosses · 8-Dim Skill Profile"))}</div>
           </div>
           <span class="lb-mode-tag">v3.0.0</span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-          <button class="btn" id="m3OpenExpBtn" type="button" style="flex:1 1 130px;padding:6px 10px;font-size:12px;">🧭 <span data-i18n="m3_btn_expedition">${esc(T("m3_btn_expedition", "Start Expedition"))}</span></button>
-          <button class="btn-sec" id="m3OpenGrowthBtn" type="button" style="flex:1 1 120px;padding:6px 10px;font-size:12px;">📈 <span data-i18n="m3_btn_growth">${esc(T("m3_btn_growth", "Skills & Growth"))}</span></button>
-          <button class="btn-sec" id="m3OpenRp3Btn" type="button" style="flex:1 1 120px;padding:6px 10px;font-size:12px;">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio 3.0"))}</span></button>
+        <div class="evo-m3-btns">
+          <button class="btn" id="m3OpenExpBtn" type="button">🧭 <span data-i18n="m3_btn_expedition">${esc(T("m3_btn_expedition", "Start Expedition"))}</span></button>
+          <button class="btn-sec" id="m3OpenGrowthBtn" type="button">📈 <span data-i18n="m3_btn_growth">${esc(T("m3_btn_growth", "Skills & Growth"))}</span></button>
+          <button class="btn-sec" id="m3OpenRp3Btn" type="button">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio 3.0"))}</span></button>
         </div>
       `;
       const grid = paneHome.querySelector(".evo-home-grid") || paneHome;

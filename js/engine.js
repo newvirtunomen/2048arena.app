@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
 
-  const ENGINE_VERSION = "4.0.0";
+  const ENGINE_VERSION = "4.0.1";
   const RULES_VERSION = "4.0";
   const RUN_DESCRIPTOR_VERSION = 1;
   const MAX_SAFE_TILE = 1125899906842624; // 2^50, well within IEEE-754 exact safe integer

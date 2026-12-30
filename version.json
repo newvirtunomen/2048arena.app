@@ -1,10 +1,10 @@
 {
-  "version": "4.0.0",
-  "tag": "v4.0.0",
+  "version": "4.0.1",
+  "tag": "v4.0.1",
   "codename": "Strategic Horizons",
-  "build": 400,
-  "assetRev": 400,
-  "engineVersion": "4.0.0",
+  "build": 401,
+  "assetRev": 401,
+  "engineVersion": "4.0.1",
   "ruleSchemaVersion": "4.0",
   "packageId": "com.newvirtunom.arena2048",
   "domain": "2048arena.app"

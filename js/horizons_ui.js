@@ -720,21 +720,21 @@
       const grid = paneHome.querySelector(".evo-home-grid") || paneHome;
       const card = document.createElement("div");
       card.id = "h4HomeCard";
-      card.className = "evo-card";
+      card.className = "evo-card evo-card-h4";
       card.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <strong style="font-size:13px;" data-i18n="h4_home_title">${esc(T("h4_home_title", "Strategic Horizons 4.0"))}</strong>
+        <div class="evo-card-head">
+          <strong class="evo-card-title" data-i18n="h4_home_title">${esc(T("h4_home_title", "Strategic Horizons 4.0"))}</strong>
           <span class="lb-mode-tag">v4.0 · b400</span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn" id="h4OpenNexusBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🔗 <span data-i18n="h4_btn_nexus">${esc(T("h4_btn_nexus", "Nexus Multi-Board"))}</span></button>
-          <button class="btn-sec" id="h4OpenTacticsBtn" type="button" style="padding:5px 10px;font-size:11.5px;">⚔ <span data-i18n="h4_btn_tactics">${esc(T("h4_btn_tactics", "Tactics Duel"))}</span></button>
-          <button class="btn-sec" id="h4OpenWorldBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🌍 <span data-i18n="h4_btn_worlds">${esc(T("h4_btn_worlds", "Dynamic Worlds"))}</span></button>
-          <button class="btn-sec" id="h4OpenExp4Btn" type="button" style="padding:5px 10px;font-size:11.5px;">🧭 <span data-i18n="h4_btn_exp4">${esc(T("h4_btn_exp4", "Expedition 4.0"))}</span></button>
-          <button class="btn-sec" id="h4OpenAn4Btn" type="button" style="padding:5px 10px;font-size:11.5px;">🔬 <span data-i18n="h4_btn_analytics4">${esc(T("h4_btn_analytics4", "Research Workbench"))}</span></button>
+        <div class="evo-h4-btns">
+          <button class="btn" id="h4OpenNexusBtn" type="button">🔗 <span data-i18n="h4_btn_nexus">${esc(T("h4_btn_nexus", "Nexus Multi-Board"))}</span></button>
+          <button class="btn-sec" id="h4OpenTacticsBtn" type="button">⚔ <span data-i18n="h4_btn_tactics">${esc(T("h4_btn_tactics", "Tactics Duel"))}</span></button>
+          <button class="btn-sec" id="h4OpenWorldBtn" type="button">🌍 <span data-i18n="h4_btn_worlds">${esc(T("h4_btn_worlds", "Dynamic Worlds"))}</span></button>
+          <button class="btn-sec" id="h4OpenExp4Btn" type="button">🧭 <span data-i18n="h4_btn_exp4">${esc(T("h4_btn_exp4", "Expedition 4.0"))}</span></button>
+          <button class="btn-sec" id="h4OpenAn4Btn" type="button">🔬 <span data-i18n="h4_btn_analytics4">${esc(T("h4_btn_analytics4", "Research Workbench"))}</span></button>
         </div>
       `;
-      grid.appendChild(card);
+      grid.insertBefore(card, grid.children[1] || null);
       document.getElementById("h4OpenNexusBtn").onclick = () => openNexusModal();
       document.getElementById("h4OpenTacticsBtn").onclick = () => openTacticsModal("vs_ai");
       document.getElementById("h4OpenWorldBtn").onclick = () => openDynamicWorldModal();

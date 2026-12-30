@@ -6608,3 +6608,614 @@ body.fx-lite .tile-svg-blackhole {
 .h4-ter-temporary { border: 2px dotted #ef4444; }
 .h4-ter-converter { border: 2px double #06b6d4; }
 .h4-ter-storage { border: 2px solid #eab308; cursor: pointer; }
+
+/* =====================================================================
+ * v4.0.1 — SINGLE-VIEWPORT ZERO-SCROLL LAYOUT (DESKTOP & MOBILE 100dvh)
+ * Keeps ALL core information, 6-Module IA, Strategic Horizons 4.0,
+ * Expedition 3.0, Recommendations & Active Game Board on ONE screen
+ * with ZERO vertical/horizontal page scrolling on Desktop & Mobile!
+ * ===================================================================== */
+html, body {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+.container {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.view-section.active {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#loginView.active {
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#rankedView.active {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Shared Compact Bento Typography & Card Primitives */
+.evo-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.evo-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-card-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+.evo-clamp-1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-mini-chip {
+  padding: 2px 7px !important;
+  font-size: 10.5px !important;
+  white-space: nowrap;
+}
+.evo-recent-inline {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.evo-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.evo-quick-grid > button {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-h4-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.evo-h4-btns > button {
+  padding: 5px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-h4-btns > button:last-child {
+  grid-column: span 2;
+}
+body.zen-mode {
+  --board-size: min(calc(100vw - 24px), calc(100dvh - 235px), 460px) !important;
+}
+.evo-m3-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.evo-m3-btns > button {
+  padding: 6px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-recs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.evo-rec-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+.evo-rec-item:hover {
+  border-color: var(--arena-gold, #d97706);
+}
+.evo-rec-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-rec-desc {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-rec-go {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  opacity: 0.75;
+}
+.evo-guide-drawer {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--arena-gold, #d97706);
+}
+
+/* Home View Shell: Pinned Account + Hero + Nav + Flex Pane */
+#homeView.active {
+  gap: 6px;
+}
+#homeView .home-account-bar,
+#homeView .home-hero,
+#homeView .home-module-nav {
+  flex-shrink: 0;
+}
+#homeView .home-mod-pane {
+  min-height: 0;
+}
+#homeView .home-mod-pane.active {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#homeView .home-mod-pane.active:not(#modPaneHome) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+
+/* ==================== DESKTOP & WIDE TABLET (>= 960px) ==================== */
+@media (min-width: 960px) {
+  :root {
+    --board-size: min(calc(100dvh - 108px), 490px);
+  }
+  .container {
+    width: min(1240px, 96vw) !important;
+    padding: 8px 0 10px !important;
+    gap: 6px !important;
+  }
+  #homeView .home-account-bar {
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  #homeView .home-hero {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 9px 16px !important;
+    gap: 14px !important;
+    border-radius: 14px;
+  }
+  #homeView .home-hero-top {
+    flex: 0 1 auto !important;
+    gap: 10px;
+  }
+  #homeView .home-badge {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+  }
+  #homeView .home-title {
+    font-size: 20px;
+    line-height: 1.15;
+  }
+  #homeView .home-sub {
+    font-size: 11.5px;
+    margin-top: 2px;
+  }
+  #homeView .home-stats-row {
+    flex: 0 0 auto !important;
+    min-width: 240px !important;
+    max-width: 290px !important;
+    padding-left: 14px !important;
+    gap: 6px !important;
+  }
+  #homeView .home-stat-pill {
+    padding: 2px 4px;
+  }
+  #homeView .home-stat-pill span {
+    font-size: 10.5px;
+  }
+  #homeView .home-stat-pill strong {
+    font-size: 15px;
+  }
+  #homeView #ecoHomeQuickBar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(112px, auto)) !important;
+    gap: 5px !important;
+    margin-top: 0 !important;
+    flex-shrink: 0;
+  }
+  #homeView #ecoHomeQuickBar > button {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    white-space: nowrap;
+  }
+  #homeView.is-subtab .home-hero {
+    padding: 6px 14px !important;
+  }
+  #homeView.is-subtab #ecoHomeQuickBar {
+    display: none !important;
+  }
+  #homeView .home-module-nav.evo-nav-6 {
+    padding: 4px !important;
+    margin: 0 !important;
+  }
+  #homeView .home-module-nav.evo-nav-6 .home-mod-tab {
+    min-height: 34px;
+    padding: 5px 6px;
+    font-size: 12.5px;
+  }
+
+  /* 2-Column x 3-Row Zero-Scroll Bento Grid on Desktop Home */
+  #modPaneHome .evo-home-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    gap: 9px;
+    align-content: start;
+    overflow: hidden;
+  }
+  #modPaneHome .evo-card {
+    padding: 10px 13px;
+    gap: 7px;
+  }
+  #modPaneHome .evo-card-hero { order: 1; }
+  #modPaneHome .evo-card-h4   { order: 2; }
+  #modPaneHome .evo-card-m3   { order: 3; }
+  #modPaneHome .evo-card-season { order: 4; }
+  #modPaneHome .evo-card-recs { order: 5; grid-column: 1 / -1; }
+
+  /* Desktop Game View: Strictly 100dvh Zero Page Scroll */
+  #gameView.active:not(.is-extra-stage) {
+    height: 100%;
+    overflow: hidden;
+    grid-template-columns: var(--board-size) minmax(340px, 1fr);
+    gap: 8px 22px;
+    align-content: start;
+  }
+  #gameView.active:not(.is-extra-stage) .header {
+    padding: 8px 12px;
+  }
+  #gameView.active:not(.is-extra-stage) .title {
+    font-size: 28px;
+  }
+  #gameView.active:not(.is-extra-stage) .secret-drawer.open {
+    max-height: calc(100dvh - 340px);
+    overflow-y: auto;
+  }
+}
+
+/* ==================== MOBILE & COMPACT TABLET (< 960px) ==================== */
+@media (max-width: 959px) {
+  :root {
+    --board-size: min(calc(100vw - 20px), calc(100dvh - 232px), 420px);
+  }
+  .container {
+    width: 100% !important;
+    max-width: 540px !important;
+    padding: max(6px, env(safe-area-inset-top, 0px)) 10px max(6px, env(safe-area-inset-bottom, 0px)) !important;
+    gap: 5px !important;
+  }
+  #homeView.active {
+    padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 5px !important;
+  }
+  /* Account bar: single crisp non-wrapping strip */
+  #homeView .home-account-bar {
+    flex-wrap: nowrap !important;
+    padding: 4px 8px !important;
+    gap: 5px !important;
+    border-radius: 10px;
+  }
+  #homeView #homeAccountStatus {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #homeView .home-account-bar > div {
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    flex-shrink: 0;
+  }
+  #homeView .home-account-bar button,
+  #homeView .home-account-bar select {
+    padding: 3px 6px !important;
+    font-size: 10.5px !important;
+    white-space: nowrap;
+  }
+  #homeView #homeBackLoginBtn {
+    display: none;
+  }
+
+  /* Hero: compact 2-row summary (~76px total) */
+  #homeView .home-hero {
+    padding: 7px 9px !important;
+    gap: 5px !important;
+    border-radius: 13px;
+  }
+  #homeView .home-hero-top {
+    gap: 8px;
+    align-items: center;
+  }
+  #homeView .home-badge {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 3px !important;
+    gap: 2px !important;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+  #homeView .home-badge.logo-grid span {
+    font-size: 10px !important;
+    border-radius: 3px !important;
+  }
+  #homeView .home-title {
+    font-size: 16px !important;
+    line-height: 1.15;
+  }
+  #homeView .home-sub {
+    display: none !important;
+  }
+  #homeView .home-stats-row {
+    margin-top: 0 !important;
+    padding-top: 4px !important;
+    gap: 4px !important;
+  }
+  #homeView .home-stat-pill {
+    flex-direction: row !important;
+    justify-content: center;
+    align-items: baseline;
+    gap: 4px;
+    padding: 2px 4px;
+  }
+  #homeView .home-stat-pill span {
+    font-size: 9.5px;
+  }
+  #homeView .home-stat-pill strong {
+    font-size: 12.5px;
+  }
+  #homeView #ecoHomeQuickBar {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    margin-top: 0 !important;
+  }
+  #homeView #ecoHomeQuickBar > button {
+    flex: none !important;
+    padding: 4px 2px !important;
+    font-size: 9.8px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* On sub-tabs (Play/Arena/Academy/Lab/Workshop), hide Hero so active module gets full screen */
+  #homeView.is-subtab .home-hero {
+    display: none !important;
+  }
+
+  /* Compact Bottom 6-Tab Navigation */
+  #homeView .home-module-nav.evo-nav-6 {
+    position: fixed !important;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    padding: 4px 6px max(4px, env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 14px 14px 0 0;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+  }
+  #homeView .home-module-nav.evo-nav-6 .home-mod-tab {
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 2px !important;
+    font-size: 10px !important;
+    min-height: 40px;
+  }
+
+  /* Single-Screen Mobile Home Bento Cards (0px vertical scroll!) */
+  .evo-hide-sm {
+    display: none !important;
+  }
+  #modPaneHome .evo-home-grid {
+    display: flex !important;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  #modPaneHome .evo-card {
+    padding: 6px 8px !important;
+    border-radius: 11px;
+    gap: 4px !important;
+  }
+  #modPaneHome .evo-card-hero   { order: 1; }
+  #modPaneHome .evo-card-h4     { order: 2; }
+  #modPaneHome .evo-card-m3     { order: 3; }
+  #modPaneHome .evo-card-recs   { order: 4; }
+  #modPaneHome .evo-card-season { order: 5; }
+  #modPaneHome .evo-card-title {
+    font-size: 12px;
+  }
+  #modPaneHome .evo-quick-grid {
+    gap: 4px;
+  }
+  #modPaneHome .evo-quick-grid > button {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+  #modPaneHome .evo-h4-btns {
+    gap: 4px;
+  }
+  #modPaneHome .evo-h4-btns > button {
+    padding: 4px 4px;
+    font-size: 10.2px;
+  }
+  #modPaneHome .evo-m3-btns {
+    gap: 4px;
+  }
+  #modPaneHome .evo-m3-btns > button {
+    padding: 5px 4px;
+    font-size: 10.2px;
+  }
+  #modPaneHome .evo-recs-grid {
+    gap: 4px;
+  }
+  #modPaneHome .evo-rec-item {
+    padding: 5px 6px;
+    border-radius: 8px;
+  }
+  #modPaneHome .evo-rec-title {
+    font-size: 10.5px;
+  }
+  #modPaneHome .evo-card-season .evo-card-sub {
+    font-size: 10px;
+  }
+
+  /* Single-Screen Mobile Active Gameplay (#gameView) — ZERO scroll! */
+  #gameView.active {
+    gap: 4px !important;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  #gameView.active > * {
+    width: 100%;
+    max-width: var(--board-size);
+  }
+  #gameView .game-top-nav {
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #gameView .game-top-nav button,
+  #gameView .game-mode-chip {
+    padding: 3px 7px !important;
+    font-size: 10.5px !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  #gameView .header {
+    padding: 0;
+    gap: 6px;
+  }
+  #gameView .title {
+    font-size: 28px !important;
+    line-height: 1;
+  }
+  #gameView .score-box {
+    min-width: 52px !important;
+    padding: 3px 6px !important;
+  }
+  #gameView .score-label {
+    font-size: 9.5px !important;
+  }
+  #gameView .score-val {
+    font-size: 13.5px !important;
+  }
+  #gameView .milestone-prog-bar {
+    padding: 3px 7px;
+    font-size: 10.5px;
+  }
+  #gameView .toolbar {
+    gap: 4px !important;
+  }
+  #gameView .toolbar button {
+    padding: 4px 6px !important;
+    font-size: 10.8px !important;
+  }
+  #gameView .m3-hud-bar {
+    padding: 3px 7px !important;
+    margin-bottom: 0 !important;
+    font-size: 10.5px;
+  }
+  #gameView .footer-note {
+    font-size: 10px;
+    padding: 0;
+  }
+  #gameView .secret-drawer.open {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    z-index: 95;
+    max-height: 44dvh;
+    overflow-y: auto;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* Ultra-short mobile viewports (<= 700px tall, e.g., iPhone SE 375x667) */
+@media (max-width: 959px) and (max-height: 700px) {
+  :root {
+    --board-size: min(calc(100vw - 20px), calc(100dvh - 216px), 360px);
+  }
+  #homeView .home-hero {
+    padding: 5px 8px !important;
+    gap: 4px !important;
+  }
+  #homeView .home-badge {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  #homeView .home-stats-row {
+    padding-top: 2px !important;
+  }
+  #modPaneHome .evo-card {
+    padding: 5px 7px !important;
+    gap: 3px !important;
+  }
+  #modPaneHome .evo-card-season .evo-card-sub {
+    display: none;
+  }
+}
