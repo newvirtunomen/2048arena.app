@@ -118,7 +118,7 @@
         const nx = await P.apiFetch("/api/v4/nexus/leaderboard?preset=dual_conduit").then((r) => r.json()).catch(() => null);
         const nxRows = nx?.entries || [];
         document.getElementById("nxLbBody").innerHTML = nxRows.length
-          ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Cross</th></tr></thead><tbody>${nxRows.slice(0, 10).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.playerName)}</strong></td><td>${r.score}</td><td>${r.crossMerges}</td></tr>`).join("")}</tbody></table>`
+          ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Cross</th></tr></thead><tbody>${nxRows.slice(0, 10).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.name || r.playerName)}</strong></td><td>${r.score}</td><td>${r.crossMerges}</td></tr>`).join("")}</tbody></table>`
           : `<div class="share-tip">${en() ? "Be the first to post a Nexus score!" : "暂无多棋盘记录，去 play.2048arena.app 冲击首个纪录！"}</div>`;
       }
 

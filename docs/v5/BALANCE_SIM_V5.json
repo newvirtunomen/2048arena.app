@@ -1,0 +1,239 @@
+{
+  "generatedAt": "2026-12-30T08:22:23.255Z",
+  "engineVersion": "5.0.0",
+  "tactics": {
+    "sampleSize": 60,
+    "firstPlayerWins": 19,
+    "secondPlayerWins": 33,
+    "draws": 8,
+    "firstPlayerAdvantageCI": {
+      "p": 0.3654,
+      "lo": 0.248,
+      "hi": 0.5013,
+      "n": 52
+    },
+    "balancedFirstPlayer": true,
+    "turnDistribution": {
+      "n": 60,
+      "min": 36,
+      "p25": 36,
+      "median": 36,
+      "mean": 36,
+      "p75": 36,
+      "p90": 36,
+      "p95": 36,
+      "max": 36,
+      "std": 0
+    },
+    "deckSummary": {
+      "aggro": {
+        "games": 30,
+        "wins": 18,
+        "winCI": {
+          "p": 0.6,
+          "lo": 0.4232,
+          "hi": 0.7541,
+          "n": 30
+        }
+      },
+      "defense": {
+        "games": 30,
+        "wins": 12,
+        "winCI": {
+          "p": 0.4,
+          "lo": 0.2459,
+          "hi": 0.5768,
+          "n": 30
+        }
+      },
+      "control": {
+        "games": 30,
+        "wins": 7,
+        "winCI": {
+          "p": 0.2333,
+          "lo": 0.1179,
+          "hi": 0.4093,
+          "n": 30
+        }
+      },
+      "economy": {
+        "games": 30,
+        "wins": 15,
+        "winCI": {
+          "p": 0.5,
+          "lo": 0.3315,
+          "hi": 0.6685,
+          "n": 30
+        }
+      }
+    },
+    "topSkillsUsed": [
+      [
+        "off_frost_lock",
+        540
+      ],
+      [
+        "eco_energy_surge",
+        263
+      ],
+      [
+        "eco_spawn_tune",
+        117
+      ],
+      [
+        "def_purge_stone",
+        97
+      ],
+      [
+        "ht_catalyst",
+        85
+      ],
+      [
+        "def_ward_barrier",
+        84
+      ],
+      [
+        "cnt_absorb",
+        72
+      ],
+      [
+        "off_stone_drop",
+        54
+      ]
+    ]
+  },
+  "expeditionRoles": {
+    "architect": {
+      "runs": 10,
+      "node1ClearCI": {
+        "p": 0.1,
+        "lo": 0.0179,
+        "hi": 0.4042,
+        "n": 10
+      },
+      "scoreQuantiles": {
+        "n": 10,
+        "min": 143,
+        "p25": 198,
+        "median": 221.5,
+        "mean": 222.3,
+        "p75": 234,
+        "p90": 242,
+        "p95": 242,
+        "max": 337,
+        "std": 47.63
+      },
+      "passiveBonusTotal": 131
+    },
+    "alchemist": {
+      "runs": 10,
+      "node1ClearCI": {
+        "p": 0,
+        "lo": 0,
+        "hi": 0.2775,
+        "n": 10
+      },
+      "scoreQuantiles": {
+        "n": 10,
+        "min": 132,
+        "p25": 172,
+        "median": 198,
+        "mean": 187.2,
+        "p75": 204,
+        "p90": 208,
+        "p95": 208,
+        "max": 212,
+        "std": 26.88
+      },
+      "passiveBonusTotal": 0
+    },
+    "strategist": {
+      "runs": 10,
+      "node1ClearCI": {
+        "p": 0,
+        "lo": 0,
+        "hi": 0.2775,
+        "n": 10
+      },
+      "scoreQuantiles": {
+        "n": 10,
+        "min": 186,
+        "p25": 232,
+        "median": 240,
+        "mean": 239.7,
+        "p75": 246,
+        "p90": 264,
+        "p95": 264,
+        "max": 275,
+        "std": 22.28
+      },
+      "passiveBonusTotal": 0
+    },
+    "engineer": {
+      "runs": 10,
+      "node1ClearCI": {
+        "p": 0,
+        "lo": 0,
+        "hi": 0.2775,
+        "n": 10
+      },
+      "scoreQuantiles": {
+        "n": 10,
+        "min": 181,
+        "p25": 212,
+        "median": 225.5,
+        "mean": 224.3,
+        "p75": 234,
+        "p90": 246,
+        "p95": 246,
+        "max": 256,
+        "std": 20.27
+      },
+      "passiveBonusTotal": 0
+    },
+    "merchant": {
+      "runs": 10,
+      "node1ClearCI": {
+        "p": 0,
+        "lo": 0,
+        "hi": 0.2775,
+        "n": 10
+      },
+      "scoreQuantiles": {
+        "n": 10,
+        "min": 152,
+        "p25": 180,
+        "median": 190,
+        "mean": 188.4,
+        "p75": 196,
+        "p90": 208,
+        "p95": 208,
+        "max": 212,
+        "std": 18.97
+      },
+      "passiveBonusTotal": 0
+    },
+    "wanderer": {
+      "runs": 10,
+      "node1ClearCI": {
+        "p": 0,
+        "lo": 0,
+        "hi": 0.2775,
+        "n": 10
+      },
+      "scoreQuantiles": {
+        "n": 10,
+        "min": 162,
+        "p25": 215,
+        "median": 223.5,
+        "mean": 219.7,
+        "p75": 228,
+        "p90": 236,
+        "p95": 236,
+        "max": 244,
+        "std": 21.44
+      },
+      "passiveBonusTotal": 0
+    }
+  }
+}

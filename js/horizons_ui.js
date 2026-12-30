@@ -677,7 +677,9 @@
     const an = An4();
     const body = document.getElementById("analytics4ModalBody");
     if (!an || !body) return;
-    const runs = Store() && typeof Store().listRunHistory === "function" ? await Store().listRunHistory({ limit: 500 }) : [];
+    const runs = Store() && typeof Store().queryRunHistory === "function"
+      ? ((await Store().queryRunHistory({ page: 1, pageSize: 500 }).catch(() => null))?.items || [])
+      : [];
     const draw = (exclAssist = true) => {
       const prof = an.buildStrategyResearchProfile(runs, { excludeAssistAndSandbox: exclAssist });
       body.innerHTML = `

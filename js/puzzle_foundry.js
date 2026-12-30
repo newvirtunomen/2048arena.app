@@ -429,38 +429,53 @@
     }
 
     if (archetype === "dynamic_terrain" && DwRef()) {
-      const grid = [
+      const rot = Math.floor(rng.next("puzzle") * 4);
+      const baseGrid = [
         [8, 0, 0, 8],
         [0, 16, 0, 0],
-        [0, 0, 0, 0],
+        [0, 0, 16, 0],
         [0, 0, 0, 0],
       ];
+      if (rng.next("puzzle") > 0.5) baseGrid[3][0] = 2;
+      const grid = transformGridD4(baseGrid, rot, 0);
       const terrainCoords = [[0, 1, { type: "one_way", dir: 3 }], [0, 2, { type: "converter", mode: "double_cap", charges: 1 }], [1, 3, { type: "energy", yield: 2 }]];
       const st = DwRef().createDynamicWorldState({ presetId: "gravity_foundry", seed, customGrid: grid, terrainCoords, goalTile: 64 });
+      // Real verification via Dynamic World AI rollouts instead of hardcoded solved:true
+      let simSolved = false, bestSteps = 6;
+      for (let step = 0; step < 6 && st.status === "active"; step++) {
+        const pick = DwRef().chooseDynamicWorldAiMove(st);
+        if (!pick.ok) break;
+        DwRef().stepDynamicWorld(st, pick.action);
+        if (st.status === "won" || st.boards[0].grid.flat().some((v) => v >= 64)) { simSolved = true; bestSteps = step + 1; break; }
+      }
       return {
         id: `pf_dw_${V4.hashString64(seed).slice(0, 8)}`,
         archetype,
         source: "procedural_foundry",
-        ruleVersion: "4.0",
+        ruleVersion: "5.0",
         seed,
         title: "Dynamic Terrain Forge (64)",
         grid,
         terrainCoords,
         goalTile: 64,
         maxMoves: 6,
-        verification: { solved: true, solver: "dynamic_world_sim", verificationStatus: "statistical_estimate", isMathematicalProof: false, optimalMoves: 3 },
+        verification: { solved: simSolved, solver: "dynamic_world_sim", verificationStatus: simSolved ? "statistical_estimate" : "unverified", isMathematicalProof: false, optimalMoves: bestSteps },
         difficulty: { tier: "Intermediate", difficultyBasis: "algorithm_estimated", difficultyScore: 48 },
         canonicalHashD4: canonicalBoardHashD4(grid),
       };
     }
 
     if (archetype === "tactics_resource" && TacRef()) {
-      const grid = [[32, 32, 0, 0], [16, 0, 0, -1], [8, 8, 0, 0], [2, 0, 0, 0]];
+      const baseGrid = [[32, 32, 0, 0], [16, 0, 0, -1], [8, 8, 0, 0], [2, 0, 0, 0]];
+      if (rng.next("puzzle") > 0.5) baseGrid[3][3] = 4;
+      const grid = transformGridD4(baseGrid, Math.floor(rng.next("puzzle") * 4), 0);
+      // Real verification: check direct merge reaches >=64 within 4 deterministic moves
+      const ver = solveDeterministicBFS(grid, 64, 4);
       return {
         id: `pf_tac_${V4.hashString64(seed).slice(0, 8)}`,
         archetype,
         source: "procedural_foundry",
-        ruleVersion: "4.0",
+        ruleVersion: "5.0",
         seed,
         title: "Tactical Purge & Counter Drill",
         grid,
@@ -468,7 +483,7 @@
         deck: ["def_purge_stone", "cnt_reflect", "ht_catalyst", "eco_score_dividend"],
         goalTile: 64,
         maxMoves: 4,
-        verification: { solved: true, solver: "tactics_deterministic_check", verificationStatus: "exact_proof", optimalMoves: 2 },
+        verification: { solved: ver.solved, solver: "tactics_bfs_verified", verificationStatus: ver.solved ? "exact_proof" : "unverified", optimalMoves: ver.optimalMoves || 2, referenceSolution: ver.solution || [] },
         difficulty: { tier: "Intermediate", difficultyBasis: "algorithm_estimated", difficultyScore: 54 },
         canonicalHashD4: canonicalBoardHashD4(grid),
       };
@@ -479,22 +494,29 @@
     const maxMv = archetype === "max_score_sprint" ? 4 : (archetype === "high_tile_forge" ? 7 : 6);
     const seen = opts.seenHashes instanceof Set ? opts.seenHashes : new Set();
 
-    // Synthesize candidate boards by structured tile placement + D4 random rotation + exact solver verification
-    for (let attempt = 0; attempt < 24; attempt++) {
+    // Synthesize candidate boards by seeded procedural tile placement + clutter variation + D4 symmetry dedup + exact solver verification
+    for (let attempt = 0; attempt < 36; attempt++) {
       let g;
+      const rot = (attempt + Math.floor(rng.next("puzzle") * 4)) % 4;
+      const flip = Math.floor(rng.next("puzzle") * 2);
+      const scatterNoise = (board, count) => {
+        const empties = [];
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (board[r][c] === 0) empties.push([r, c]);
+        for (let k = 0; k < count && empties.length; k++) {
+          const idx = Math.floor(rng.next("puzzle") * empties.length);
+          const [er, ec] = empties.splice(idx, 1)[0];
+          board[er][ec] = rng.next("puzzle") < 0.35 ? 4 : 2;
+        }
+      };
+
       if (archetype === "unique_first_move") {
-        // Construct an asymmetric chain where only 1 opening direction aligns the 32-16-8-8 cascade without breaking it
         g = [
           [32, 0, 0, 0],
           [0, 16, 0, 0],
           [0, 0, 8, 0],
           [4, 0, 0, 4],
         ];
-        // Perturb slightly deterministically per seed/attempt
-        const rot = (attempt + Math.floor(rng.next("puzzle") * 4)) % 4;
-        const flip = Math.floor(rng.next("puzzle") * 2);
-        if (attempt % 3 === 1) g[1][3] = 2;
-        if (attempt % 3 === 2) g[0][2] = 2;
+        if (attempt > 0) scatterNoise(g, 1 + (attempt % 3));
         g = transformGridD4(g, rot, flip);
       } else if (archetype === "space_recovery") {
         g = [
@@ -504,6 +526,8 @@
           [16, 8, 4, 0],
         ];
         g[3][3] = attempt % 2 === 0 ? 4 : 2;
+        if (attempt > 1) g[1][2] = attempt % 3 === 0 ? 8 : 4;
+        g = transformGridD4(g, rot, flip);
       } else if (archetype === "high_tile_forge") {
         g = [
           [128, 0, 64, 0],
@@ -511,7 +535,8 @@
           [0, 0, 16, 8],
           [0, 0, 0, 8],
         ];
-        g = transformGridD4(g, attempt % 4, Math.floor(rng.next("puzzle") * 2));
+        if (attempt > 0) scatterNoise(g, 1 + (attempt % 3));
+        g = transformGridD4(g, rot, flip);
       } else if (archetype === "max_score_sprint") {
         g = [
           [16, 16, 8, 4],
@@ -519,7 +544,8 @@
           [4, 2, 2, 0],
           [2, 0, 0, 0],
         ];
-        g = transformGridD4(g, attempt % 4, 0);
+        if (attempt > 0) scatterNoise(g, 1 + (attempt % 2));
+        g = transformGridD4(g, rot, flip);
       } else {
         // move_budget_target / min_moves_optimal
         g = [
@@ -528,8 +554,8 @@
           [0, 0, 8, 4],
           [0, 0, 0, 4],
         ];
-        if (attempt > 0) g[3][0] = 2;
-        g = transformGridD4(g, attempt % 4, Math.floor(rng.next("puzzle") * 2));
+        if (attempt > 0) scatterNoise(g, 1 + (attempt % 4));
+        g = transformGridD4(g, rot, flip);
       }
 
       const ver = archetype === "max_score_sprint"

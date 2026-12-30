@@ -689,7 +689,9 @@
         const rs = rsSel ? rsSel.value : "classic_4x4";
         const r = await B()?.apiFetch?.(`/api/glicko/profile?name=${encodeURIComponent(uname)}&ruleset=${encodeURIComponent(rs)}`).then((x) => x.json()).catch(() => null);
         if (r && r.ok && r.profile) {
-          out.innerHTML = `[${esc(rs)}] Rating <strong>${Math.round(r.profile.rating)}</strong> ± ${Math.round(r.profile.rd)} · Tier <strong>${esc(r.profile.tier)}</strong> · Peak ${Math.round(r.profile.peakRating)} · Top ${r.profile.percentile ?? 50}%`;
+          const tierName = (r.profile.tier && typeof r.profile.tier === "object") ? (r.profile.tier.name || r.profile.tier.id || "Unranked") : (r.profile.tier || "Unranked");
+          const pct = r.profile.seasonPercentile ?? r.profile.percentile ?? 50;
+          out.innerHTML = `[${esc(rs)}] Rating <strong>${Math.round(r.profile.rating)}</strong> ± ${Math.round(r.profile.rd)} · Tier <strong>${esc(tierName)}</strong> · Peak ${Math.round(r.profile.peakRating)} · Top ${pct}%`;
         }
       };
       if (rsSel) rsSel.onchange = loadRsProfile;

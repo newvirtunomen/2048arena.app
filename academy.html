@@ -116,26 +116,74 @@
       }
 
       function renderLessons() {
-        const lessons = Tr?.LESSONS || [];
-        const endgames = Tr?.ENDGAME_PUZZLES || [];
+        const lessons = Tr?.STRATEGY_CURRICULUM || Tr?.LESSONS || [];
+        const endgames = Tr?.TIERED_ENDGAMES || Tr?.ENDGAME_PUZZLES || [];
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head"><h2>📚 ${en() ? `Interactive Strategy Lessons (${lessons.length})` : `交互式策略课程（${lessons.length} 课）`}</h2></div>
             <div class="portal-card-grid">
               ${lessons.map((l, i) => `<div class="portal-mini-card">
-                <strong>${i + 1}. ${esc(en() ? (l.titleEn || l.title) : (l.titleZh || l.title))}</strong>
-                <div style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? (l.summaryEn || l.goalEn || "") : (l.summaryZh || l.goalZh || ""))}</div>
+                <div>
+                  <strong>${i + 1}. ${esc(en() ? (l.titleEn || l.title || l.id) : (l.titleZh || l.title || l.id))}</strong>
+                  <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">${esc(en() ? (l.conceptEn || l.summaryEn || l.goalEn || "") : (l.conceptZh || l.summaryZh || l.goalZh || ""))}</div>
+                </div>
+                ${Array.isArray(l.board) ? `<button class="btn" type="button" data-ac-lesson="${esc(l.id)}" style="padding:4px 8px;font-size:11px;">▶ ${en() ? "Practice Board" : "载入实战棋盘"}</button>` : ""}
               </div>`).join("")}
             </div>
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>♟ ${en() ? `Verified Endgames (${endgames.length})` : `精选残局题库（${endgames.length} 题）`}</h2></div>
-            ${endgames.slice(0, 12).map((eg) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
+            ${endgames.map((eg) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
               <span><strong>${esc(en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id))}</strong> (${eg.targetTile || eg.goalTile})</span>
-              <span class="lb-mode-tag">${eg.deterministic ? "BFS Exact" : "Stochastic"}</span>
+              <span style="display:flex;gap:4px;align-items:center;">
+                <span class="lb-mode-tag">${eg.deterministic ? "BFS Exact" : "Stochastic"}</span>
+                <button class="btn-sec" type="button" data-ac-eg="${esc(eg.id)}" style="padding:3px 7px;font-size:10.5px;">▶ ${en() ? "Solve" : "挑战"}</button>
+              </span>
             </div>`).join("")}
           </aside>
         </div>`;
+        main.querySelectorAll("[data-ac-lesson]").forEach((btn) => {
+          btn.onclick = () => {
+            const l = lessons.find((x) => x.id === btn.getAttribute("data-ac-lesson"));
+            if (!l || !Array.isArray(l.board)) return;
+            puzzle = {
+              id: l.id,
+              archetype: "lesson_practice",
+              title: en() ? (l.titleEn || l.id) : (l.titleZh || l.id),
+              grid: l.board.map((r) => r.slice()),
+              goalTile: l.targetTile || 64,
+              maxMoves: l.maxMoves || 8,
+              verification: { solved: true, verificationStatus: "lesson_drill", solver: "curriculum" },
+              difficulty: { tier: l.level || "Curriculum", difficultyBasis: "curated" },
+              canonicalHashD4: Pf.canonicalBoardHashD4(l.board),
+            };
+            playGrid = puzzle.grid.map((r) => r.slice());
+            movesLeft = puzzle.maxMoves;
+            tab = "foundry";
+            render();
+          };
+        });
+        main.querySelectorAll("[data-ac-eg]").forEach((btn) => {
+          btn.onclick = () => {
+            const eg = endgames.find((x) => x.id === btn.getAttribute("data-ac-eg"));
+            if (!eg || !Array.isArray(eg.board)) return;
+            puzzle = {
+              id: eg.id,
+              archetype: "curated_endgame",
+              title: en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id),
+              grid: eg.board.map((r) => r.slice()),
+              goalTile: eg.targetTile || eg.goalTile || 64,
+              maxMoves: eg.maxMoves || 10,
+              verification: { solved: true, verificationStatus: eg.deterministic ? "exact_proof" : "statistical_estimate", solver: eg.deterministic ? "bfs" : "mc", referenceSolution: eg.referenceSolution || [] },
+              difficulty: { tier: eg.tier || "Verified", difficultyBasis: "curated" },
+              canonicalHashD4: Pf.canonicalBoardHashD4(eg.board),
+            };
+            playGrid = puzzle.grid.map((r) => r.slice());
+            movesLeft = puzzle.maxMoves;
+            tab = "foundry";
+            render();
+          };
+        });
       }
 
       function render() {

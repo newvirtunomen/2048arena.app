@@ -266,8 +266,12 @@
         archCounts[r.archetype] = (archCounts[r.archetype] || 0) + 1;
       }
     }
-    const minSecondary = run.roleId === "wanderer" ? 1 : 1;
-    return CROSS_ARCHETYPE_SETS.filter((s) => (archCounts[s.req[0]] || 0) >= 1 && (archCounts[s.req[1]] || 0) >= minSecondary);
+    const distinctArchs = Object.keys(archCounts).length;
+    return CROSS_ARCHETYPE_SETS.filter((s) => {
+      if ((archCounts[s.req[0]] || 0) >= 1 && (archCounts[s.req[1]] || 0) >= 1) return true;
+      // Wanderer passive: any 2 distinct archetypes unlock the first set containing either archetype
+      return run.roleId === "wanderer" && distinctArchs >= 2 && ((archCounts[s.req[0]] || 0) >= 1 || (archCounts[s.req[1]] || 0) >= 1);
+    });
   }
 
   function upgradeOwnedRelic(run, relicId, opts = {}) {
@@ -328,12 +332,23 @@
 
     let effect = {};
     if (sk.id === "act_blueprint_swap") {
-      // Clear single smallest clutter tile <=4 to restore spatial lane (never empties board)
-      let pick = null, minV = 5;
+      // Swap highest tile into corner [0][0] if displaced; otherwise clear smallest clutter tile <=4
+      let maxV = 0, maxPos = null;
       for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-        if (enc.grid[r][c] > 0 && enc.grid[r][c] < minV) { minV = enc.grid[r][c]; pick = [r, c]; }
+        if (enc.grid[r][c] > maxV) { maxV = enc.grid[r][c]; maxPos = [r, c]; }
       }
-      if (pick) { enc.grid[pick[0]][pick[1]] = 0; effect = { cleared: pick, val: minV }; }
+      if (maxPos && (maxPos[0] !== 0 || maxPos[1] !== 0)) {
+        const tmp = enc.grid[0][0];
+        enc.grid[0][0] = enc.grid[maxPos[0]][maxPos[1]];
+        enc.grid[maxPos[0]][maxPos[1]] = tmp;
+        effect = { swappedToCorner: [0, 0], from: maxPos, val: maxV };
+      } else {
+        let pick = null, minV = 5;
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+          if (enc.grid[r][c] > 0 && enc.grid[r][c] < minV) { minV = enc.grid[r][c]; pick = [r, c]; }
+        }
+        if (pick) { enc.grid[pick[0]][pick[1]] = 0; effect = { cleared: pick, val: minV }; }
+      }
     } else if (sk.id === "act_transmute") {
       run.gold -= 15;
       let pick = null, minV = 17;
@@ -430,43 +445,107 @@
     const res = Exp3.stepExpeditionMove(run, dir);
     if (!res.moved) return res;
 
-    // Tick active skill cooldown & Engineer dynamo passive
+    // Tick active skill cooldown & apply ALL 6 role passives (bounded, deterministic)
     if (run.skillCooldown > 0) run.skillCooldown--;
+    const sets = getActiveCrossArchetypeSets(run);
+    const deltaScore = Math.max(0, enc.score - preScore);
+    const maxT = Eng.getGridMaxTile(enc.grid);
+    const maxInCorner = enc.grid[0][0] === maxT || enc.grid[0][3] === maxT || enc.grid[3][0] === maxT || enc.grid[3][3] === maxT;
+    let roleBonus = 0;
+    let setBonus = 0;
+    let evoBonus = 0;
+    let lv2Bonus = 0;
+
     if (run.roleId === "engineer" && enc.moves > 0 && enc.moves % 5 === 0) {
       run.energy += 1;
       run.telemetry.energySources.relics += 1;
+    } else if (run.roleId === "architect" && preEmpties >= 6 && deltaScore > 0) {
+      roleBonus = Math.round(deltaScore * 0.1);
+    } else if (run.roleId === "alchemist" && deltaScore > 0) {
+      enc.v4AlchMerges = (enc.v4AlchMerges || 0) + 1;
+      if (enc.v4AlchMerges % 4 === 0) { run.gold += 3; }
+    } else if (run.roleId === "strategist" && maxInCorner && deltaScore >= 16 && (enc.v4StratRec || 0) < 2) {
+      enc.v4StratRec = (enc.v4StratRec || 0) + 1;
+      enc.maxMoves += 1;
+    } else if (run.roleId === "merchant" && deltaScore >= 32 && (enc.v4MerchGold || 0) < 12) {
+      const addG = Math.min(3, 12 - (enc.v4MerchGold || 0));
+      enc.v4MerchGold = (enc.v4MerchGold || 0) + addG;
+      run.gold += addG;
+    } else if (run.roleId === "wanderer" && sets.length >= 2 && deltaScore > 0) {
+      roleBonus = Math.round(deltaScore * 0.12);
     }
 
-    // Apply v4 Adaptive Pivot score boost & cross-archetype set bonuses (bounded!)
-    const sets = getActiveCrossArchetypeSets(run);
-    const deltaScore = Math.max(0, enc.score - preScore);
+    // Apply v4 Adaptive Pivot score boost
     if (enc.v4NextScoreBoost && deltaScore > 0) {
-      const bonus = Math.round(deltaScore * enc.v4NextScoreBoost);
-      enc.score += bonus;
-      run.totalScore += bonus;
+      roleBonus += Math.round(deltaScore * enc.v4NextScoreBoost);
       enc.v4NextScoreBoost = 0;
     }
+
+    // Apply ALL 4 cross-archetype set bonuses (strictly bounded)
     if (sets.some((s) => s.id === "set_harmonic_flow") && preEmpties >= 5 && deltaScore >= 16 && (enc.v4HarmonicCnt || 0) < 3) {
       enc.v4HarmonicCnt = (enc.v4HarmonicCnt || 0) + 1;
       run.energy += 1;
       run.telemetry.energySources.relics += 1;
     }
+    if (sets.some((s) => s.id === "set_gilded_forge") && deltaScore >= 64 && (enc.v4GildedCnt || 0) < 3) {
+      enc.v4GildedCnt = (enc.v4GildedCnt || 0) + 1;
+      run.gold += 5;
+    }
+    if (sets.some((s) => s.id === "set_chaos_tactician") && preEmpties <= 4 && deltaScore > 0) {
+      setBonus += Math.round(deltaScore * 0.2);
+    }
+    if (sets.some((s) => s.id === "set_monolith_anchor") && maxInCorner && deltaScore > 0) {
+      setBonus += Math.round(deltaScore * 0.15);
+    }
 
-    // Track evolution milestones & causal telemetry
+    // Apply Lv.2 upgraded relic multiplier (+8% per Lv.2 relic, hard-capped +24%)
+    const lv2Relics = (run.relics || []).filter((rid) => (run.relicLevels[rid] || 1) >= 2);
+    if (lv2Relics.length > 0 && deltaScore > 0) {
+      const capRate = Math.min(0.24, lv2Relics.length * 0.08);
+      lv2Bonus = Math.round(deltaScore * capRate);
+      for (const rid of lv2Relics) {
+        run.telemetry.relicTriggers[rid] = (run.telemetry.relicTriggers[rid] || 0) + 1;
+        run.telemetry.relicScoreContrib[rid] = (run.telemetry.relicScoreContrib[rid] || 0) + Math.round(lv2Bonus / lv2Relics.length);
+      }
+    }
+
+    // Apply evolved relic bonuses (+10% per evolved relic, hard-capped +30%)
+    if (run.evolvedRelics.length > 0 && deltaScore > 0) {
+      const evoRate = Math.min(0.30, run.evolvedRelics.length * 0.10);
+      evoBonus = Math.round(deltaScore * evoRate);
+      for (const eid of run.evolvedRelics) {
+        run.telemetry.relicTriggers[eid] = (run.telemetry.relicTriggers[eid] || 0) + 1;
+        run.telemetry.relicScoreContrib[eid] = (run.telemetry.relicScoreContrib[eid] || 0) + Math.round(evoBonus / run.evolvedRelics.length);
+      }
+    }
+
+    // Apply Endless Mode modifiers (tight tempo once per encounter)
+    if (run.endlessLoop > 0 && !enc.v4EndlessApplied) {
+      enc.v4EndlessApplied = true;
+      for (const mod of run.endlessModifiers || []) {
+        if (mod.moveDelta) enc.maxMoves = Math.max(12, enc.maxMoves + mod.moveDelta);
+      }
+    }
+
+    const totalExtraScore = roleBonus + setBonus + lv2Bonus + evoBonus;
+    if (totalExtraScore > 0) {
+      enc.score += totalExtraScore;
+      run.totalScore += totalExtraScore;
+    }
+
+    // Track evolution milestones & causal telemetry (attributing ONLY actual bonus deltas, never fake equal division!)
     if (deltaScore >= 16) run.evolutionProgress.multiMerges++;
     if (dir === 2 && deltaScore > 0) run.evolutionProgress.westMerges++;
     if (preEmpties <= 4 && deltaScore > 0) run.evolutionProgress.lowSpaceMerges++;
-    const maxT = Eng.getGridMaxTile(enc.grid);
     if (maxT >= 128 && !enc.v4Counted128) { enc.v4Counted128 = true; run.evolutionProgress.forged128Count++; }
-    if (enc.grid[0][0] === maxT || enc.grid[0][3] === maxT || enc.grid[3][0] === maxT || enc.grid[3][3] === maxT) {
-      run.evolutionProgress.cornerMoves++;
-    }
+    if (maxInCorner) run.evolutionProgress.cornerMoves++;
     const enDelta = Math.max(0, run.energy - preEnergy);
     if (enDelta > 0) run.telemetry.energySources.merges += enDelta;
-    for (const rid of run.relics) {
-      run.telemetry.relicTriggers[rid] = (run.telemetry.relicTriggers[rid] || 0) + (deltaScore > 0 ? 1 : 0);
-      if (deltaScore > 0) run.telemetry.relicScoreContrib[rid] = (run.telemetry.relicScoreContrib[rid] || 0) + Math.round(deltaScore / Math.max(1, run.relics.length));
-    }
+    run.telemetry.causalBreakdown = run.telemetry.causalBreakdown || { roleBonus: 0, setBonus: 0, lv2Bonus: 0, evoBonus: 0 };
+    run.telemetry.causalBreakdown.roleBonus += roleBonus;
+    run.telemetry.causalBreakdown.setBonus += setBonus;
+    run.telemetry.causalBreakdown.lv2Bonus += lv2Bonus;
+    run.telemetry.causalBreakdown.evoBonus += evoBonus;
     const gDelta = Math.max(0, run.gold - preGold);
     if (gDelta > 0 && run.relics.length) {
       run.telemetry.relicGoldContrib[run.relics[0]] = (run.telemetry.relicGoldContrib[run.relics[0]] || 0) + gDelta;
@@ -474,6 +553,7 @@
     const evolved = checkAndTriggerRelicEvolutions(run);
     res.evolvedRelics = evolved;
     res.activeSets = sets.map((s) => s.id);
+    res.v4Bonuses = { roleBonus, setBonus, lv2Bonus, evoBonus };
     return res;
   }
 
