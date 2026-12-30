@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AI Research Lab & Analytics 4.0 — 2048 Arena (lab.2048arena.app)</title>
+  <meta name="description" content="2048 Arena AI Lab 4.0: In-Browser N-Tuple TD/TC Training Studio, Held-Out Evolution Lab, Safe Model Registry, Generalized AI & Analytics 4.0." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/app.css?v=410" />
+  <link rel="stylesheet" href="/css/portal.css?v=410" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="labPortalMain"></main>
+  </div>
+
+  <script src="/js/core.js?v=410"></script>
+  <script src="/js/engine.js?v=410"></script>
+  <script src="/js/engine_v4.js?v=410"></script>
+  <script src="/js/storage_idb.js?v=410"></script>
+  <script src="/js/ai.js?v=410"></script>
+  <script src="/js/ntuple.js?v=410"></script>
+  <script src="/js/ai_lab_v3.js?v=410"></script>
+  <script src="/js/ai_lab_v4.js?v=410"></script>
+  <script src="/js/analytics_v4.js?v=410"></script>
+  <script src="/js/portal_nav.js?v=410"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const L4 = window.Game2048AILabV4;
+      const An4 = window.Game2048AnalyticsV4;
+      const Store = window.Game2048Storage;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("labPortalMain");
+
+      let tab = new URLSearchParams(location.search).get("tab") || "train";
+      let trainSess = null;
+      const registry = L4.createModelRegistry();
+
+      function renderTrain() {
+        const s = trainSess;
+        const models = registry.listModels();
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head"><h2>🧠 ${en() ? "N-Tuple RL Training Studio" : "N-Tuple 强化学习训练台"}</h2><span class="lb-mode-tag">${s ? esc(s.status) : "IDLE"}</span></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+              <label>Arch <select id="lArch" class="theme-select" style="padding:4px;"><option value="light_4x4">Light 4×4</option><option value="standard_6x4">Standard 6×4</option></select></label>
+              <label>Algo <select id="lAlgo" class="theme-select" style="padding:4px;"><option value="tc">Temporal Coherence</option><option value="td_lambda">TD(λ)</option><option value="td0">TD(0)</option></select></label>
+              <label>Schedule <select id="lSched" class="theme-select" style="padding:4px;"><option value="cosine_anneal">Cosine</option><option value="linear_decay">Linear</option><option value="constant">Constant</option></select></label>
+              <label>Episodes <input id="lEps" class="lb-input" type="number" min="4" max="200" value="12" style="width:60px;padding:4px;" /></label>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn" id="lStart" type="button">▶ ${en() ? "Train Batch (+6)" : "训练一批 (+6 局)"}</button>
+              <button class="btn-sec" id="lPause" type="button">⏸ ${en() ? "Pause" : "暂停"}</button>
+              <button class="btn-sec" id="lCancel" type="button">✖ ${en() ? "Cancel & Free RAM" : "取消并释放内存"}</button>
+              <button class="btn-sec" id="lReg" type="button">💾 ${en() ? "Register Model" : "存入安全模型库"}</button>
+            </div>
+            <div id="lTrainOut" class="share-tip" style="text-align:left;">${s ? `Episodes: ${s.completedEpisodes}/${s.config.totalEpisodes} · Elapsed: ${s.elapsedMs}ms · Last Validation Avg: ${s.history.slice(-1)[0]?.valAvg ?? "pending"}` : (en() ? "Zero background training runs without your explicit click." : "绝不静默后台训练，点击「训练一批」后在浏览器安全执行。")}</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>📦 ${en() ? `Safe Model Registry (${models.length})` : `安全模型注册表（${models.length}）`}</h2><span class="lb-mode-tag">Zero-Code Hash</span></div>
+            ${models.map((m) => `<div class="portal-mini-card">
+              <strong>${esc(m.name)} (v${m.version})</strong>
+              <div style="font-size:10.5px;color:var(--text-muted);">${esc(m.arch)} / ${esc(m.algorithm)} · ${m.episodes} eps · <code>${esc(m.modelHash)}</code></div>
+            </div>`).join("") || `<div class="share-tip">${en() ? "Train & register a checkpoint on the left." : "在左侧完成一批训练后点击「存入安全模型库」。"}</div>`}
+          </aside>
+        </div>`;
+        document.getElementById("lStart").onclick = () => {
+          if (!trainSess || trainSess.status === "cancelled" || trainSess.status === "completed") {
+            trainSess = L4.createTrainingSession({ arch: document.getElementById("lArch").value, algorithm: document.getElementById("lAlgo").value, lrSchedule: document.getElementById("lSched").value, episodes: Number(document.getElementById("lEps").value || 12) });
+          } else if (trainSess.status === "paused") L4.resumeTrainingSession(trainSess);
+          L4.stepTrainingSession(trainSess, 6);
+          render();
+        };
+        document.getElementById("lPause").onclick = () => { if (trainSess) L4.pauseTrainingSession(trainSess); render(); };
+        document.getElementById("lCancel").onclick = () => { if (trainSess) L4.cancelTrainingSession(trainSess); render(); };
+        document.getElementById("lReg").onclick = () => {
+          if (!trainSess || !trainSess.net) return;
+          const res = registry.registerFromSession(trainSess);
+          render();
+          document.getElementById("lTrainOut").textContent = res.ok ? `Registered ${res.model.name} (hash ${res.model.modelHash})` : res.error;
+        };
+      }
+
+      function renderEvo() {
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🧬 ${en() ? "Evolution Lab · Strict Held-Out Validation" : "进化实验室 · 严格留出验证"}</h2>
+              <div style="display:flex;gap:5px;">
+                <select id="eMeth" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
+                  <option value="genetic">Genetic Algorithm</option>
+                  <option value="bayesian_surrogate">Bayesian UCB Surrogate</option>
+                  <option value="grid_search">Grid Search</option>
+                  <option value="random_search">Random Search</option>
+                </select>
+                <button class="btn" id="eRun" type="button" style="padding:4px 10px;font-size:11.5px;">🧬 ${en() ? "Run Experiment" : "运行进化实验"}</button>
+              </div>
+            </div>
+            <div id="eOut" class="share-tip" style="text-align:left;">${en() ? "Champion weights are strictly evaluated on a disjoint held-out validation seed set." : "优胜个体严格在独立留出验证种子集上评测，杜绝训练集过拟合。"}</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🧭 ${en() ? "Generalized AI Capability Matrix" : "通用多模式 AI 能力矩阵"}</h2></div>
+            ${L4.GENERALIZED_AI_CAPABILITIES.map((c) => `<div style="padding:6px 8px;border-radius:9px;background:var(--bg-subtle);border:1px solid var(--border);font-size:11px;">
+              <strong>${esc(c.id)}</strong> · Modes: ${esc(c.modes.join(", "))}<br/>Terrains: ${c.terrains ? "✓" : "✕"} · MultiBoard: ${c.multiBoard ? "✓" : "✕"} · Adversarial: ${c.adversarial ? "✓" : "✕"}
+            </div>`).join("")}
+          </aside>
+        </div>`;
+        document.getElementById("eRun").onclick = () => {
+          const r = L4.runEvolutionExperiment({ method: document.getElementById("eMeth").value, candidates: 4, trainGames: 2, valGames: 2, maxMoves: 45 });
+          const rep = L4.generateResearchReport({ hypothesis: `${r.method} held-out optimization`, sampleSize: r.totalCandidatesEvaluated, metrics: r.champion.validation, seed: r.seed });
+          document.getElementById("eOut").innerHTML = `<strong>${esc(r.method)}</strong> · Held-Out Validation Avg: <strong>${r.champion.validation.avgScore}</strong> · Train/Test Isolated: <strong>${r.trainTestIsolated}</strong><pre style="white-space:pre-wrap;font-size:10.5px;margin-top:8px;">${esc(rep.markdown)}</pre>`;
+        };
+      }
+
+      async function renderAnalytics() {
+        const runs = Store && typeof Store.listRunHistory === "function" ? await Store.listRunHistory({ limit: 500 }) : [];
+        let excl = true;
+        const draw = () => {
+          const prof = An4.buildStrategyResearchProfile(runs, { excludeAssistAndSandbox: excl });
+          main.innerHTML = `<section class="portal-panel" style="flex:1;">
+            <div class="portal-panel-head">
+              <h2>🔬 ${en() ? "Analytics 4.0 · Personal Strategy Research Workbench" : "Analytics 4.0 · 个人策略研究工作台"}</h2>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <label style="font-size:11.5px;"><input type="checkbox" id="aExcl" ${excl ? "checked" : ""} /> ${en() ? "Exclude Assist/Sandbox" : "排除辅助与沙盒"}</label>
+                <button class="btn-sec" id="aCsv" type="button" style="padding:4px 9px;font-size:11px;">⬇ CSV</button>
+                <button class="btn-sec" id="aJson" type="button" style="padding:4px 9px;font-size:11px;">⬇ JSON</button>
+              </div>
+            </div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Sample n=<strong>${prof.sampleSize}</strong></span>
+              <span class="portal-kpi">Mean <strong>${prof.scoreStats.mean}</strong> (95% CI: ${prof.scoreStats.ci95Low}–${prof.scoreStats.ci95High})</span>
+              <span class="portal-kpi">Median P50: <strong>${prof.quantiles.p50}</strong> · P90: <strong>${prof.quantiles.p90}</strong></span>
+              <span class="portal-kpi">Trend Δ: <strong>${prof.growthTrend.delta >= 0 ? "+" : ""}${prof.growthTrend.delta}</strong></span>
+            </div>
+            <div class="h4-novice-tip">${esc(prof.uncertaintyNote)}</div>
+          </section>`;
+          document.getElementById("aExcl").onchange = (e) => { excl = e.target.checked; draw(); };
+          document.getElementById("aCsv").onclick = () => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([An4.exportAnalyticsCsv(runs, { excludeAssistAndSandbox: excl })], { type: "text/csv" }));
+            a.download = "2048-arena-analytics-v4.csv"; a.click();
+          };
+          document.getElementById("aJson").onclick = () => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([An4.exportAnalyticsJson(runs, { excludeAssistAndSandbox: excl })], { type: "application/json" }));
+            a.download = "2048-arena-analytics-v4.json"; a.click();
+          };
+        };
+        draw();
+      }
+
+      function render() {
+        if (tab === "evo") renderEvo();
+        else if (tab === "analytics") renderAnalytics();
+        else renderTrain();
+      }
+
+      P.mountPortalShell({
+        active: "lab",
+        activeTab: tab,
+        tabs: [
+          { id: "train", zh: "🧠 训练台 & 模型库", en: "🧠 Training & Registry" },
+          { id: "evo", zh: "🧬 进化实验 & AI 矩阵", en: "🧬 Evolution & AI Matrix" },
+          { id: "analytics", zh: "🔬 Analytics 4.0", en: "🔬 Analytics 4.0" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

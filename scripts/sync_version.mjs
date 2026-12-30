@@ -88,8 +88,10 @@ patchFile("index.html", (s) =>
     .replace(/\?v=\d{3}/g, `?v=${v.assetRev}`)
 );
 
-// 6. embed.html
-patchFile("embed.html", (s) => s.replace(/\?v=\d{3}/g, `?v=${v.assetRev}`));
+// 6. embed.html & dedicated multi-subdomain portal HTML pages
+for (const htmlFile of ["embed.html", "play.html", "arena.html", "academy.html", "lab.html", "workshop.html"]) {
+  patchFile(htmlFile, (s) => s.replace(/\?v=\d{3}/g, `?v=${v.assetRev}`));
+}
 
 // 7. js/ai_worker.js
 patchFile("js/ai_worker.js", (s) => s.replace(/\?v=\d{3}/g, `?v=${v.assetRev}`));

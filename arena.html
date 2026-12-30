@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Competitive Arena & Tournaments — 2048 Arena (arena.2048arena.app)</title>
+  <meta name="description" content="2048 Arena Competitive Hub: Global Leaderboards, 8-Format Tournaments, Glicko-2 Ladder, Delayed Non-Spoiling Spectator & Fairness Research." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/app.css?v=410" />
+  <link rel="stylesheet" href="/css/portal.css?v=410" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="arenaPortalMain"></main>
+  </div>
+
+  <script src="/js/core.js?v=410"></script>
+  <script src="/js/engine_v4.js?v=410"></script>
+  <script src="/js/arena_v4.js?v=410"></script>
+  <script src="/js/portal_nav.js?v=410"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const A4 = window.Game2048ArenaV4;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("arenaPortalMain");
+
+      let tab = new URLSearchParams(location.search).get("tab") || "tournaments";
+      let tourn = A4.createTournament({ title: "Strategic Horizons Swiss Open", format: "swiss", totalRounds: 2 });
+      ["Alpha", "Beta", "Gamma", "Delta"].forEach((nm) => A4.registerParticipant(tourn, { id: nm.toLowerCase(), name: nm }));
+
+      async function renderTournaments() {
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🏆 ${en() ? "8-Format Auditable Tournament Engine" : "八大赛事引擎（可恢复状态机）"}</h2>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <select id="tFmt" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
+                  ${A4.TOURNAMENT_FORMATS.map((f) => `<option value="${f}" ${f === tourn.format ? "selected" : ""}>${esc(f)}</option>`).join("")}
+                </select>
+                <button class="btn" id="tRound" type="button" style="padding:4px 10px;font-size:11px;">▶ ${en() ? "Run Round" : "推进轮次"}</button>
+                <button class="btn-sec" id="tSettle" type="button" style="padding:4px 10px;font-size:11px;">🏅 ${en() ? "Settle & Audit" : "结算审计"}</button>
+              </div>
+            </div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Format <strong>${esc(tourn.format)}</strong></span>
+              <span class="portal-kpi">Status <strong>${esc(tourn.status)}</strong></span>
+              <span class="portal-kpi">Round <strong>${tourn.currentRound}/${tourn.totalRounds}</strong></span>
+              ${tourn.auditDigest ? `<span class="portal-kpi">Audit <code>${esc(tourn.auditDigest)}</code></span>` : ""}
+            </div>
+            <table class="portal-table">
+              <thead><tr><th>#</th><th>${en() ? "Player" : "选手"}</th><th>${en() ? "Points" : "积分"}</th><th>Buchholz</th></tr></thead>
+              <tbody>
+                ${(tourn.standings.length ? tourn.standings : tourn.participants.map((p, i) => ({ rank: i + 1, name: p.name, points: 0, buchholz: 0 }))).map((s) => `
+                  <tr><td>#${s.rank}</td><td><strong>${esc(s.name)}</strong></td><td>${s.points}</td><td>${s.buchholz}</td></tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🌐 ${en() ? "Server Saved Tournaments" : "云端公开赛事档案"}</h2></div>
+            <div id="srvTournList" class="share-tip" style="text-align:left;">Loading...</div>
+            <a class="btn" href="${esc(P.portalUrl("play", "studio=tactics"))}" style="text-align:center;text-decoration:none;">⚔ ${en() ? "Enter Tactics Ranked Duel" : "前往 Tactics 战术排位"}</a>
+          </aside>
+        </div>`;
+        document.getElementById("tFmt").onchange = (e) => {
+          tourn = A4.createTournament({ title: `Arena 4.0 (${e.target.value})`, format: e.target.value, totalRounds: 2 });
+          ["Alpha", "Beta", "Gamma", "Delta"].forEach((nm) => A4.registerParticipant(tourn, { id: nm.toLowerCase(), name: nm }));
+          render();
+        };
+        document.getElementById("tRound").onclick = () => {
+          const r = A4.startNextRound(tourn);
+          if (r.ok) for (const m of r.round.matches) if (m.status === "pending") A4.reportTournamentMatch(tourn, m.matchId, 3800 + Math.floor(Math.random() * 900), 3400 + Math.floor(Math.random() * 900));
+          render();
+        };
+        document.getElementById("tSettle").onclick = () => { A4.settleTournament(tourn); render(); };
+        const res = await P.apiFetch("/api/v4/tournaments").then((r) => r.json()).catch(() => null);
+        const box = document.getElementById("srvTournList");
+        if (box) {
+          const list = res?.tournaments || [];
+          box.innerHTML = list.length
+            ? list.slice(0, 8).map((t) => `<div style="padding:5px 0;border-bottom:1px solid var(--border);"><strong>${esc(t.title)}</strong> · ${esc(t.format)} · ${esc(t.status)}</div>`).join("")
+            : (en() ? "No saved server tournaments yet. Run a bracket on the left!" : "暂无云端公开赛事，可在左侧立即模拟 8 种赛制。");
+        }
+      }
+
+      async function renderLeaderboards() {
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>📊 ${en() ? "Global Classic & Daily Leaderboard" : "全服经典与每日排行榜"}</h2>
+              <select id="lbSel" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
+                <option value="normal">${en() ? "Classic All-Time" : "经典总榜"}</option>
+                <option value="daily">${en() ? "Daily Seed" : "今日同种子榜"}</option>
+                <option value="weekly">${en() ? "Weekly" : "周榜"}</option>
+              </select>
+            </div>
+            <div id="lbBody">Loading...</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🔗 ${en() ? "Nexus Multi-Board Leaderboard" : "枢纽多棋盘排行榜"}</h2></div>
+            <div id="nxLbBody">Loading...</div>
+          </aside>
+        </div>`;
+        const loadLb = async (board) => {
+          const d = await P.apiFetch(`/api/leaderboard?board=${encodeURIComponent(board)}`).then((r) => r.json()).catch(() => null);
+          const rows = d?.entries || d?.scores || [];
+          document.getElementById("lbBody").innerHTML = rows.length
+            ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Max</th></tr></thead><tbody>${rows.slice(0, 15).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.name || r.player)}</strong></td><td>${r.score}</td><td>${r.maxTile || r.bestTile || "-"}</td></tr>`).join("")}</tbody></table>`
+            : `<div class="share-tip">No entries yet.</div>`;
+        };
+        document.getElementById("lbSel").onchange = (e) => loadLb(e.target.value);
+        loadLb("normal");
+        const nx = await P.apiFetch("/api/v4/nexus/leaderboard?preset=dual_conduit").then((r) => r.json()).catch(() => null);
+        const nxRows = nx?.entries || [];
+        document.getElementById("nxLbBody").innerHTML = nxRows.length
+          ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Cross</th></tr></thead><tbody>${nxRows.slice(0, 10).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.playerName)}</strong></td><td>${r.score}</td><td>${r.crossMerges}</td></tr>`).join("")}</tbody></table>`
+          : `<div class="share-tip">${en() ? "Be the first to post a Nexus score!" : "暂无多棋盘记录，去 play.2048arena.app 冲击首个纪录！"}</div>`;
+      }
+
+      async function renderFairness() {
+        main.innerHTML = `<section class="portal-panel" style="flex:1;">
+          <div class="portal-panel-head">
+            <h2>⚖ ${en() ? "Sample-Gated Competitive Fairness Research (n >= 30)" : "样本门槛竞技公平性研究（n ≥ 30）"}</h2>
+            <span class="lb-mode-tag">Wilson 95% CI</span>
+          </div>
+          <div id="fairBox" class="share-tip" style="text-align:left;">Loading live telemetry...</div>
+          <div class="h4-novice-tip">${en() ? "Epistemic Guard: Global balance conclusions are withheld until at least 30 real matches accumulate, preventing small-sample noise from masquerading as fact." : "科学门槛：真实对局样本不足 30 局时系统强制拒绝输出全局平衡结论，避免小样本噪音误导判断。"}</div>
+        </section>`;
+        const r = await P.apiFetch("/api/v4/fairness/report?mode=tactics").then((x) => x.json()).catch(() => null);
+        const rep = r?.report || A4.analyzeCompetitiveFairness([], 30);
+        document.getElementById("fairBox").innerHTML = `<strong>Status:</strong> ${esc(rep.conclusionStatus || "insufficient_sample")} · <strong>Sample:</strong> n=${rep.sampleSize || 0}/${rep.minSampleRequired || 30}<br/>${esc(rep.conclusion || rep.overallConclusion || "")}`;
+      }
+
+      function render() {
+        if (tab === "leaderboards") renderLeaderboards();
+        else if (tab === "fairness") renderFairness();
+        else renderTournaments();
+      }
+
+      P.mountPortalShell({
+        active: "arena",
+        activeTab: tab,
+        tabs: [
+          { id: "tournaments", zh: "🏆 8 赛制赛事引擎", en: "🏆 8-Format Tournaments" },
+          { id: "leaderboards", zh: "📊 全服与多棋盘榜", en: "📊 Leaderboards" },
+          { id: "fairness", zh: "⚖ 公平性研究", en: "⚖ Fairness Research" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

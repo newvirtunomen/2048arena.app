@@ -1,7 +1,13 @@
-const CACHE_NAME = "game2048-static-v4.0.1-b401";
+const CACHE_NAME = "game2048-static-v4.1.0-b410";
 const STATIC_ASSETS = [
   "/",
+  "/play",
+  "/arena",
+  "/academy",
+  "/lab",
+  "/workshop",
   "/css/app.css",
+  "/css/portal.css",
   "/icon.svg",
   "/icon-192.png",
   "/icon-512.png",
@@ -35,6 +41,7 @@ const STATIC_ASSETS = [
   "/js/replay_studio.js",
   "/js/analytics_charts.js",
   "/js/ecosystem.js",
+  "/js/portal_nav.js",
   "/js/evolution.js",
   "/js/expedition.js",
   "/js/ai_lab_v3.js",

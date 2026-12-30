@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Creative Workshop & ARL 4.0 Sandbox — 2048 Arena (workshop.2048arena.app)</title>
+  <meta name="description" content="2048 Arena Workshop 4.0: Declarative Visual DAG Arena Rule Language (ARL) Sandbox, AI Playability Evaluator, Seed SEQ Composer & Community Rules." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/app.css?v=410" />
+  <link rel="stylesheet" href="/css/portal.css?v=410" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="wsPortalMain"></main>
+  </div>
+
+  <script src="/js/core.js?v=410"></script>
+  <script src="/js/engine.js?v=410"></script>
+  <script src="/js/engine_v4.js?v=410"></script>
+  <script src="/js/arl.js?v=410"></script>
+  <script src="/js/portal_nav.js?v=410"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const ARL = window.Game2048ARL;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("wsPortalMain");
+
+      let tab = new URLSearchParams(location.search).get("tab") || "arl";
+      let arlTitle = "Double-Merge Energy Forge";
+      let arlNodes = [
+        { id: "ev1", type: "event", config: { trigger: "on_merge" } },
+        { id: "c1", type: "condition", config: { metric: "merges", op: "gte", value: 2 } },
+        { id: "ef1", type: "effect", config: { type: "gain_energy", amount: 2 } },
+        { id: "g1", type: "goal", config: { goalType: "tile", target: 128 } },
+      ];
+      let arlEdges = [{ from: "ev1", to: "c1" }, { from: "c1", to: "ef1" }];
+      let lastReport = "";
+
+      function renderArl() {
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>⚙ ${en() ? "ARL 4.0 Visual Node Graph Rule Sandbox" : "ARL 4.0 可视化节点规则沙盒"}</h2>
+              <span class="lb-mode-tag">Zero JS · 24KB Cap · Kahn DAG</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <input id="arlTitleIn" class="lb-input" value="${esc(arlTitle)}" style="flex:1;min-width:160px;padding:5px 8px;font-size:12px;" />
+              <button class="btn" id="arlCompile" type="button" style="padding:5px 10px;font-size:11.5px;">⚙ ${en() ? "Compile & AI Playtest" : "编译并 AI 试玩"}</button>
+              <button class="btn-sec" id="arlDebug" type="button" style="padding:5px 9px;font-size:11.5px;">🔍 ${en() ? "Step Debug" : "单步调试"}</button>
+              <button class="btn-sec" id="arlPub" type="button" style="padding:5px 9px;font-size:11.5px;">🌐 ${en() ? "Publish ARL" : "发布规则"}</button>
+            </div>
+            <div class="portal-card-grid">
+              ${arlNodes.map((n, i) => `<div class="portal-mini-card">
+                <div style="display:flex;justify-content:space-between;">
+                  <strong>[${esc(n.type.toUpperCase())}] ${esc(n.id)}</strong>
+                  <span style="font-size:10.5px;opacity:0.7;">#${i + 1}</span>
+                </div>
+                <code style="font-size:10.5px;word-break:break-all;">${esc(JSON.stringify(n.config))}</code>
+              </div>`).join("")}
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn-sec" id="arlAddBonus" type="button" style="padding:4px 8px;font-size:11px;">+ ${en() ? "Add Bonus Score Effect" : "追加加分效果节点"}</button>
+              <button class="btn-sec" id="arlReset" type="button" style="padding:4px 8px;font-size:11px;">↺ ${en() ? "Reset DAG" : "重置节点图"}</button>
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🧪 ${en() ? "Sandbox Verification Output" : "沙盒验证与试玩报告"}</h2></div>
+            <div id="arlOut" class="share-tip" style="text-align:left;white-space:pre-wrap;">${esc(lastReport || (en() ? "Click 'Compile & AI Playtest' to verify schema safety, DAG acyclicity, resource bounds & AI runnability." : "点击「编译并 AI 试玩」自动校验 18 项安全禁用词、Kahn 无环拓扑、资源有界性与 AI 可玩性。"))}</div>
+            <div class="h4-novice-tip">${en() ? "Security Sandbox: Arbitrary JavaScript, eval(), prototype mutation & unbounded loops are strictly blocked on both client and server." : "安全沙盒：前后端双重拦截任意 JS、eval()、原型链污染与死循环（上限 48 步 / 25ms）。"}</div>
+          </aside>
+        </div>`;
+        document.getElementById("arlTitleIn").oninput = (e) => { arlTitle = e.target.value; };
+        document.getElementById("arlAddBonus").onclick = () => {
+          if (arlNodes.length >= 10) return;
+          const id = `ef${arlNodes.length + 1}`;
+          arlNodes.push({ id, type: "effect", config: { type: "bonus_score", amount: 32 } });
+          arlEdges.push({ from: "c1", to: id });
+          render();
+        };
+        document.getElementById("arlReset").onclick = () => {
+          arlNodes = [
+            { id: "ev1", type: "event", config: { trigger: "on_merge" } },
+            { id: "c1", type: "condition", config: { metric: "merges", op: "gte", value: 2 } },
+            { id: "ef1", type: "effect", config: { type: "gain_energy", amount: 2 } },
+            { id: "g1", type: "goal", config: { goalType: "tile", target: 128 } },
+          ];
+          arlEdges = [{ from: "ev1", to: "c1" }, { from: "c1", to: "ef1" }];
+          render();
+        };
+        document.getElementById("arlCompile").onclick = () => {
+          const c = ARL.compileGraphToARL({ nodes: arlNodes, edges: arlEdges }, { title: arlTitle });
+          const ev = c.ok ? ARL.evaluateARLPlayability(c.arl, { trials: 3 }) : { ok: false, errors: c.validation.errors };
+          lastReport = ev.ok
+            ? `ARL Sandbox OK\nrunnable=${ev.runnable} · loopFree=${ev.loopFree} · resourceBalanced=${ev.resourceBalanced}\navgScore=${ev.avgScore} · avgMoves=${ev.avgMoves}\nDisclaimer: ${ev.humanFunDisclaimer}`
+            : `Validation Failed:\n${(ev.errors || []).map((e) => e.message).join("\n")}`;
+          document.getElementById("arlOut").textContent = lastReport;
+        };
+        document.getElementById("arlDebug").onclick = () => {
+          const c = ARL.compileGraphToARL({ nodes: arlNodes, edges: arlEdges }, { title: arlTitle });
+          if (!c.ok) { document.getElementById("arlOut").textContent = JSON.stringify(c.validation.errors, null, 2); return; }
+          const dbg = ARL.debugARLTurn(c.arl, { merges: 3, score: 64, empty: 10, turn: 5, energy: 2 });
+          lastReport = JSON.stringify(dbg, null, 2);
+          document.getElementById("arlOut").textContent = lastReport;
+        };
+        document.getElementById("arlPub").onclick = async () => {
+          const c = ARL.compileGraphToARL({ nodes: arlNodes, edges: arlEdges }, { title: arlTitle });
+          const res = await P.apiFetch("/api/v4/arl/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: arlTitle, arl: c.arl }) }).then((x) => x.json()).catch(() => null);
+          document.getElementById("arlOut").textContent = res && res.ok ? `Published ARL #${res.id} (v${res.version})` : (res?.error || "Sign in on main portal to publish ARL.");
+        };
+      }
+
+      async function renderCommunity() {
+        main.innerHTML = `<section class="portal-panel" style="flex:1;">
+          <div class="portal-panel-head"><h2>🌐 ${en() ? "Published ARL 4.0 & Community Rules" : "社区 ARL 4.0 与自定义规则库"}</h2></div>
+          <div id="commBox" class="portal-card-grid">Loading...</div>
+        </section>`;
+        const [rArl, rWs] = await Promise.all([
+          P.apiFetch("/api/v4/arl/rules").then((r) => r.json()).catch(() => null),
+          P.apiFetch("/api/workshop").then((r) => r.json()).catch(() => null),
+        ]);
+        const arls = rArl?.rules || [];
+        const ws = rWs?.levels || rWs?.items || [];
+        const cards = [
+          ...arls.map((x) => `<div class="portal-mini-card"><strong>⚙ ${esc(x.title)}</strong><div style="font-size:10.5px;color:var(--text-muted);">ARL v${x.version || 1} · by ${esc(x.creatorKey || "creator")}</div></div>`),
+          ...ws.slice(0, 12).map((x) => `<div class="portal-mini-card"><strong>🧩 ${esc(x.title || x.name)}</strong><div style="font-size:10.5px;color:var(--text-muted);">by ${esc(x.author || "player")} · plays ${x.plays || 0}</div><a class="btn-sec" href="${esc(P.portalUrl("home", `workshop=${encodeURIComponent(x.id)}`))}" style="text-align:center;text-decoration:none;padding:3px 7px;font-size:11px;">▶ Play</a></div>`),
+        ];
+        document.getElementById("commBox").innerHTML = cards.join("") || `<div class="share-tip">${en() ? "No community rules yet — publish one in ARL Sandbox!" : "暂无社区规则，快在 ARL 沙盒发布你的首个作品！"}</div>`;
+      }
+
+      function render() {
+        if (tab === "community") renderCommunity();
+        else renderArl();
+      }
+
+      P.mountPortalShell({
+        active: "workshop",
+        activeTab: tab,
+        tabs: [
+          { id: "arl", zh: "⚙ ARL 4.0 规则沙盒", en: "⚙ ARL 4.0 Sandbox" },
+          { id: "community", zh: "🌐 社区规则与关卡", en: "🌐 Community Rules" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

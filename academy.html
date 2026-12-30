@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Strategy Academy & Puzzle Foundry — 2048 Arena (academy.2048arena.app)</title>
+  <meta name="description" content="2048 Arena Academy: Procedural Puzzle Foundry (Exact Solvers + D4 Dedup), 6-Region Campaign 4.0, 12 Strategy Lessons & 20 Verified Endgames." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/app.css?v=410" />
+  <link rel="stylesheet" href="/css/portal.css?v=410" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="academyPortalMain"></main>
+  </div>
+
+  <script src="/js/core.js?v=410"></script>
+  <script src="/js/engine.js?v=410"></script>
+  <script src="/js/engine_v4.js?v=410"></script>
+  <script src="/js/puzzle_foundry.js?v=410"></script>
+  <script src="/js/campaign.js?v=410"></script>
+  <script src="/js/training.js?v=410"></script>
+  <script src="/js/portal_nav.js?v=410"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const Core = window.Game2048Core;
+      const Pf = window.Game2048PuzzleFoundry;
+      const Camp = window.Game2048Campaign;
+      const Tr = window.Game2048Training;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("academyPortalMain");
+
+      let tab = new URLSearchParams(location.search).get("tab") || "foundry";
+      let puzzle = Pf.generateProceduralPuzzle("unique_first_move", "ACAD-INIT");
+      let playGrid = puzzle.grid.map((r) => r.slice());
+      let playMoves = 0;
+
+      function renderFoundry() {
+        const v = puzzle.verification || {};
+        const maxTile = Math.max(...playGrid.flat());
+        const solved = maxTile >= puzzle.goalTile;
+        const badge = v.verificationStatus === "exact_proof" ? "✓ EXACT PROOF" : "≈ STATISTICAL ESTIMATE";
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel" style="align-items:center;">
+            <div class="portal-panel-head" style="width:100%;">
+              <h2>🧩 ${en() ? "Puzzle Foundry 4.0 · Playable Exact Solver" : "残局工坊 4.0 · 程序化生成与精确求解"}</h2>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <select id="pfArch" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
+                  ${Pf.PUZZLE_ARCHETYPES.map((a) => `<option value="${a}" ${a === puzzle.archetype ? "selected" : ""}>${esc(a)}</option>`).join("")}
+                </select>
+                <button class="btn" id="pfGen" type="button" style="padding:4px 9px;font-size:11px;">⚙ ${en() ? "Generate" : "生成新残局"}</button>
+                <button class="btn-sec" id="pfReset" type="button" style="padding:4px 8px;font-size:11px;">↺</button>
+              </div>
+            </div>
+            ${P.renderGridHtml(playGrid, { maxW: 330 })}
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🎯 ${en() ? "Goal & Verification" : "目标与求解证明"}</h2><span class="lb-mode-tag">${solved ? "✓ SOLVED" : badge}</span></div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Goal <strong>${puzzle.goalTile}</strong></span>
+              <span class="portal-kpi">Moves <strong>${playMoves}</strong></span>
+              <span class="portal-kpi">Optimal <strong>${v.optimalMoves ?? v.moves ?? "?"}</strong></span>
+              <span class="portal-kpi">Tier <strong>${esc(puzzle.difficulty?.tier || "Balanced")}</strong></span>
+            </div>
+            <div class="portal-controls-pad">
+              <span></span><button class="btn" type="button" data-pf-d="0">↑</button><span></span>
+              <button class="btn" type="button" data-pf-d="2">←</button><button class="btn" type="button" data-pf-d="1">↓</button><button class="btn" type="button" data-pf-d="3">→</button>
+            </div>
+            <button class="btn-sec" id="pfPub" type="button" style="padding:5px 10px;font-size:11.5px;">🌐 ${en() ? "Publish to Foundry (D4 Dedup)" : "发布至残局库（D4 去重）"}</button>
+            <div id="pfMsg" class="share-tip" style="text-align:left;">D4 Hash: <code>${esc(puzzle.canonicalHashD4)}</code> · Solver: ${esc(v.solver || "bfs")} · Basis: ${esc(puzzle.difficulty?.difficultyBasis || "algorithm_estimated")}</div>
+          </aside>
+        </div>`;
+        document.getElementById("pfGen").onclick = () => {
+          puzzle = Pf.generateProceduralPuzzle(document.getElementById("pfArch").value, `PF-${Date.now().toString(36)}`);
+          playGrid = puzzle.grid.map((r) => r.slice());
+          playMoves = 0;
+          render();
+        };
+        document.getElementById("pfReset").onclick = () => { playGrid = puzzle.grid.map((r) => r.slice()); playMoves = 0; render(); };
+        main.querySelectorAll("[data-pf-d]").forEach((b) => {
+          b.onclick = () => {
+            const mv = Core.moveMatrixPure(playGrid, Number(b.getAttribute("data-pf-d")), "normal");
+            if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
+          };
+        });
+        document.getElementById("pfPub").onclick = async () => {
+          const r = await P.apiFetch("/api/v4/foundry/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ puzzle }) }).then((x) => x.json()).catch(() => null);
+          document.getElementById("pfMsg").textContent = r && r.ok ? `Published #${r.id} (D4 ${r.canonicalHashD4})` : (r?.error || "Sign in on main portal to publish.");
+        };
+      }
+
+      function renderCampaign() {
+        const chapters = Camp.CHAPTERS || [];
+        main.innerHTML = `<section class="portal-panel" style="flex:1;">
+          <div class="portal-panel-head">
+            <h2>🗺️ ${en() ? "Campaign 4.0 · 6-Region Strategic World (24 Stages)" : "策略世界战役 4.0 · 6 大区域 24 关"}</h2>
+            <span class="lb-mode-tag">★ ${Camp.getTotalStars()}</span>
+          </div>
+          <div class="portal-card-grid">
+            ${chapters.map((ch, idx) => `<div class="portal-mini-card">
+              <div>
+                <strong>R${idx + 1}. ${esc(en() ? (ch.titleEn || ch.nameEn) : (ch.titleZh || ch.nameZh))}</strong>
+                <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">${esc(en() ? (ch.descEn || "") : (ch.descZh || ""))}</div>
+              </div>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                ${(ch.levels || []).map((lv) => `<a class="btn-sec" href="${esc(P.portalUrl("home", `campaign=${encodeURIComponent(lv.id)}`))}" style="padding:3px 7px;font-size:10.5px;text-decoration:none;">${esc(lv.id)} (${lv.goalTile})</a>`).join("")}
+              </div>
+            </div>`).join("")}
+          </div>
+        </section>`;
+      }
+
+      function renderLessons() {
+        const lessons = Tr?.LESSONS || [];
+        const endgames = Tr?.ENDGAME_PUZZLES || [];
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head"><h2>📚 ${en() ? `Interactive Strategy Lessons (${lessons.length})` : `交互式策略课程（${lessons.length} 课）`}</h2></div>
+            <div class="portal-card-grid">
+              ${lessons.map((l, i) => `<div class="portal-mini-card">
+                <strong>${i + 1}. ${esc(en() ? (l.titleEn || l.title) : (l.titleZh || l.title))}</strong>
+                <div style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? (l.summaryEn || l.goalEn || "") : (l.summaryZh || l.goalZh || ""))}</div>
+              </div>`).join("")}
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>♟ ${en() ? `Verified Endgames (${endgames.length})` : `精选残局题库（${endgames.length} 题）`}</h2></div>
+            ${endgames.slice(0, 12).map((eg) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
+              <span><strong>${esc(en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id))}</strong> (${eg.targetTile || eg.goalTile})</span>
+              <span class="lb-mode-tag">${eg.deterministic ? "BFS Exact" : "Stochastic"}</span>
+            </div>`).join("")}
+          </aside>
+        </div>`;
+      }
+
+      function render() {
+        if (tab === "campaign") renderCampaign();
+        else if (tab === "lessons") renderLessons();
+        else renderFoundry();
+      }
+
+      P.mountPortalShell({
+        active: "academy",
+        activeTab: tab,
+        tabs: [
+          { id: "foundry", zh: "🧩 残局工坊 4.0", en: "🧩 Puzzle Foundry 4.0" },
+          { id: "campaign", zh: "🗺️ 6 区域战役", en: "🗺️ 6-Region Campaign" },
+          { id: "lessons", zh: "📚 课程与 20 残局", en: "📚 Lessons & Endgames" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

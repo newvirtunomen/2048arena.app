@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Play Center & Strategic Studios — 2048 Arena (play.2048arena.app)</title>
+  <meta name="description" content="2048 Arena Play Center: Nexus Multi-Board Linked Strategy, Tactics 24-Skill Turn-Based Duel, Dynamic Worlds 10 Terrains, Expedition 4.0 & 38 Modes." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/app.css?v=410" />
+  <link rel="stylesheet" href="/css/portal.css?v=410" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="playPortalMain"></main>
+  </div>
+
+  <script src="/js/core.js?v=410"></script>
+  <script src="/js/engine.js?v=410"></script>
+  <script src="/js/engine_v4.js?v=410"></script>
+  <script src="/js/nexus.js?v=410"></script>
+  <script src="/js/dynamic_worlds.js?v=410"></script>
+  <script src="/js/tactics.js?v=410"></script>
+  <script src="/js/expedition.js?v=410"></script>
+  <script src="/js/expedition_v4.js?v=410"></script>
+  <script src="/js/modes_registry.js?v=410"></script>
+  <script src="/js/i18n.js?v=410"></script>
+  <script src="/js/portal_nav.js?v=410"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const Nx = window.Game2048Nexus;
+      const Dw = window.Game2048DynamicWorlds;
+      const Tac = window.Game2048Tactics;
+      const Exp3 = window.Game2048Expedition;
+      const Exp4 = window.Game2048ExpeditionV4;
+      const Reg = window.Game2048ModesRegistry;
+      const esc = P.esc;
+      const en = () => P.isEn();
+
+      const qs = new URLSearchParams(location.search);
+      const pathMap = { "/nexus": "nexus", "/tactics": "tactics", "/worlds": "worlds", "/expedition": "expedition" };
+      let currentTab = qs.get("studio") || pathMap[location.pathname] || "nexus";
+      if (!["nexus", "tactics", "worlds", "expedition", "catalog"].includes(currentTab)) currentTab = "nexus";
+
+      let nexusState = Nx.createNexusState({ presetId: "dual_conduit" });
+      let worldState = Dw.createDynamicWorldState({ presetId: "frost_glacier" });
+      let tacticsState = Tac.createTacticsMatch({ matchType: "vs_ai", p1Name: en() ? "You" : "你", p2Name: "Tactics AI" });
+      let tacticsView = "play";
+      let tacticsDraft = tacticsState.extra.players[0].deck.slice();
+      let expState = Exp4.createExpeditionV4Run({ roleId: "architect", seed: `EXP4-${Date.now().toString(36)}` });
+      let catFilter = "all", catQuery = "", catFavOnly = false, catShowHidden = false;
+
+      const main = document.getElementById("playPortalMain");
+
+      function renderNexus() {
+        const st = nexusState;
+        const totScore = st.boards.reduce((a, b) => a + b.score, 0);
+        const portalMaps = st.boards.map(() => new Map());
+        for (const p of st.extra.portals || []) {
+          portalMaps[p.fromBoard]?.set(`${p.fromCell[0]},${p.fromCell[1]}`, "OUT");
+          portalMaps[p.toBoard]?.set(`${p.toCell[0]},${p.toCell[1]}`, p.type === "two_way" ? "⇄" : "IN");
+        }
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🔗 ${en() ? "Nexus 4.0 · Multi-Board Linked Strategy" : "枢纽 4.0 · 多棋盘联动策略"}</h2>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <select id="nxPreset" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
+                  ${Nx.NEXUS_PRESETS.map((p) => `<option value="${p.id}" ${p.id === st.extra.presetId ? "selected" : ""}>${esc(en() ? p.nameEn : p.nameZh)}</option>`).join("")}
+                </select>
+                <button class="btn-sec" id="nxNew" type="button" style="padding:4px 8px;font-size:11px;">🔄 ${en() ? "New" : "重开"}</button>
+                <button class="btn-sec" id="nxEg" type="button" style="padding:4px 8px;font-size:11px;">🧩 ${en() ? "Endgame" : "联动残局"}</button>
+              </div>
+            </div>
+            <div class="h4-multi-boards">
+              ${st.boards.map((b, i) => `
+                <div class="h4-board-panel ${st.extra.activeBoardIndex === i ? "active" : ""}" data-nx-b="${i}">
+                  <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;margin-bottom:5px;">
+                    <span>${st.extra.activeBoardIndex === i ? "▶ " : ""}${esc(b.label)} (${b.rows}×${b.cols})</span>
+                    <span>Goal ${b.goalTile} · ${b.score}</span>
+                  </div>
+                  ${P.renderGridHtml(b.grid, { portalCells: portalMaps[i], maxW: 250 })}
+                </div>
+              `).join("")}
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>⚡ ${en() ? "Shared Resources & Portals" : "共享资源与传送门"}</h2><span class="lb-mode-tag">${esc(st.status.toUpperCase())}</span></div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">⚡ EN <strong>${st.resources.energy}/${st.resources.maxEnergy}</strong></span>
+              <span class="portal-kpi">🎯 AP <strong>${st.resources.ap}</strong></span>
+              <span class="portal-kpi">🔀 Cross <strong>${st.extra.crossBoardMerges}</strong></span>
+              <span class="portal-kpi">🏆 <strong>${totScore}</strong></span>
+            </div>
+            <div class="portal-controls-pad">
+              <span></span><button class="btn" type="button" data-nx-d="0">↑</button><span></span>
+              <button class="btn" type="button" data-nx-d="2">←</button><button class="btn" type="button" data-nx-d="1">↓</button><button class="btn" type="button" data-nx-d="3">→</button>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${(st.extra.portals || []).map((p) => {
+                const chk = Nx.canActivatePortal(st, p.id, false);
+                return `<button class="${chk.ok ? "btn" : "btn-sec"}" type="button" data-nx-p="${p.id}" style="padding:5px 8px;font-size:11px;">🌀 ${esc(p.id)} (${esc(p.type)}${p.currentCooldown ? ` CD:${p.currentCooldown}` : ""})</button>`;
+              }).join("")}
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${Nx.NEXUS_SKILLS.map((sk) => `<button class="btn-sec" type="button" data-nx-s="${sk.id}" style="padding:5px 8px;font-size:11px;">✨ ${esc(en() ? sk.nameEn : sk.nameZh)} (${sk.energyCost} EN)</button>`).join("")}
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn-sec" id="nxAi" type="button" style="padding:5px 9px;font-size:11px;">🤖 ${en() ? "Nexus AI Step" : "多盘 AI 走一步"}</button>
+              <button class="btn-sec" id="nxVerify" type="button" style="padding:5px 9px;font-size:11px;">✓ ${en() ? "Verify ReplayV4" : "校验确定性回放"}</button>
+            </div>
+            <div id="nxMsg" class="share-tip" style="text-align:left;">${esc(st.extra.lastEventNote || (en() ? "Tip: Click a board to select it, use Arrow Keys / WASD to slide, then activate portals." : "提示：点击棋盘切换焦点，支持键盘方向键 / WASD 移动，攒能量激活传送门跨盘融合。"))}</div>
+          </aside>
+        </div>`;
+        document.getElementById("nxPreset").onchange = (e) => { nexusState = Nx.createNexusState({ presetId: e.target.value }); render(); };
+        document.getElementById("nxNew").onclick = () => { nexusState = Nx.createNexusState({ presetId: st.extra.presetId, seed: `NX-${Date.now().toString(36)}` }); render(); };
+        document.getElementById("nxEg").onclick = () => { nexusState = Nx.createNexusEndgameState("nx_eg_1"); render(); };
+        main.querySelectorAll("[data-nx-b]").forEach((el) => { el.onclick = () => { st.extra.activeBoardIndex = Number(el.getAttribute("data-nx-b")); render(); }; });
+        main.querySelectorAll("[data-nx-d]").forEach((b) => { b.onclick = () => { Nx.stepNexus(st, { type: "move", boardIndex: st.extra.activeBoardIndex, dir: Number(b.getAttribute("data-nx-d")) }); render(); }; });
+        main.querySelectorAll("[data-nx-p]").forEach((b) => {
+          b.onclick = () => { const r = Nx.stepNexus(st, { type: "transfer", portalId: b.getAttribute("data-nx-p") }); render(); if (!r.ok) document.getElementById("nxMsg").textContent = r.reason; };
+        });
+        main.querySelectorAll("[data-nx-s]").forEach((b) => {
+          b.onclick = () => { const r = Nx.stepNexus(st, { type: "skill", skillId: b.getAttribute("data-nx-s"), boardIndex: st.extra.activeBoardIndex }); render(); if (!r.ok) document.getElementById("nxMsg").textContent = r.reason; };
+        });
+        document.getElementById("nxAi").onclick = () => { const p = Nx.chooseNexusAiMove(st); if (p.ok) Nx.stepNexus(st, p.action); render(); };
+        document.getElementById("nxVerify").onclick = () => {
+          const vr = Nx.verifyNexusReplay(st.replay);
+          document.getElementById("nxMsg").textContent = `ReplayV4 Verified=${vr.verified} · Actions=${vr.actionsCount} · Hash=${vr.terminalHash}`;
+        };
+      }
+
+      function renderTactics() {
+        const st = tacticsState;
+        if (tacticsView === "deck") {
+          main.innerHTML = `<section class="portal-panel" style="flex:1;">
+            <div class="portal-panel-head">
+              <h2>🃏 ${en() ? `Tactics Deck Builder (${tacticsDraft.length}/4 · All 24 Abilities Unlocked)` : `战术卡组构建（${tacticsDraft.length}/4 · 24 枚技能全公平解锁）`}</h2>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" id="tacApply" type="button" style="padding:5px 11px;font-size:11.5px;">✓ ${en() ? "Start Match" : "应用并开局"}</button>
+                <button class="btn-sec" id="tacBack" type="button" style="padding:5px 10px;font-size:11.5px;">← ${en() ? "Back" : "返回"}</button>
+              </div>
+            </div>
+            <div class="portal-card-grid">
+              ${Tac.TACTICS_SKILLS.map((sk) => {
+                const sel = tacticsDraft.includes(sk.id);
+                return `<button type="button" data-tac-sk="${sk.id}" class="${sel ? "btn" : "btn-sec"}" style="text-align:left;padding:8px;font-size:11px;display:flex;flex-direction:column;gap:3px;">
+                  <strong>${sel ? "✓ " : ""}${esc(en() ? sk.nameEn : sk.nameZh)}</strong>
+                  <span style="opacity:0.85;">${esc(sk.archetype)} · ⚡${sk.cost} · CD ${sk.cooldown}${sk.telegraphed ? " · ⚠Telegraph" : ""}</span>
+                </button>`;
+              }).join("")}
+            </div>
+          </section>`;
+          main.querySelectorAll("[data-tac-sk]").forEach((b) => {
+            b.onclick = () => {
+              const id = b.getAttribute("data-tac-sk");
+              if (tacticsDraft.includes(id)) tacticsDraft = tacticsDraft.filter((x) => x !== id);
+              else if (tacticsDraft.length < 4) tacticsDraft.push(id);
+              render();
+            };
+          });
+          document.getElementById("tacBack").onclick = () => { tacticsView = "play"; render(); };
+          document.getElementById("tacApply").onclick = () => {
+            tacticsState = Tac.createTacticsMatch({ matchType: st.extra.matchType, p1Deck: tacticsDraft, p1Name: st.extra.players[0].name, p2Name: st.extra.players[1].name });
+            tacticsView = "play";
+            render();
+          };
+          return;
+        }
+        const ap = st.adversarial.activePlayer;
+        const activeP = st.extra.players[ap];
+        const incoming = (st.adversarial.telegraphed || []).filter((t) => !t.countered);
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>⚔ ${en() ? "Tactics 4.0 · Turn-Based 24-Skill Duel" : "战术对抗 4.0 · 24 技能回合博弈"}</h2>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <select id="tacMode" class="theme-select" style="font-size:11px;padding:3px 6px;">
+                  <option value="vs_ai" ${st.extra.matchType === "vs_ai" ? "selected" : ""}>vs Tactics AI</option>
+                  <option value="hotseat" ${st.extra.matchType === "hotseat" ? "selected" : ""}>Local 2P Hotseat</option>
+                </select>
+                <button class="btn-sec" id="tacDeck" type="button" style="padding:4px 8px;font-size:11px;">🃏 ${en() ? "Deck (24)" : "卡组 (24 技)"}</button>
+                <button class="btn-sec" id="tacNew" type="button" style="padding:4px 8px;font-size:11px;">🔄 ${en() ? "New" : "重开"}</button>
+              </div>
+            </div>
+            <div class="h4-telegraph-bar">
+              <strong>Turn #${st.adversarial.turnNumber} · ${esc(activeP.name)}</strong> · <span class="lb-mode-tag">${esc(st.status.toUpperCase())}${st.adversarial.winner >= 0 ? ` (W: P${st.adversarial.winner + 1})` : ""}</span>
+              ${incoming.length ? ` · ⚠ ${incoming.map((t) => `<span class="h4-tg-pill">P${t.fromPlayer + 1}→P${t.targetPlayer + 1}: ${esc(t.skillId)}</span>`).join(" ")}` : ""}
+            </div>
+            <div class="h4-multi-boards">
+              ${[0, 1].map((idx) => {
+                const pm = st.extra.players[idx], bd = st.boards[idx];
+                return `<div class="h4-board-panel ${ap === idx ? "active" : ""}">
+                  <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;margin-bottom:5px;">
+                    <span>${ap === idx ? "▶ " : ""}${esc(pm.name)} · ⚡${pm.energy}/${pm.maxEnergy}</span>
+                    <span>Score ${bd.score}</span>
+                  </div>
+                  ${P.renderGridHtml(bd.grid, { terrain: bd.terrain, maxW: 245 })}
+                </div>`;
+              }).join("")}
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🎯 ${en() ? "Turn Controls & 4-Card Hand" : "回合操作与手牌"}</h2></div>
+            <div class="portal-controls-pad">
+              <span></span><button class="btn" type="button" data-tac-d="0" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>↑</button><span></span>
+              <button class="btn" type="button" data-tac-d="2" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>←</button>
+              <button class="btn" type="button" data-tac-d="1" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>↓</button>
+              <button class="btn" type="button" data-tac-d="3" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>→</button>
+            </div>
+            <button class="btn" id="tacEnd" type="button" ${!st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>⏭ ${en() ? "End Turn" : "结束回合"}</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              ${activeP.deck.map((sid) => {
+                const sk = Tac.SKILL_BY_ID[sid];
+                const chk = Tac.canCastTacticsSkill(st, ap, sid);
+                const cd = activeP.cooldowns[sid] || 0;
+                return `<button class="${chk.ok ? "btn" : "btn-sec"}" type="button" data-tac-cast="${sid}" ${chk.ok ? "" : "disabled"} style="padding:6px;font-size:11px;text-align:left;">
+                  <strong>${esc(en() ? sk.nameEn : sk.nameZh)}</strong><br/>⚡${sk.cost}${cd ? ` · CD ${cd}` : ""}
+                </button>`;
+              }).join("")}
+            </div>
+            <button class="btn-sec" id="tacVerify" type="button" style="padding:5px 9px;font-size:11px;">✓ ${en() ? "Verify ReplayV4" : "校验对局回放"}</button>
+            <div id="tacMsg" class="share-tip" style="text-align:left;">${en() ? "All offensive abilities telegraph 1 full turn ahead for guaranteed counterplay." : "所有进攻干扰均提前 1 回合强制预告，保证完整反制窗口。"}</div>
+          </aside>
+        </div>`;
+        document.getElementById("tacMode").onchange = (e) => { tacticsState = Tac.createTacticsMatch({ matchType: e.target.value, p1Deck: tacticsDraft }); render(); };
+        document.getElementById("tacDeck").onclick = () => { tacticsView = "deck"; render(); };
+        document.getElementById("tacNew").onclick = () => { tacticsState = Tac.createTacticsMatch({ matchType: st.extra.matchType, p1Deck: tacticsDraft, seed: `TAC-${Date.now().toString(36)}` }); render(); };
+        main.querySelectorAll("[data-tac-d]").forEach((b) => { b.onclick = () => { Tac.stepTactics(st, { type: "move", player: ap, dir: Number(b.getAttribute("data-tac-d")) }); render(); }; });
+        main.querySelectorAll("[data-tac-cast]").forEach((b) => { b.onclick = () => { Tac.stepTactics(st, { type: "cast_skill", player: ap, skillId: b.getAttribute("data-tac-cast") }); render(); }; });
+        document.getElementById("tacEnd").onclick = () => {
+          Tac.stepTactics(st, { type: "end_turn", player: ap });
+          if (st.status === "active" && st.extra.matchType === "vs_ai" && st.adversarial.activePlayer === 1) {
+            const pick = Tac.chooseTacticsAiTurn(st, 1);
+            if (pick.ok) Tac.stepTactics(st, pick.action);
+          }
+          render();
+        };
+        document.getElementById("tacVerify").onclick = () => {
+          const vr = Tac.verifyTacticsReplay(st.replay);
+          document.getElementById("tacMsg").textContent = `Tactics ReplayV4 Verified=${vr.verified} · Actions=${vr.actionsCount} · Hash=${vr.terminalHash}`;
+        };
+      }
+
+      function renderWorlds() {
+        const st = worldState;
+        const b = st.boards[0];
+        const tgs = st.extra.activeTelegraphs || [];
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel" style="align-items:center;">
+            <div class="portal-panel-head" style="width:100%;">
+              <h2>🌍 ${en() ? "Dynamic Worlds 4.0 · 10 Terrains & 7 Morphs" : "动态世界 4.0 · 10 类地形与 7 种变形"}</h2>
+              <div style="display:flex;gap:5px;">
+                <select id="dwPreset" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
+                  ${Dw.WORLD_PRESETS.map((p) => `<option value="${p.id}" ${p.id === st.extra.presetId ? "selected" : ""}>${esc(en() ? p.nameEn : p.nameZh)}</option>`).join("")}
+                </select>
+                <button class="btn-sec" id="dwNew" type="button" style="padding:4px 8px;font-size:11px;">🔄</button>
+              </div>
+            </div>
+            <div class="h4-telegraph-bar" style="width:100%;">
+              <strong>⚠ ${en() ? "Telegraphs" : "事件预告"}:</strong> ${tgs.length ? tgs.map((t) => `<span class="h4-tg-pill">${esc(en() ? t.nameEn : t.nameZh)} (T-${t.countdown})</span>`).join(" ") : (en() ? "Stable" : "稳定")}
+            </div>
+            ${P.renderGridHtml(b.grid, { terrain: b.terrain, clickAttr: "data-dw-c", maxW: 340 })}
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🧭 ${en() ? "World Telemetry & Controls" : "地形状态与操控"}</h2><span class="lb-mode-tag">${esc(st.status.toUpperCase())}</span></div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Turn <strong>${st.turn}</strong></span>
+              <span class="portal-kpi">Size <strong>${b.rows}×${b.cols}</strong></span>
+              <span class="portal-kpi">⚡ EN <strong>${st.resources.energy}</strong></span>
+              <span class="portal-kpi">🏆 <strong>${b.score}</strong></span>
+              <span class="portal-kpi">Morphs <strong>${st.extra.morphCount}</strong></span>
+            </div>
+            <div class="portal-controls-pad">
+              <span></span><button class="btn" type="button" data-dw-d="0">↑</button><span></span>
+              <button class="btn" type="button" data-dw-d="2">←</button><button class="btn" type="button" data-dw-d="1">↓</button><button class="btn" type="button" data-dw-d="3">→</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn-sec" id="dwAi" type="button" style="padding:5px 9px;font-size:11px;">🤖 ${en() ? "World AI Step" : "世界 AI 走一步"}</button>
+              <button class="btn-sec" id="dwVerify" type="button" style="padding:5px 9px;font-size:11px;">✓ ${en() ? "Verify ReplayV4" : "校验回放"}</button>
+            </div>
+            <div class="h4-novice-tip">❄ Ice · 🔒 Locked · 🌀 Portal · ➜ One-Way · ⚡ Energy · 🧲 Gravity · ⏳ Temp · ⚗ Converter · 📦 Storage</div>
+            <div id="dwMsg" class="share-tip" style="text-align:left;"></div>
+          </aside>
+        </div>`;
+        document.getElementById("dwPreset").onchange = (e) => { worldState = Dw.createDynamicWorldState({ presetId: e.target.value }); render(); };
+        document.getElementById("dwNew").onclick = () => { worldState = Dw.createDynamicWorldState({ presetId: st.extra.presetId, seed: `DW-${Date.now().toString(36)}` }); render(); };
+        main.querySelectorAll("[data-dw-d]").forEach((btn) => { btn.onclick = () => { Dw.stepDynamicWorld(st, { type: "move", dir: Number(btn.getAttribute("data-dw-d")) }); render(); }; });
+        main.querySelectorAll("[data-dw-c]").forEach((el) => {
+          el.onclick = () => {
+            const [r, c] = el.getAttribute("data-dw-c").split(",").map(Number);
+            if (b.terrain[r][c].type === "storage") { Dw.stepDynamicWorld(st, { type: "storage_swap", r, c }); render(); }
+          };
+        });
+        document.getElementById("dwAi").onclick = () => { const p = Dw.chooseDynamicWorldAiMove(st); if (p.ok) Dw.stepDynamicWorld(st, p.action); render(); };
+        document.getElementById("dwVerify").onclick = () => {
+          const vr = Dw.verifyDynamicWorldReplay(st.replay);
+          document.getElementById("dwMsg").textContent = `Dynamic Worlds ReplayV4 Verified=${vr.verified} · Actions=${vr.actionsCount} · Hash=${vr.terminalHash}`;
+        };
+      }
+
+      function renderExpedition() {
+        const r = expState;
+        const enc = r.activeEncounter;
+        const sets = Exp4.getActiveCrossArchetypeSets(r);
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel" style="align-items:center;">
+            <div class="portal-panel-head" style="width:100%;">
+              <h2>🧭 ${en() ? "Expedition 4.0 · 6 Roles, Evolutions & Endless" : "远征 4.0 · 六大职业、遗物进化与无尽模式"}</h2>
+              <div style="display:flex;gap:5px;">
+                <select id="e4Role" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
+                  ${Exp4.EXPEDITION_ROLES.map((ro) => `<option value="${ro.id}" ${ro.id === r.roleId ? "selected" : ""}>${esc(en() ? ro.nameEn : ro.nameZh)}</option>`).join("")}
+                </select>
+                <button class="btn-sec" id="e4New" type="button" style="padding:4px 8px;font-size:11px;">🔄</button>
+              </div>
+            </div>
+            ${enc ? `
+              <div class="portal-kpi-row">
+                <span class="portal-kpi">🎯 Target <strong>${enc.targetTile}</strong> / ${enc.targetScore}</span>
+                <span class="portal-kpi">Moves <strong>${enc.moves}/${enc.maxMoves}</strong></span>
+              </div>
+              ${P.renderGridHtml(enc.grid, { maxW: 320 })}
+            ` : `
+              <div class="h4-novice-tip" style="width:100%;"><strong>${esc(en() ? r.role.nameEn : r.role.nameZh)}</strong> · ${esc(en() ? r.role.passiveEn : r.role.passiveZh)}</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;">
+                ${Exp3.getSelectableNodeIds(r).map((nid) => `<button class="btn" type="button" data-e4-n="${nid}" style="padding:8px 14px;">🗺️ Enter ${esc(nid)}</button>`).join("")}
+                ${r.status === "victory" ? `<button class="btn" id="e4Endl" type="button">♾ Enter Endless Loop</button>` : ""}
+              </div>
+            `}
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🛡 ${en() ? "Loadout & Active Skill" : "状态与职业技能"}</h2><span class="lb-mode-tag">Act ${r.act}${r.endlessLoop ? `·E${r.endlessLoop}` : ""}</span></div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">🪙 <strong>${r.gold}</strong></span>
+              <span class="portal-kpi">⚡ <strong>${r.energy}</strong></span>
+              <span class="portal-kpi">🛡 <strong>${r.shields}/${r.maxShields}</strong></span>
+              <span class="portal-kpi">Relics <strong>${r.relics.length}</strong></span>
+            </div>
+            ${enc ? `<div class="portal-controls-pad">
+              <span></span><button class="btn" type="button" data-e4-d="0">↑</button><span></span>
+              <button class="btn" type="button" data-e4-d="2">←</button><button class="btn" type="button" data-e4-d="1">↓</button><button class="btn" type="button" data-e4-d="3">→</button>
+            </div>
+            <button class="btn" id="e4Cast" type="button">⚡ ${esc(en() ? r.role.activeSkill.nameEn : r.role.activeSkill.nameZh)} (⚡${r.role.activeSkill.energyCost}${r.skillCooldown ? ` CD:${r.skillCooldown}` : ""})</button>` : ""}
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${r.consumables.map((cid) => `<button class="btn-sec" type="button" data-e4-c="${cid}" style="padding:4px 8px;font-size:11px;">🧪 ${esc(cid)}</button>`).join("")}
+              <button class="btn-sec" id="e4Chain" type="button" style="padding:4px 8px;font-size:11px;">📜 Clockmaker Arc</button>
+              <button class="btn-sec" id="e4An" type="button" style="padding:4px 8px;font-size:11px;">📊 Causal Analyzer</button>
+            </div>
+            <div id="e4Msg" class="share-tip" style="text-align:left;">Sets: ${sets.map((s) => s.nameEn).join(", ") || "None"} · Final Boss: ${esc(r.selectedFinalBoss)}</div>
+          </aside>
+        </div>`;
+        document.getElementById("e4Role").onchange = (e) => { expState = Exp4.createExpeditionV4Run({ roleId: e.target.value, seed: `EXP4-${Date.now().toString(36)}` }); render(); };
+        document.getElementById("e4New").onclick = () => { expState = Exp4.createExpeditionV4Run({ roleId: r.roleId, seed: `EXP4-${Date.now().toString(36)}` }); render(); };
+        main.querySelectorAll("[data-e4-n]").forEach((b) => { b.onclick = () => { Exp3.enterNode(r, b.getAttribute("data-e4-n")); render(); }; });
+        main.querySelectorAll("[data-e4-d]").forEach((b) => { b.onclick = () => { Exp4.stepExpeditionV4Move(r, Number(b.getAttribute("data-e4-d"))); render(); }; });
+        const cb = document.getElementById("e4Cast");
+        if (cb) cb.onclick = () => { const res = Exp4.castRoleActiveSkill(r); render(); if (!res.ok) document.getElementById("e4Msg").textContent = res.error; };
+        main.querySelectorAll("[data-e4-c]").forEach((b) => { b.onclick = () => { Exp4.useConsumable(r, b.getAttribute("data-e4-c")); render(); }; });
+        const eb = document.getElementById("e4Endl"); if (eb) eb.onclick = () => { Exp4.enterEndlessLoop(r); render(); };
+        document.getElementById("e4Chain").onclick = () => {
+          const res = Exp4.resolveChainedEventOption(r, "chain_clockmaker_1", "fund_clockmaker");
+          document.getElementById("e4Msg").textContent = res.ok ? "Hidden Act 3 Route & Secret Boss unlocked!" : res.error;
+        };
+        document.getElementById("e4An").onclick = () => {
+          const an = Exp4.analyzeExpeditionBuilds([r]);
+          document.getElementById("e4Msg").textContent = `Build Analyzer (n=${an.sampleSize}): ${an.epistemicNote}`;
+        };
+      }
+
+      function renderCatalog() {
+        const favs = new Set(Reg.getFavorites());
+        const hidden = new Set(Reg.getHiddenModes());
+        const modes = Reg.queryModes({ category: catFilter, query: catQuery, favoritesOnly: catFavOnly, includeHidden: catShowHidden });
+        main.innerHTML = `<section class="portal-panel" style="flex:1;">
+          <div class="portal-panel-head">
+            <h2>🎮 ${en() ? `All ${Reg.MODES.length} Modes Catalog` : `全部 ${Reg.MODES.length} 种玩法目录`}</h2>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+              <input class="lb-input" id="catSrch" type="text" value="${esc(catQuery)}" placeholder="${en() ? "Search modes..." : "搜索玩法..."}" style="padding:4px 8px;font-size:11.5px;width:150px;" />
+              <button class="btn-sec" id="catFav" type="button" style="padding:4px 8px;font-size:11px;">★ ${favs.size}</button>
+              <button class="btn-sec" id="catHid" type="button" style="padding:4px 8px;font-size:11px;">👁 ${hidden.size}</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            ${Reg.CATEGORIES.map((c) => `<button type="button" class="${catFilter === c.id ? "btn" : "btn-sec"}" data-c-cat="${c.id}" style="padding:4px 8px;font-size:11px;">${esc(en() ? c.en : c.zh)}</button>`).join("")}
+          </div>
+          <div class="portal-card-grid">
+            ${modes.map((m) => {
+              const targetUrl = m.launch && m.launch.startsWith("horizons:")
+                ? P.portalUrl("play", `studio=${m.launch.split(":")[1] === "dynamic_worlds" ? "worlds" : (m.launch.split(":")[1] === "expedition_v4" ? "expedition" : m.launch.split(":")[1])}`)
+                : (m.launch === "horizons:puzzle_foundry" ? P.portalUrl("academy") : P.portalUrl("home", `launch=${encodeURIComponent(m.id)}`));
+              return `<div class="portal-mini-card" style="${hidden.has(m.id) ? "opacity:0.55;" : ""}">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:12px;">${esc(en() ? m.titleEn : m.titleZh)}</strong>
+                    <span>
+                      <button type="button" data-c-fav="${esc(m.id)}" style="background:none;border:none;cursor:pointer;color:${favs.has(m.id) ? "#eab308" : "inherit"};">${favs.has(m.id) ? "★" : "☆"}</button>
+                      ${m.id !== "classic" ? `<button type="button" data-c-hid="${esc(m.id)}" style="background:none;border:none;cursor:pointer;font-size:10.5px;">${hidden.has(m.id) ? "👁" : "✕"}</button>` : ""}
+                    </span>
+                  </div>
+                  <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">${esc(en() ? m.descEn : m.descZh)}</div>
+                </div>
+                <a class="btn" href="${esc(targetUrl)}" style="text-align:center;text-decoration:none;padding:4px 8px;font-size:11px;">▶ ${en() ? "Play" : "开局"}</a>
+              </div>`;
+            }).join("")}
+          </div>
+        </section>`;
+        document.getElementById("catSrch").oninput = (e) => { catQuery = e.target.value; render(); };
+        document.getElementById("catFav").onclick = () => { catFavOnly = !catFavOnly; render(); };
+        document.getElementById("catHid").onclick = () => { catShowHidden = !catShowHidden; render(); };
+        main.querySelectorAll("[data-c-cat]").forEach((b) => { b.onclick = () => { catFilter = b.getAttribute("data-c-cat"); render(); }; });
+        main.querySelectorAll("[data-c-fav]").forEach((b) => { b.onclick = () => { Reg.toggleFavorite(b.getAttribute("data-c-fav")); render(); }; });
+        main.querySelectorAll("[data-c-hid]").forEach((b) => { b.onclick = () => { Reg.toggleHideMode(b.getAttribute("data-c-hid")); render(); }; });
+      }
+
+      function render() {
+        if (currentTab === "nexus") renderNexus();
+        else if (currentTab === "tactics") renderTactics();
+        else if (currentTab === "worlds") renderWorlds();
+        else if (currentTab === "expedition") renderExpedition();
+        else renderCatalog();
+      }
+
+      // Keyboard Arrows / WASD support directly in Play studios
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        const map = { ArrowUp: 0, w: 0, W: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowRight: 3, d: 3, D: 3 };
+        if (!(e.key in map)) return;
+        const dir = map[e.key];
+        if (currentTab === "nexus") { e.preventDefault(); Nx.stepNexus(nexusState, { type: "move", boardIndex: nexusState.extra.activeBoardIndex, dir }); render(); }
+        else if (currentTab === "worlds") { e.preventDefault(); Dw.stepDynamicWorld(worldState, { type: "move", dir }); render(); }
+        else if (currentTab === "tactics" && tacticsView === "play" && !tacticsState.extra.moveDoneThisTurn) {
+          e.preventDefault(); Tac.stepTactics(tacticsState, { type: "move", player: tacticsState.adversarial.activePlayer, dir }); render();
+        } else if (currentTab === "expedition" && expState.activeEncounter) {
+          e.preventDefault(); Exp4.stepExpeditionV4Move(expState, dir); render();
+        }
+      });
+
+      P.mountPortalShell({
+        active: "play",
+        activeTab: currentTab,
+        tabs: [
+          { id: "nexus", zh: "🔗 枢纽多棋盘", en: "🔗 Nexus Multi-Board" },
+          { id: "tactics", zh: "⚔ 战术对抗 24 技", en: "⚔ Tactics 24-Skill" },
+          { id: "worlds", zh: "🌍 动态世界", en: "🌍 Dynamic Worlds" },
+          { id: "expedition", zh: "🧭 远征 4.0", en: "🧭 Expedition 4.0" },
+          { id: "catalog", zh: "🎮 全部 38 玩法", en: "🎮 All 38 Modes" },
+        ],
+        onTabChange: (t) => { currentTab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

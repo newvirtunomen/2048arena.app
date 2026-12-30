@@ -64,17 +64,49 @@ def _load_version_manifest():
                 return d
     except Exception:
         pass
-    return {"version": "4.0.1", "tag": "v4.0.1", "codename": "Strategic Horizons", "build": 401, "domain": "2048arena.app"}
+    return {"version": "4.1.0", "tag": "v4.1.0", "codename": "Multi-Domain Horizons", "build": 410, "domain": "2048arena.app"}
 
 
 _VER = _load_version_manifest()
-APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '4.0.1')}")
-APP_VERSION_NAME = str(_VER.get("version") or "4.0.1")
-APP_VERSION_CODE = int(_VER.get("build") or 401)
-APP_CODENAME = str(_VER.get("codename") or "Strategic Horizons")
+APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '4.1.0')}")
+APP_VERSION_NAME = str(_VER.get("version") or "4.1.0")
+APP_VERSION_CODE = int(_VER.get("build") or 410)
+APP_CODENAME = str(_VER.get("codename") or "Multi-Domain Horizons")
 APP_BUILD_LABEL = f"{APP_VERSION} (Build {APP_VERSION_CODE})"
 APP_PRIMARY_ORIGIN = f"https://{_VER.get('domain', '2048arena.app')}"
-TRUSTED_WEB_HOSTS = {"2048arena.app", "www.2048arena.app", "2048.terrier-adder.ts.net"}
+SUBDOMAIN_PAGE_MAP = {
+    "play.2048arena.app": "play.html",
+    "arena.2048arena.app": "arena.html",
+    "academy.2048arena.app": "academy.html",
+    "lab.2048arena.app": "lab.html",
+    "workshop.2048arena.app": "workshop.html",
+}
+CLEAN_PATH_PAGE_MAP = {
+    "/play": "play.html",
+    "/play.html": "play.html",
+    "/nexus": "play.html",
+    "/tactics": "play.html",
+    "/worlds": "play.html",
+    "/expedition": "play.html",
+    "/arena": "arena.html",
+    "/arena.html": "arena.html",
+    "/academy": "academy.html",
+    "/academy.html": "academy.html",
+    "/lab": "lab.html",
+    "/lab.html": "lab.html",
+    "/workshop": "workshop.html",
+    "/workshop.html": "workshop.html",
+}
+TRUSTED_WEB_HOSTS = {
+    "2048arena.app",
+    "www.2048arena.app",
+    "2048.terrier-adder.ts.net",
+    "play.2048arena.app",
+    "arena.2048arena.app",
+    "academy.2048arena.app",
+    "lab.2048arena.app",
+    "workshop.2048arena.app",
+}
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000
 DOWNLOADS_DIR = os.path.join(BASE_DIR, "downloads")
@@ -1631,7 +1663,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; "
             "img-src 'self' data: blob: https://lh3.googleusercontent.com; worker-src 'self'; "
             "frame-src 'self' https://accounts.google.com/gsi/; "
-            "connect-src 'self' https://2048arena.app https://www.2048arena.app https://2048.terrier-adder.ts.net https://accounts.google.com/gsi/; "
+            "connect-src 'self' https://2048arena.app https://www.2048arena.app https://*.2048arena.app https://2048.terrier-adder.ts.net https://accounts.google.com/gsi/; "
             f"{fa_rule}; object-src 'none'; base-uri 'self'",
         )
         if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or (self.headers.get("CF-Visitor") or ""):
@@ -1639,6 +1671,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         cors_origin = self._get_trusted_cors_origin()
         if cors_origin:
             self.send_header("Access-Control-Allow-Origin", cors_origin)
+            self.send_header("Access-Control-Allow-Credentials", "true")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, HEAD, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, X-Session-Token, Idempotency-Key, X-Idempotency-Key")
             self.send_header("Vary", "Origin")
@@ -1713,6 +1746,16 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-API-Version", "1")
+            if code == 200 and isinstance(payload, dict):
+                req_host = (self.headers.get("Host") or "").split(":")[0].lower()
+                is_prod_dom = req_host == "2048arena.app" or req_host.endswith(".2048arena.app")
+                dom_attr = "; Domain=.2048arena.app; Secure" if is_prod_dom else ""
+                st_tok = str(payload.get("sessionToken") or "").strip()
+                req_path = self.path.split("?", 1)[0]
+                if st_tok and "\r" not in st_tok and "\n" not in st_tok and ";" not in st_tok:
+                    self.send_header("Set-Cookie", f"arena_session={st_tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000{dom_attr}")
+                elif req_path in ("/api/auth/logout", "/api/v1/auth/logout") or payload.get("loggedOut") is True:
+                    self.send_header("Set-Cookie", f"arena_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{dom_attr}")
             self.end_headers()
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout, OSError):
@@ -1753,7 +1796,9 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_header("ETag", etag)
             if use_gz:
                 self.send_header("Content-Encoding", "gzip")
-                self.send_header("Vary", "Accept-Encoding")
+                self.send_header("Vary", "Accept-Encoding, Host" if content_type.startswith("text/html") else "Accept-Encoding")
+            elif content_type.startswith("text/html"):
+                self.send_header("Vary", "Host")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", cache_control)
             self.end_headers()
@@ -1811,13 +1856,25 @@ class GameHandler(SimpleHTTPRequestHandler):
             or clean_path.startswith("__pycache__/")
         )
 
+    def _get_cookie(self, cookie_name):
+        raw = self.headers.get("Cookie") or ""
+        if not raw:
+            return ""
+        for part in raw.split(";"):
+            k, sep, v = part.strip().partition("=")
+            if sep and k.strip() == cookie_name:
+                return v.strip()
+        return ""
+
     def _get_request_session_token(self, payload=None):
         hdr = (self.headers.get("X-Session-Token") or "").strip()
         if hdr:
             return hdr
         if isinstance(payload, dict):
-            return str(payload.get("sessionToken") or "").strip()
-        return ""
+            tok = str(payload.get("sessionToken") or "").strip()
+            if tok:
+                return tok
+        return self._get_cookie("arena_session")
 
     def _authenticate_account_locked(self, profiles, payload, name_field="name"):
         """Authenticate via Session Token (preferred) OR legacy/new passphrase with PBKDF2 & lockout guard.
@@ -1899,8 +1956,19 @@ class GameHandler(SimpleHTTPRequestHandler):
             self._serve_apk_download(head_only=head_only)
             return True
         if parsed.path in ("/", "/index.html"):
+            req_host = (self.headers.get("Host") or "").split(":")[0].lower()
+            if parsed.path == "/" and req_host in SUBDOMAIN_PAGE_MAP:
+                sub_file = os.path.join(BASE_DIR, SUBDOMAIN_PAGE_MAP[req_host])
+                if os.path.isfile(sub_file):
+                    self.send_gzip_html(sub_file, head_only=head_only)
+                    return True
             self.send_gzip_html(os.path.join(BASE_DIR, "index.html"), head_only=head_only)
             return True
+        if parsed.path in CLEAN_PATH_PAGE_MAP:
+            pg_file = os.path.join(BASE_DIR, CLEAN_PATH_PAGE_MAP[parsed.path])
+            if os.path.isfile(pg_file):
+                self.send_gzip_html(pg_file, head_only=head_only)
+                return True
         if parsed.path in ("/embed", "/embed.html"):
             emb_path = os.path.join(BASE_DIR, "embed.html")
             if os.path.isfile(emb_path):
@@ -2044,10 +2112,31 @@ class GameHandler(SimpleHTTPRequestHandler):
                 "build": APP_VERSION_CODE,
                 "fullVersion": APP_BUILD_LABEL,
                 "domain": "2048arena.app",
+                "subdomains": list(SUBDOMAIN_PAGE_MAP.keys()),
                 "sqlite": "ok" if db_ok else "error",
                 "liveBots": BOT_ARENA.count(),
                 "uptimeSec": int(time.time() - STARTED_AT),
             })
+            return
+
+        if parsed.path == "/api/auth/whoami":
+            raw_tok = self._get_request_session_token()
+            if raw_tok:
+                tok_user = DB.lookup_session(hash_session_token(raw_tok))
+                if tok_user:
+                    with LOCK:
+                        profiles = load_json(PROFILE_FILE, {})
+                        prof = profiles.get(tok_user) if isinstance(profiles, dict) else None
+                    if isinstance(prof, dict):
+                        self.send_json(200, {
+                            "ok": True,
+                            "signedIn": True,
+                            "userKey": tok_user,
+                            "name": prof.get("name") or tok_user,
+                            "avatarId": prof.get("avatarId") or "cat",
+                        })
+                        return
+            self.send_json(200, {"ok": True, "signedIn": False, "userKey": "", "name": "", "avatarId": ""})
             return
 
         if parsed.path == "/api/app/version":

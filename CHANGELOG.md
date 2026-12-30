@@ -3,6 +3,17 @@
 All notable changes follow the single-source version manifest (`version.json`):
 `v<Major>.<Minor>.<Patch> (Build <MonotonicVersionCode>)`
 
+## v4.1.0 — Multi-Domain Portal Architecture (Build 410) — 2026-12-30
+- **5 Dedicated Subdomains + Standalone Zero-Scroll Pages**:
+  - `https://play.2048arena.app` (`/play` → `play.html`): Full-screen Nexus Multi-Board, Tactics 24-Skill Duel, Dynamic Worlds, Expedition 4.0 & 38-Mode Play Hub with keyboard arrow/WASD support.
+  - `https://arena.2048arena.app` (`/arena` → `arena.html`): Full-screen 8-Format Tournament Engine, Global/Nexus Leaderboards & Sample-Gated Fairness Research.
+  - `https://academy.2048arena.app` (`/academy` → `academy.html`): Full-screen Playable Puzzle Foundry 4.0 (Exact Solvers + D4 Dedup), 6-Region Campaign 4.0, 12 Strategy Lessons & 20 Endgames.
+  - `https://lab.2048arena.app` (`/lab` → `lab.html`): Full-screen N-Tuple RL Training Studio, Safe Model Registry, Held-Out Evolution Lab, Generalized AI Matrix & Analytics 4.0 Workbench.
+  - `https://workshop.2048arena.app` (`/workshop` → `workshop.html`): Full-screen ARL 4.0 Visual Node Graph Sandbox, Step Debugger & Community Rules Browser.
+- **Cross-Subdomain Auth & Preference Sync (`server.py`, `js/portal_nav.js`, `css/portal.css`)**:
+  - Host-header routing + clean sub-path fallback for localhost, offline PWA (`sw.js`) & Android Capacitor.
+  - Shared `Domain=.2048arena.app` `HttpOnly` `arena_session` cookie + `/api/auth/whoami`, shared language & theme cookies, `*.2048arena.app` CORS/CSP/CSRF trust, and Cloudflare proxied CNAME + Tunnel ingress rules.
+
 ## v4.0.1 — Single-Viewport Zero-Scroll Layout Update (Build 401) — 2026-12-30
 - **Desktop & Mobile Zero-Scroll (`100dvh`) Redesign (`css/app.css`, `js/evolution.js`, `js/horizons_ui.js`, `js/mastery_ui.js`)**:
   - Desktop (`>= 960px`): Expanded container (`1240px`), single-row horizontal Hero + inline 4 shortcuts, and balanced 2-column × 3-row Home Bento Grid fitting 100% inside `1280×720` and `1280×800` with `0px` vertical/horizontal scrolling.

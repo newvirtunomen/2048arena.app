@@ -735,11 +735,19 @@
         </div>
       `;
       grid.insertBefore(card, grid.children[1] || null);
-      document.getElementById("h4OpenNexusBtn").onclick = () => openNexusModal();
-      document.getElementById("h4OpenTacticsBtn").onclick = () => openTacticsModal("vs_ai");
-      document.getElementById("h4OpenWorldBtn").onclick = () => openDynamicWorldModal();
-      document.getElementById("h4OpenExp4Btn").onclick = () => openExpeditionV4Modal();
-      document.getElementById("h4OpenAn4Btn").onclick = () => openAnalytics4Modal();
+      const goPortal = (id, q, fallback) => {
+        const Portal = root.Game2048Portal;
+        if (Portal && typeof Portal.navigatePortal === "function" && !Portal.isSpaFallbackMode()) {
+          Portal.navigatePortal(id, q);
+        } else {
+          fallback();
+        }
+      };
+      document.getElementById("h4OpenNexusBtn").onclick = () => goPortal("play", "studio=nexus", () => openNexusModal());
+      document.getElementById("h4OpenTacticsBtn").onclick = () => goPortal("play", "studio=tactics", () => openTacticsModal("vs_ai"));
+      document.getElementById("h4OpenWorldBtn").onclick = () => goPortal("play", "studio=worlds", () => openDynamicWorldModal());
+      document.getElementById("h4OpenExp4Btn").onclick = () => goPortal("play", "studio=expedition", () => openExpeditionV4Modal());
+      document.getElementById("h4OpenAn4Btn").onclick = () => goPortal("lab", "tab=analytics", () => openAnalytics4Modal());
     }
 
     // 2. Arena: Tournament Engine 4.0 + Delayed Spectator + Fairness launcher

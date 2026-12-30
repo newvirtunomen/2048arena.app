@@ -152,7 +152,16 @@
     }
 
     let activeModId = "home";
-    const switchMod = (m) => { activeModId = paneMap[m] ? m : "home"; activateModule(activeModId); };
+    const switchMod = (m) => {
+      const target = paneMap[m] ? m : "home";
+      const Portal = root.Game2048Portal;
+      if (target !== "home" && Portal && typeof Portal.navigatePortal === "function" && !Portal.isSpaFallbackMode()) {
+        Portal.navigatePortal(target);
+        return;
+      }
+      activeModId = target;
+      activateModule(activeModId);
+    };
     nav.querySelectorAll("[data-evo-mod]").forEach((btn) => {
       btn.addEventListener("click", () => switchMod(btn.getAttribute("data-evo-mod")));
     });
@@ -163,6 +172,21 @@
     }
     root.Game2048EvolutionSwitch = switchMod;
     switchMod("home");
+
+    // Handle cross-subdomain deep links (?launch=<mode>, ?campaign=<id>, ?login=1)
+    try {
+      const qs = new URLSearchParams(root.location ? root.location.search : "");
+      const launchId = qs.get("launch");
+      const campId = qs.get("campaign");
+      const wantLogin = qs.get("login");
+      if (launchId) {
+        setTimeout(() => launchModeById(launchId), 160);
+      } else if (campId && root.Game2048Campaign) {
+        setTimeout(() => openCampaignModal(campId), 180);
+      } else if (wantLogin === "1") {
+        setTimeout(() => document.getElementById("homeSwitchAccountBtn")?.click(), 180);
+      }
+    } catch {}
   }
 
   // =========================================================================
@@ -246,10 +270,22 @@
 
     document.getElementById("evoHomePlayClassic").onclick = () => launchModeById("normal");
     document.getElementById("evoHomeDailyBtn").onclick = () => launchModeById("daily");
-    document.getElementById("evoHomeCampaignBtn").onclick = () => openCampaignModal();
+    document.getElementById("evoHomeCampaignBtn").onclick = () => {
+      const Portal = root.Game2048Portal;
+      if (Portal && !Portal.isSpaFallbackMode()) Portal.navigatePortal("academy", "tab=campaign");
+      else openCampaignModal();
+    };
     document.getElementById("evoHomeRushBtn").onclick = () => openPuzzleRushModal();
-    document.getElementById("evoHomeExploreAllBtn").onclick = () => root.Game2048EvolutionSwitch?.("play");
-    document.getElementById("evoHomeOpenArenaBtn").onclick = () => root.Game2048EvolutionSwitch?.("arena");
+    document.getElementById("evoHomeExploreAllBtn").onclick = () => {
+      const Portal = root.Game2048Portal;
+      if (Portal && !Portal.isSpaFallbackMode()) Portal.navigatePortal("play", "studio=catalog");
+      else root.Game2048EvolutionSwitch?.("play");
+    };
+    document.getElementById("evoHomeOpenArenaBtn").onclick = () => {
+      const Portal = root.Game2048Portal;
+      if (Portal && !Portal.isSpaFallbackMode()) Portal.navigatePortal("arena");
+      else root.Game2048EvolutionSwitch?.("arena");
+    };
     const togGuide = document.getElementById("evoToggleGuideBtn");
     if (togGuide) {
       togGuide.onclick = () => {

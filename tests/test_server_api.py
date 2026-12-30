@@ -1687,6 +1687,27 @@ def run_tests():
                     assert c_dir == 403, "Directory listing on /js/ must return 403"
                     print("[PASS] 75. v4.0 Puzzle Foundry D4 409 Dedup, ARL Sandbox, Safe Model Registry, Fairness Gate & 403 Dir Guard verified")
 
+                    # 76. Multi-Subdomain Host Routing, Clean Sub-Paths & Cross-Subdomain Session Cookie (/api/auth/whoami)
+                    for sub_host, marker in [
+                        ("play.2048arena.app", "playPortalMain"),
+                        ("arena.2048arena.app", "arenaPortalMain"),
+                        ("academy.2048arena.app", "academyPortalMain"),
+                        ("lab.2048arena.app", "labPortalMain"),
+                        ("workshop.2048arena.app", "wsPortalMain"),
+                    ]:
+                        c_sub, h_sub, b_sub = req("/", headers={"Host": sub_host})
+                        assert c_sub == 200 and marker in b_sub, f"Host {sub_host} failed to serve dedicated page"
+                        assert "Host" in (h_sub.get("Vary") or ""), f"Host {sub_host} HTML missing Vary: Host"
+                    for pth, marker in [("/play", "playPortalMain"), ("/arena", "arenaPortalMain"), ("/academy", "academyPortalMain"), ("/lab", "labPortalMain"), ("/workshop", "wsPortalMain"), ("/nexus", "playPortalMain")]:
+                        c_p, _, b_p = req(pth)
+                        assert c_p == 200 and marker in b_p, f"Path {pth} failed"
+                    c_who, _, b_who = req("/api/auth/whoami", headers={"Cookie": f"arena_session={etok1}"})
+                    d_who = json.loads(b_who)
+                    assert c_who == 200 and d_who.get("signedIn") is True and d_who.get("userKey") == "evoalpha", f"Cookie whoami failed: {d_who}"
+                    c_who_anon, _, b_who_anon = req("/api/auth/whoami")
+                    assert c_who_anon == 200 and json.loads(b_who_anon).get("signedIn") is False
+                    print("[PASS] 76. v4.1.0 Multi-Subdomain Host Routing (5 subdomains), Clean Sub-Paths & Cross-Subdomain Session Cookie verified")
+
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok1})
                     req("/api/profile/delete", method="POST", body={"confirm": "DELETE"}, headers={"X-Session-Token": etok2})
                 finally:
