@@ -443,6 +443,19 @@ async function main() {
     assert.equal(devRes.hasSdk, true, "Developer portal must document @2048arena/sdk");
     await snap("v600_developer_desktop.png");
 
+    // 9. Dedicated Per-Mode Pages (/mode/conveyor, /mode/fibonacci, /mode/3d)
+    for (const mid of ["conveyor", "fibonacci", "3d"]) {
+      await goto(`/mode/${mid}`, 1280, 720, false);
+      const mRes = await evalJs(`(() => {
+        const hasBoard = !!document.querySelector(".h4-grid");
+        const hasHero = !!document.querySelector(".mode-hero");
+        document.querySelector("[data-m-dir]")?.click();
+        return { hasBoard, hasHero, title: document.title };
+      })()`);
+      assert.equal(mRes.hasBoard && mRes.hasHero, true, `Dedicated mode page /mode/${mid} must render hero & playable board`);
+    }
+    await snap("v600_mode_dedicated.png");
+
     assert.equal(jsErrors.length, 0, `JS runtime errors encountered: ${JSON.stringify(jsErrors)}`);
     assert.equal(netErrors.length, 0, `Network errors encountered: ${JSON.stringify(netErrors)}`);
 

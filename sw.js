@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
   "/workshop",
   "/profile",
   "/developer",
+  "/mode",
   "/css/design_system.css",
   "/css/app.css",
   "/css/portal.css",

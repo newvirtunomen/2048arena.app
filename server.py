@@ -117,6 +117,8 @@ CLEAN_PATH_PAGE_MAP = {
     "/profile.html": "profile.html",
     "/developer": "developer.html",
     "/developer.html": "developer.html",
+    "/mode": "mode.html",
+    "/mode.html": "mode.html",
 }
 TRUSTED_WEB_HOSTS = {
     "2048arena.app",
@@ -1985,6 +1987,11 @@ class GameHandler(SimpleHTTPRequestHandler):
             pg_file = os.path.join(BASE_DIR, CLEAN_PATH_PAGE_MAP[parsed.path])
             if os.path.isfile(pg_file):
                 self.send_gzip_html(pg_file, head_only=head_only)
+                return True
+        if parsed.path.startswith("/mode/") and re.fullmatch(r"/mode/[a-zA-Z0-9_-]{1,40}", parsed.path):
+            mode_file = os.path.join(BASE_DIR, "mode.html")
+            if os.path.isfile(mode_file):
+                self.send_gzip_html(mode_file, head_only=head_only)
                 return True
         if parsed.path in ("/embed", "/embed.html"):
             emb_path = os.path.join(BASE_DIR, "embed.html")

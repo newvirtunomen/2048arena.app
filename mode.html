@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Game Mode — 2048 Arena</title>
+  <meta name="description" content="2048 Arena dedicated game mode page with deterministic seeds, rules, local best tracking and swipe/keyboard play." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/design_system.css?v=600" />
+  <link rel="stylesheet" href="/css/app.css?v=600" />
+  <link rel="stylesheet" href="/css/portal.css?v=600" />
+  <style>
+    .mode-hero {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #27221d 0%, #3d342c 60%, #57483b 100%);
+      color: #fdfbf7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mode-hero-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .mode-hero-kicker { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.78; }
+    .mode-hero-title { font-size: 16px; font-weight: 900; line-height: 1.2; }
+    .mode-hero-desc { font-size: 11.5px; opacity: 0.88; }
+    .mode-fog-cell {
+      background: repeating-linear-gradient(45deg, #3f3a35, #3f3a35 6px, #4b453f 6px, #4b453f 12px) !important;
+      color: rgba(255,255,255,0.55) !important;
+    }
+    .mode-conveyor-row { box-shadow: inset 0 0 0 2px #0ea5e9; }
+    .mode-bomb-cell { box-shadow: 0 0 0 2.5px #ef4444, 0 0 12px rgba(239,68,68,0.45) !important; }
+    .mode-related-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mode-related-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      text-decoration: none; border: 1px solid var(--border);
+      background: var(--bg-subtle); color: var(--text-strong);
+    }
+    .mode-related-pill:hover { border-color: var(--btn-bg); }
+    .cube3d-layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 460px; }
+    .cube3d-layer { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="modePortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
+  </div>
+
+  <script src="/js/core.js?v=600"></script>
+  <script src="/js/engine.js?v=600"></script>
+  <script src="/js/engine_v4.js?v=600"></script>
+  <script src="/js/engine_v5.js?v=600"></script>
+  <script src="/js/modes_registry.js?v=600"></script>
+  <script src="/js/nexus.js?v=600"></script>
+  <script src="/js/tactics.js?v=600"></script>
+  <script src="/js/dynamic_worlds.js?v=600"></script>
+  <script src="/js/portal_nav.js?v=600"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const E5 = window.Game2048EngineV5;
+      const Reg = window.Game2048ModesRegistry;
+      const Nx = window.Game2048Nexus;
+      const Tac = window.Game2048Tactics;
+      const DW = window.Game2048DynamicWorlds;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("modePortalMain");
+
+      // Resolve mode ID from clean path (/mode/<id>) or query (?id=<id>)
+      function resolveModeId() {
+        const qs = new URLSearchParams(location.search);
+        const qId = (qs.get("id") || "").trim().toLowerCase();
+        if (qId) return qId;
+        const m = (location.pathname || "").match(/^\/mode\/([a-z0-9_-]+)/i);
+        if (m && m[1]) return m[1].toLowerCase();
+        return "normal";
+      }
+
+      const rawId = resolveModeId();
+      const BESPOKE_REDIRECTS = {
+        roguelike: "expedition",
+        expedition: "expedition",
+        puzzle_foundry: "puzzles",
+        endgames: "puzzles",
+        puzzlerush: "puzzles",
+        campaign: "academy",
+        workshop_rules: "workshop",
+        pvp: "arena",
+        async_challenge: "arena",
+      };
+      if (BESPOKE_REDIRECTS[rawId]) {
+        P.navigatePortal(BESPOKE_REDIRECTS[rawId]);
+        return;
+      }
+
+      const modeMeta = Reg.getModeById(rawId) || Reg.getModeById("normal");
+      const modeId = modeMeta.id;
+      const bestKey = `arena2048_mode_best_${modeId}`;
+      Reg.recordRecentMode(modeId);
+
+      // Update page title & canonical SEO tags dynamically
+      const modeTitle = en() ? modeMeta.titleEn : modeMeta.titleZh;
+      document.title = `${modeTitle} — 2048 Arena`;
+      let canon = document.querySelector('link[rel="canonical"]');
+      if (!canon) { canon = document.createElement("link"); canon.rel = "canonical"; document.head.appendChild(canon); }
+      canon.href = `https://play.2048arena.app/mode/${encodeURIComponent(modeId)}`;
+
+      function getBest() {
+        try { return Number(localStorage.getItem(bestKey) || 0) || 0; } catch { return 0; }
+      }
+      function setBest(sc) {
+        if (sc > getBest()) { try { localStorage.setItem(bestKey, String(sc)); } catch {} }
+      }
+
+      // Build exact Engine 6.0 ruleset for any modeId
+      function buildRulesForMode(id) {
+        const today = new Date().toISOString().slice(0, 10);
+        if (id === "2x2") return { modeId: "2x2", rows: 2, cols: 2, goalTile: 16 };
+        if (id === "3x3") return { modeId: "3x3", rows: 3, cols: 3, goalTile: 256 };
+        if (id === "5x5") return { modeId: "5x5", rows: 5, cols: 5, goalTile: 4096 };
+        if (id === "6x6") return { modeId: "6x6", rows: 6, cols: 6, goalTile: 8192 };
+        if (id === "fibonacci") return { modeId: "fibonacci", mergeRule: "fibonacci", goalTile: 2584 };
+        if (id === "threes") return { modeId: "threes", mergeRule: "threes", goalTile: 1536 };
+        if (id === "toroidal") return { modeId: "toroidal", topology: "toroidal" };
+        if (id === "portal") return { modeId: "portal", topology: "portal", portals: [[0, 3, 3, 0]] };
+        if (id === "hex6") return { modeId: "hex6", topology: "hex6" };
+        if (id === "obstacle") return { modeId: "obstacle", obstacles: [[1, 1], [2, 2]] };
+        if (id === "cross_mask") return { modeId: "cross_mask", rows: 5, cols: 5, obstacles: [[0, 0], [0, 4], [4, 0], [4, 4]] };
+        if (id === "blackhole") return { modeId: "blackhole", blackholes: [[1, 2]] };
+        if (id === "conveyor") return { modeId: "conveyor", conveyorRow: 1 };
+        if (id === "fog") return { modeId: "fog", fogEnabled: true };
+        if (id === "bomb") return { modeId: "bomb", bombInterval: 10 };
+        if (id === "blitz") return { modeId: "blitz", timeLimitSec: 60 };
+        if (id === "speeddeath") return { modeId: "speeddeath", moveLimit: 40, goalTile: 256 };
+        if (id === "daily") return { modeId: "daily", competitive: true, _defaultSeed: `DAILY-${today}` };
+        if (id === "pure_logic") return { modeId: "pure_logic", spawnProb4: 0, finiteDeck: [] };
+        if (id === "finite_deck") return { modeId: "finite_deck", finiteDeck: [2, 2, 4, 2, 2, 4, 2, 8, 2, 2, 4, 2, 2, 4, 2, 2, 4, 8, 2, 4, 2, 2, 4, 2] };
+        if (id === "zen") return { modeId: "zen", allowUndo: true, endlessAfterGoal: true };
+        if (id === "sandbox") return { modeId: "sandbox", allowUndo: true, endlessAfterGoal: true };
+        return { modeId: id, rows: 4, cols: 4 };
+      }
+
+      const qsSeed = (new URLSearchParams(location.search).get("seed") || "").trim();
+      const baseRules = buildRulesForMode(modeId);
+      let currentSeed = qsSeed || baseRules._defaultSeed || `${modeId.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+      let flashMsg = "";
+      let sandboxBrush = 16;
+      let blitzLeft = baseRules.timeLimitSec || 0;
+      let blitzTimer = null;
+
+      // Bespoke state for Nexus / Tactics / Dynamic Worlds / 3D / Standard Engine 6.0
+      let sess = null;
+      let nxState = null;
+      let tacState = null;
+      let dwState = null;
+      let cube3d = null;
+
+      function init3DCube() {
+        const layers = Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => [0, 0, 0]));
+        layers[0][0][0] = 2; layers[1][1][1] = 2; layers[2][2][2] = 4;
+        return { layers, score: 0, moves: 0, status: "active" };
+      }
+      function slideLine3D(line) {
+        const nz = line.filter((v) => v > 0);
+        const out = [];
+        let gain = 0;
+        for (let i = 0; i < nz.length; i++) {
+          if (i + 1 < nz.length && nz[i] === nz[i + 1]) { out.push(nz[i] * 2); gain += nz[i] * 2; i++; }
+          else out.push(nz[i]);
+        }
+        while (out.length < 3) out.push(0);
+        const changed = out.some((v, idx) => v !== line[idx]);
+        return { out, gain, changed };
+      }
+      function move3DCube(axisDir) {
+        // 0:Up 1:Down 2:Left 3:Right 4:Front(z-) 5:Back(z+)
+        let anyChanged = false, totalGain = 0;
+        const L = cube3d.layers;
+        if (axisDir <= 3) {
+          for (let z = 0; z < 3; z++) {
+            for (let i = 0; i < 3; i++) {
+              const line = [];
+              for (let j = 0; j < 3; j++) {
+                if (axisDir === 2) line.push(L[z][i][j]);
+                else if (axisDir === 3) line.push(L[z][i][2 - j]);
+                else if (axisDir === 0) line.push(L[z][j][i]);
+                else line.push(L[z][2 - j][i]);
+              }
+              const r = slideLine3D(line);
+              if (r.changed) { anyChanged = true; totalGain += r.gain; }
+              for (let j = 0; j < 3; j++) {
+                if (axisDir === 2) L[z][i][j] = r.out[j];
+                else if (axisDir === 3) L[z][i][2 - j] = r.out[j];
+                else if (axisDir === 0) L[z][j][i] = r.out[j];
+                else L[z][2 - j][i] = r.out[j];
+              }
+            }
+          }
+        } else {
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 3; c++) {
+              const line = axisDir === 4 ? [L[0][r][c], L[1][r][c], L[2][r][c]] : [L[2][r][c], L[1][r][c], L[0][r][c]];
+              const res = slideLine3D(line);
+              if (res.changed) { anyChanged = true; totalGain += res.gain; }
+              if (axisDir === 4) { L[0][r][c] = res.out[0]; L[1][r][c] = res.out[1]; L[2][r][c] = res.out[2]; }
+              else { L[2][r][c] = res.out[0]; L[1][r][c] = res.out[1]; L[0][r][c] = res.out[2]; }
+            }
+          }
+        }
+        if (!anyChanged) return;
+        cube3d.score += totalGain;
+        cube3d.moves++;
+        setBest(cube3d.score);
+        const emp = [];
+        for (let z = 0; z < 3; z++) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (L[z][r][c] === 0) emp.push([z, r, c]);
+        if (emp.length) {
+          const [ez, er, ec] = emp[(cube3d.moves * 7 + totalGain) % emp.length];
+          L[ez][er][ec] = (cube3d.moves % 9 === 0) ? 4 : 2;
+        }
+      }
+
+      function startFreshRun(seedStr) {
+        currentSeed = seedStr || currentSeed;
+        flashMsg = "";
+        if (blitzTimer) { clearInterval(blitzTimer); blitzTimer = null; }
+        if (modeId === "nexus" && Nx) {
+          nxState = Nx.createNexusState("dual_conduit", currentSeed);
+        } else if (modeId === "tactics" && Tac) {
+          tacState = Tac.createTacticsMatch({ seed: currentSeed, playerNames: ["You", "Tactics AI"], aiSeat: 1 });
+        } else if (modeId === "dynamic_worlds" && DW) {
+          dwState = DW.createDynamicWorldState("glacier_shift", currentSeed);
+        } else if (modeId === "3d") {
+          cube3d = init3DCube();
+        } else {
+          sess = E5.createSession({ seed: currentSeed, rules: baseRules });
+          if (baseRules.timeLimitSec > 0) {
+            blitzLeft = baseRules.timeLimitSec;
+            blitzTimer = setInterval(() => {
+              if (!sess || sess.status !== "active") { clearInterval(blitzTimer); blitzTimer = null; return; }
+              blitzLeft = Math.max(0, blitzLeft - 1);
+              if (blitzLeft === 0) { sess.status = "lost"; sess.endReason = "time_up"; clearInterval(blitzTimer); blitzTimer = null; }
+              render();
+            }, 1000);
+          }
+        }
+      }
+
+      function renderCustomBoard(session) {
+        const g = session.grid;
+        const cols = g[0].length;
+        const fogMask = session.rules.fogEnabled ? E5.getFogVisibilityMask(session) : null;
+        const convRow = session.rules.conveyorRow;
+        const bomb = session.activeBomb;
+        const cellFont = cols >= 6 ? 13 : (cols === 5 ? 15 : 18);
+        return `<div class="h4-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));max-width:${cols >= 5 ? 360 : 330}px;">
+          ${g.map((row, r) => row.map((v, c) => {
+            const isFog = fogMask && !fogMask[r][c] && v > 0;
+            const isConv = convRow === r;
+            const isBomb = bomb && bomb.r === r && bomb.c === c;
+            const cls = `h4-cell ${isFog ? "mode-fog-cell" : ""} ${isConv ? "mode-conveyor-row" : ""} ${isBomb ? "mode-bomb-cell" : ""}`;
+            const label = isFog ? "?" : (v === -1 ? "■" : (v === -2 ? "●" : (v > 0 ? String(v) : "")));
+            const extra = isBomb ? `<sup style="font-size:9px;color:#ef4444;margin-left:1px;">💣${bomb.turnsLeft}</sup>` : "";
+            const clickAttr = modeId === "sandbox" ? `data-sb-cell="${r},${c}"` : "";
+            return `<div class="${cls}" data-v="${isFog ? 0 : v}" ${clickAttr} style="font-size:${cellFont}px;cursor:${modeId === "sandbox" ? "pointer" : "default"};">${label}${extra}</div>`;
+          }).join("")).join("")}
+        </div>`;
+      }
+
+      function renderRelatedHtml() {
+        const same = Reg.MODES.filter((m) => m.category === modeMeta.category && m.id !== modeId).slice(0, 5);
+        return `<div class="mode-related-row">
+          ${same.map((m) => `<a class="mode-related-pill" href="${esc(P.modeUrl(m.id))}">${esc(en() ? m.titleEn : m.titleZh)}</a>`).join("")}
+        </div>`;
+      }
+
+      function render() {
+        const related = renderRelatedHtml();
+        const heroHtml = `<div class="mode-hero">
+          <div class="mode-hero-copy">
+            <span class="mode-hero-kicker">${esc(modeMeta.category)} · ${"★".repeat(modeMeta.difficulty || 2)} · ~${modeMeta.estMin || 5} min</span>
+            <span class="mode-hero-title">${esc(en() ? modeMeta.titleEn : modeMeta.titleZh)}</span>
+            <span class="mode-hero-desc">${esc(en() ? modeMeta.descEn : modeMeta.descZh)}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-sec" id="mShareBtn" type="button" style="padding:5px 10px;font-size:11px;">🔗 ${en() ? "Copy Link" : "复制本玩法链接"}</button>
+            <a class="btn-sec" href="${esc(P.portalUrl("play", "studio=catalog"))}" style="padding:5px 10px;font-size:11px;text-decoration:none;">← ${en() ? "All 40 Modes" : "全部 40 种玩法"}</a>
+          </div>
+        </div>`;
+
+        let stageHtml = "";
+        let kpiHtml = "";
+        let controlsHtml = "";
+
+        if (modeId === "nexus" && nxState) {
+          setBest(nxState.shared.score);
+          kpiHtml = `<div class="portal-kpi-row">
+            <span class="portal-kpi">Score <strong>${nxState.shared.score}</strong></span>
+            <span class="portal-kpi">Best <strong>${getBest()}</strong></span>
+            <span class="portal-kpi">⚡ <strong>${nxState.shared.energy}</strong></span>
+            <span class="portal-kpi">🔗 Cross <strong>${nxState.shared.crossMerges}</strong></span>
+          </div>`;
+          stageHtml = `<div class="h4-boards-row">${nxState.boards.map((b, i) => `
+            <div class="h4-board-panel ${i === 0 ? "active" : ""}">
+              <div style="font-size:11px;font-weight:800;margin-bottom:4px;">${esc(b.name)} · Max ${Math.max(...b.grid.flat())}</div>
+              ${P.renderGridHtml(b.grid, { maxW: 210 })}
+            </div>`).join("")}</div>`;
+          controlsHtml = `${P.renderControlHintHtml()}<div class="portal-controls-pad">
+            <span></span><button class="btn" type="button" data-m-dir="0">↑</button><span></span>
+            <button class="btn" type="button" data-m-dir="2">←</button><button class="btn" type="button" data-m-dir="1">↓</button><button class="btn" type="button" data-m-dir="3">→</button>
+          </div>`;
+        } else if (modeId === "tactics" && tacState) {
+          setBest(tacState.players[0].score);
+          kpiHtml = `<div class="portal-kpi-row">
+            <span class="portal-kpi">You <strong>${tacState.players[0].score}</strong></span>
+            <span class="portal-kpi">AI <strong>${tacState.players[1].score}</strong></span>
+            <span class="portal-kpi">⚡ <strong>${tacState.players[0].energy}</strong></span>
+            <span class="portal-kpi">Turn <strong>${tacState.turn}</strong></span>
+          </div>`;
+          stageHtml = `<div class="h4-boards-row">${tacState.players.map((pl, idx) => `
+            <div class="h4-board-panel ${tacState.activeSeat === idx ? "active" : ""}">
+              <div style="font-size:11px;font-weight:800;margin-bottom:4px;">${esc(pl.name)} · ${pl.score}</div>
+              ${P.renderGridHtml(pl.grid, { maxW: 210 })}
+            </div>`).join("")}</div>`;
+          controlsHtml = `${P.renderControlHintHtml()}<div class="portal-controls-pad">
+            <span></span><button class="btn" type="button" data-m-dir="0">↑</button><span></span>
+            <button class="btn" type="button" data-m-dir="2">←</button><button class="btn" type="button" data-m-dir="1">↓</button><button class="btn" type="button" data-m-dir="3">→</button>
+          </div>
+          <button class="btn" id="mTacEnd" type="button" ${!tacState.movedThisTurn ? "disabled" : ""}>✓ ${en() ? "End Turn (AI Responds)" : "结束回合（AI 应战）"}</button>`;
+        } else if (modeId === "dynamic_worlds" && dwState) {
+          setBest(dwState.score);
+          kpiHtml = `<div class="portal-kpi-row">
+            <span class="portal-kpi">Score <strong>${dwState.score}</strong></span>
+            <span class="portal-kpi">Best <strong>${getBest()}</strong></span>
+            <span class="portal-kpi">Moves <strong>${dwState.moves}</strong></span>
+            <span class="portal-kpi">⚡ <strong>${dwState.energy}</strong></span>
+          </div>`;
+          stageHtml = P.renderGridHtml(dwState.grid, { maxW: 320 });
+          controlsHtml = `${P.renderControlHintHtml()}<div class="portal-controls-pad">
+            <span></span><button class="btn" type="button" data-m-dir="0">↑</button><span></span>
+            <button class="btn" type="button" data-m-dir="2">←</button><button class="btn" type="button" data-m-dir="1">↓</button><button class="btn" type="button" data-m-dir="3">→</button>
+          </div>`;
+        } else if (modeId === "3d" && cube3d) {
+          kpiHtml = `<div class="portal-kpi-row">
+            <span class="portal-kpi">Score <strong>${cube3d.score}</strong></span>
+            <span class="portal-kpi">Best <strong>${getBest()}</strong></span>
+            <span class="portal-kpi">Moves <strong>${cube3d.moves}</strong></span>
+          </div>`;
+          stageHtml = `<div class="cube3d-layers">${cube3d.layers.map((lay, z) => `<div class="cube3d-layer">
+            <strong style="font-size:11px;">Layer Z=${z + 1}</strong>
+            ${P.renderGridHtml(lay, { maxW: 135 })}
+          </div>`).join("")}</div>`;
+          controlsHtml = `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+            <button class="btn" type="button" data-m-dir="0">↑</button>
+            <button class="btn" type="button" data-m-dir="1">↓</button>
+            <button class="btn" type="button" data-m-dir="2">←</button>
+            <button class="btn" type="button" data-m-dir="3">→</button>
+            <button class="btn-sec" type="button" data-m-dir="4">⬇ Z-Front (Q)</button>
+            <button class="btn-sec" type="button" data-m-dir="5">⬆ Z-Back (E)</button>
+          </div>`;
+        } else if (sess) {
+          setBest(sess.score);
+          const extraPill = sess.rules.conveyorRow >= 0
+            ? `<span class="ds-badge ds-badge-ok">➡ ${en() ? "Belt Row 2" : "第 2 行自动传送带"}</span>`
+            : (sess.rules.fogEnabled
+              ? `<span class="ds-badge ds-badge-warn">🌫 ${en() ? "Fog Active" : "迷雾遮蔽已开启"}</span>`
+              : (sess.activeBomb
+                ? `<span class="ds-badge ds-badge-err">💣 ${en() ? `Bomb: ${sess.activeBomb.turnsLeft} moves` : `拆弹倒计时 ${sess.activeBomb.turnsLeft} 步`}</span>`
+                : (baseRules.timeLimitSec > 0
+                  ? `<span class="ds-badge ${blitzLeft <= 10 ? "ds-badge-err" : ""}">⏱ ${blitzLeft}s</span>`
+                  : "")));
+          kpiHtml = `<div class="portal-kpi-row">
+            <span class="portal-kpi">🏆 <strong>${sess.score}</strong></span>
+            <span class="portal-kpi">👑 Best <strong>${getBest()}</strong></span>
+            <span class="portal-kpi">Max <strong>${sess.maxTile}</strong></span>
+            <span class="portal-kpi">Moves <strong>${sess.moves}${sess.rules.moveLimit ? `/${sess.rules.moveLimit}` : ""}</strong></span>
+            ${extraPill}
+          </div>`;
+          const sbBar = modeId === "sandbox" ? `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;">
+            ${[0, 2, 4, 8, 16, 32, 64, 128, 256, -1, -2].map((v) => `<button type="button" data-sb-brush="${v}" class="${sandboxBrush === v ? "btn" : "btn-sec"}" style="padding:3px 7px;font-size:11px;">${v === 0 ? "✕" : (v === -1 ? "■" : (v === -2 ? "●" : v))}</button>`).join("")}
+          </div>` : "";
+          const deckStrip = (sess.rules.finiteDeck && sess.rules.finiteDeck.length)
+            ? `<div style="font-size:11px;color:var(--text-muted);">${en() ? "Next Queue" : "出块序列预告"}: <strong>${sess.rules.finiteDeck.slice(sess.deckCursor, sess.deckCursor + 6).join(" → ") || "Empty"}</strong></div>`
+            : "";
+          stageHtml = `${sbBar}${deckStrip}${renderCustomBoard(sess)}${sess.status !== "active" ? `<div class="ds-notice" style="width:100%;text-align:center;"><strong>${sess.status === "won" ? (en() ? "🎉 Victory!" : "🎉 挑战达成！") : (en() ? "Game Over" : "对局结束")}</strong> (${esc(sess.endReason || sess.status)})</div>` : ""}`;
+          controlsHtml = `${P.renderControlHintHtml()}<div class="portal-controls-pad">
+            <span></span><button class="btn" type="button" data-m-dir="0">↑</button><span></span>
+            <button class="btn" type="button" data-m-dir="2">←</button><button class="btn" type="button" data-m-dir="1">↓</button><button class="btn" type="button" data-m-dir="3">→</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${sess.rules.allowUndo ? `<button class="btn-sec" id="mUndo" type="button" ${!sess.undoStack.length ? "disabled" : ""} style="padding:5px 10px;font-size:11.5px;">↶ ${en() ? "Undo" : "撤销"}</button>` : ""}
+            <button class="btn" id="mRestart" type="button" style="padding:5px 12px;font-size:11.5px;">🔄 ${en() ? "Restart" : "重开本局"}</button>
+          </div>`;
+        }
+
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel" style="align-items:center;">
+            ${heroHtml}
+            ${kpiHtml}
+            ${stageHtml}
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>${P.icon("play")} ${en() ? "Controls & Rules" : "操控与规则说明"}</h2>
+              <span class="ds-badge">${modeMeta.ranked ? (en() ? "Ranked" : "排位") : (en() ? "Casual" : "自由")}</span>
+            </div>
+            ${controlsHtml}
+            <div class="portal-mini-card" style="gap:4px;">
+              <strong>📖 ${en() ? "Mode Rules" : "专属规则"}</strong>
+              <span style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">${esc(en() ? (modeMeta.rulesEn || modeMeta.descEn) : (modeMeta.rulesZh || modeMeta.descZh))}</span>
+            </div>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <input class="lb-input" id="mSeedIn" value="${esc(currentSeed)}" style="flex:1;font-size:11.5px;padding:4px 8px;" aria-label="Seed" />
+              <button class="btn-sec" id="mSeedApply" type="button" style="padding:4px 9px;font-size:11px;">🌱 ${en() ? "Apply Seed" : "应用种子"}</button>
+            </div>
+            ${flashMsg ? `<div class="ds-notice" style="font-size:11.5px;">${esc(flashMsg)}</div>` : ""}
+            <div>
+              <div style="font-size:11px;font-weight:800;margin-bottom:5px;color:var(--text-muted);">${en() ? "Related Modes" : "同类独立玩法页"}</div>
+              ${related}
+            </div>
+          </aside>
+        </div>`;
+
+        const handleDir = (d) => {
+          if (modeId === "nexus" && nxState) { Nx.applyNexusMove(nxState, d); }
+          else if (modeId === "tactics" && tacState) { Tac.applyTacticsMove(tacState, d); }
+          else if (modeId === "dynamic_worlds" && dwState) { DW.applyDynamicWorldMove(dwState, d); }
+          else if (modeId === "3d" && cube3d) { move3DCube(d); }
+          else if (sess) { E5.applyAction(sess, { type: "move", dir: d }); }
+          render();
+        };
+
+        main.querySelectorAll("[data-m-dir]").forEach((b) => { b.onclick = () => handleDir(Number(b.getAttribute("data-m-dir"))); });
+        const gridEl = main.querySelector(".h4-grid");
+        if (gridEl && modeId !== "sandbox") P.bindBoardSwipe(gridEl, (d) => handleDir(d));
+
+        main.querySelectorAll("[data-sb-brush]").forEach((b) => { b.onclick = () => { sandboxBrush = Number(b.getAttribute("data-sb-brush")); render(); }; });
+        main.querySelectorAll("[data-sb-cell]").forEach((el) => {
+          el.onclick = () => {
+            if (!sess) return;
+            const [r, c] = el.getAttribute("data-sb-cell").split(",").map(Number);
+            sess.grid[r][c] = sandboxBrush;
+            sess.maxTile = E5.getMaxTile(sess.grid);
+            render();
+          };
+        });
+
+        const tacEnd = document.getElementById("mTacEnd");
+        if (tacEnd) tacEnd.onclick = () => { Tac.endTacticsTurn(tacState); Tac.runTacticsAiTurn(tacState, 1); render(); };
+        const undoBtn = document.getElementById("mUndo");
+        if (undoBtn) undoBtn.onclick = () => { E5.undo(sess); render(); };
+        const restBtn = document.getElementById("mRestart");
+        if (restBtn) restBtn.onclick = () => { startFreshRun(currentSeed); render(); };
+        const seedApply = document.getElementById("mSeedApply");
+        if (seedApply) seedApply.onclick = () => {
+          const val = (document.getElementById("mSeedIn")?.value || "").trim();
+          startFreshRun(val || `${modeId.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`);
+          flashMsg = en() ? `Started with seed ${currentSeed}` : `已应用种子 ${currentSeed} 开启新局`;
+          render();
+        };
+        const shareBtn = document.getElementById("mShareBtn");
+        if (shareBtn) shareBtn.onclick = () => {
+          const url = `${location.origin}${location.pathname}?seed=${encodeURIComponent(currentSeed)}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
+          flashMsg = en() ? `Copied link: ${url}` : `已复制本玩法专属链接！`;
+          render();
+        };
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        const map = { ArrowUp: 0, w: 0, W: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowRight: 3, d: 3, D: 3 };
+        if (modeId === "3d") { map.q = 4; map.Q = 4; map.e = 5; map.E = 5; }
+        if (!(e.key in map)) return;
+        e.preventDefault();
+        const d = map[e.key];
+        if (modeId === "nexus" && nxState) Nx.applyNexusMove(nxState, d);
+        else if (modeId === "tactics" && tacState) Tac.applyTacticsMove(tacState, d);
+        else if (modeId === "dynamic_worlds" && dwState) DW.applyDynamicWorldMove(dwState, d);
+        else if (modeId === "3d" && cube3d) move3DCube(d);
+        else if (sess) E5.applyAction(sess, { type: "move", dir: d });
+        render();
+      });
+
+      P.mountPortalShell({ active: "play" });
+      startFreshRun(currentSeed);
+      render();
+    })();
+  </script>
+</body>
+</html>

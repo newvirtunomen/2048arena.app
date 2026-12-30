@@ -329,6 +329,31 @@
     return `${p.path}${qStr}`;
   }
 
+  const BESPOKE_MODE_PORTALS = Object.freeze({
+    roguelike: "expedition",
+    expedition: "expedition",
+    puzzle_foundry: "puzzles",
+    endgames: "puzzles",
+    puzzlerush: "puzzles",
+    campaign: "academy",
+    workshop_rules: "workshop",
+    pvp: "arena",
+    async_challenge: "arena",
+  });
+
+  function modeUrl(modeId, query = "") {
+    const id = String(modeId || "normal").trim().toLowerCase();
+    if (BESPOKE_MODE_PORTALS[id]) return portalUrl(BESPOKE_MODE_PORTALS[id], query);
+    const qClean = query ? query.replace(/^\?/, "") : "";
+    if (isProdSubdomainEnv()) {
+      return `https://play.${PROD_ROOT}/mode/${encodeURIComponent(id)}${qClean ? `?${qClean}` : ""}`;
+    }
+    if (isStaticHtmlOrigin()) {
+      return `./mode.html?id=${encodeURIComponent(id)}${qClean ? `&${qClean}` : ""}`;
+    }
+    return `/mode/${encodeURIComponent(id)}${qClean ? `?${qClean}` : ""}`;
+  }
+
   function navigatePortal(portalId, query = "") {
     const dest = portalUrl(portalId, query);
     if (root.location) root.location.assign(dest);
@@ -728,7 +753,7 @@
             label: en ? m.nameEn : m.nameZh,
             sub: `${m.category} · ${m.boardSize}x${m.boardSize}`,
             keywords: `${m.id} ${m.nameEn} ${m.nameZh} ${m.category}`.toLowerCase(),
-            run: () => navigatePortal("home", `launch=${encodeURIComponent(m.id)}`),
+            run: () => { if (root.location) root.location.assign(modeUrl(m.id)); },
           });
         }
       }
@@ -978,6 +1003,7 @@
     isEn,
     applySharedTheme,
     portalUrl,
+    modeUrl,
     navigatePortal,
     apiFetch,
     esc,
