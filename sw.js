@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   "/academy",
   "/lab",
   "/workshop",
+  "/css/design_system.css",
   "/css/app.css",
   "/css/portal.css",
   "/icon.svg",
@@ -50,6 +51,8 @@ const STATIC_ASSETS = [
   "/js/growth_v3.js",
   "/js/mastery_ui.js",
   "/js/engine_v4.js",
+  "/js/engine_v5.js",
+  "/js/ai_agent_v5.js",
   "/js/nexus.js",
   "/js/dynamic_worlds.js",
   "/js/tactics.js",
@@ -64,7 +67,9 @@ const STATIC_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => Promise.allSettled(STATIC_ASSETS.map((u) => cache.add(u).catch(() => null))))
+      .then(() => self.skipWaiting())
   );
 });
 

@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AI Research Lab & Analytics 4.0 — 2048 Arena (lab.2048arena.app)</title>
-  <meta name="description" content="2048 Arena AI Lab 4.0: In-Browser N-Tuple TD/TC Training Studio, Held-Out Evolution Lab, Safe Model Registry, Generalized AI & Analytics 4.0." />
+  <title>AI Lab 5.0 · Benchmarks, Training, Strategy Explorer & SDK — 2048 Arena</title>
+  <meta name="description" content="2048 Arena AI Lab 5.0: 11 Real Algorithms (incl. Minimax Alpha-Beta), Benchmark Studio, N-Tuple TD/TC Training Studio, Safe Model Registry, Strategy Explorer & JS/Python Gymnasium SDK." />
+  <link rel="canonical" href="https://lab.2048arena.app/" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/design_system.css?v=410" />
   <link rel="stylesheet" href="/css/app.css?v=410" />
   <link rel="stylesheet" href="/css/portal.css?v=410" />
 </head>
@@ -13,15 +15,18 @@
   <div class="portal-shell">
     <div id="portalTopbarHost"></div>
     <div id="portalSubbarHost"></div>
-    <main class="portal-main" id="labPortalMain"></main>
+    <main class="portal-main" id="labPortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
   </div>
 
   <script src="/js/core.js?v=410"></script>
   <script src="/js/engine.js?v=410"></script>
   <script src="/js/engine_v4.js?v=410"></script>
+  <script src="/js/engine_v5.js?v=410"></script>
   <script src="/js/storage_idb.js?v=410"></script>
   <script src="/js/ai.js?v=410"></script>
+  <script src="/js/ntuple_pretrained.js?v=410"></script>
   <script src="/js/ntuple.js?v=410"></script>
+  <script src="/js/ai_agent_v5.js?v=410"></script>
   <script src="/js/ai_lab_v3.js?v=410"></script>
   <script src="/js/ai_lab_v4.js?v=410"></script>
   <script src="/js/analytics_v4.js?v=410"></script>
@@ -30,6 +35,8 @@
     (() => {
       "use strict";
       const P = window.Game2048Portal;
+      const E5 = window.Game2048EngineV5;
+      const AG5 = window.Game2048AIAgentV5;
       const L4 = window.Game2048AILabV4;
       const An4 = window.Game2048AnalyticsV4;
       const Store = window.Game2048Storage;
@@ -37,136 +44,238 @@
       const en = () => P.isEn();
       const main = document.getElementById("labPortalMain");
 
-      let tab = new URLSearchParams(location.search).get("tab") || "train";
-      let trainSess = null;
-      const registry = L4.createModelRegistry();
+      let tab = new URLSearchParams(location.search).get("tab") || "training";
+      let trSession = null;
+      let trMsg = "";
+      let benchOut = null;
+      let expBoard = [[256, 128, 64, 16], [32, 64, 16, 4], [8, 16, 4, 2], [2, 4, 0, 0]];
+      let expAlgo = "minimax_ab";
+      const reg = L4.createModelRegistry([]);
 
-      function renderTrain() {
-        const s = trainSess;
-        const models = registry.listModels();
-        main.innerHTML = `<div class="portal-split">
-          <section class="portal-panel">
-            <div class="portal-panel-head"><h2>🧠 ${en() ? "N-Tuple RL Training Studio" : "N-Tuple 强化学习训练台"}</h2><span class="lb-mode-tag">${s ? esc(s.status) : "IDLE"}</span></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;">
-              <label>Arch <select id="lArch" class="theme-select" style="padding:4px;"><option value="light_4x4">Light 4×4</option><option value="standard_6x4">Standard 6×4</option></select></label>
-              <label>Algo <select id="lAlgo" class="theme-select" style="padding:4px;"><option value="tc">Temporal Coherence</option><option value="td_lambda">TD(λ)</option><option value="td0">TD(0)</option></select></label>
-              <label>Schedule <select id="lSched" class="theme-select" style="padding:4px;"><option value="cosine_anneal">Cosine</option><option value="linear_decay">Linear</option><option value="constant">Constant</option></select></label>
-              <label>Episodes <input id="lEps" class="lb-input" type="number" min="4" max="200" value="12" style="width:60px;padding:4px;" /></label>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn" id="lStart" type="button">▶ ${en() ? "Train Batch (+6)" : "训练一批 (+6 局)"}</button>
-              <button class="btn-sec" id="lPause" type="button">⏸ ${en() ? "Pause" : "暂停"}</button>
-              <button class="btn-sec" id="lCancel" type="button">✖ ${en() ? "Cancel & Free RAM" : "取消并释放内存"}</button>
-              <button class="btn-sec" id="lReg" type="button">💾 ${en() ? "Register Model" : "存入安全模型库"}</button>
-            </div>
-            <div id="lTrainOut" class="share-tip" style="text-align:left;">${s ? `Episodes: ${s.completedEpisodes}/${s.config.totalEpisodes} · Elapsed: ${s.elapsedMs}ms · Last Validation Avg: ${s.history.slice(-1)[0]?.valAvg ?? "pending"}` : (en() ? "Zero background training runs without your explicit click." : "绝不静默后台训练，点击「训练一批」后在浏览器安全执行。")}</div>
-          </section>
-          <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>📦 ${en() ? `Safe Model Registry (${models.length})` : `安全模型注册表（${models.length}）`}</h2><span class="lb-mode-tag">Zero-Code Hash</span></div>
-            ${models.map((m) => `<div class="portal-mini-card">
-              <strong>${esc(m.name)} (v${m.version})</strong>
-              <div style="font-size:10.5px;color:var(--text-muted);">${esc(m.arch)} / ${esc(m.algorithm)} · ${m.episodes} eps · <code>${esc(m.modelHash)}</code></div>
-            </div>`).join("") || `<div class="share-tip">${en() ? "Train & register a checkpoint on the left." : "在左侧完成一批训练后点击「存入安全模型库」。"}</div>`}
-          </aside>
-        </div>`;
-        document.getElementById("lStart").onclick = () => {
-          if (!trainSess || trainSess.status === "cancelled" || trainSess.status === "completed") {
-            trainSess = L4.createTrainingSession({ arch: document.getElementById("lArch").value, algorithm: document.getElementById("lAlgo").value, lrSchedule: document.getElementById("lSched").value, episodes: Number(document.getElementById("lEps").value || 12) });
-          } else if (trainSess.status === "paused") L4.resumeTrainingSession(trainSess);
-          L4.stepTrainingSession(trainSess, 6);
-          render();
-        };
-        document.getElementById("lPause").onclick = () => { if (trainSess) L4.pauseTrainingSession(trainSess); render(); };
-        document.getElementById("lCancel").onclick = () => { if (trainSess) L4.cancelTrainingSession(trainSess); render(); };
-        document.getElementById("lReg").onclick = () => {
-          if (!trainSess || !trainSess.net) return;
-          const res = registry.registerFromSession(trainSess);
-          render();
-          document.getElementById("lTrainOut").textContent = res.ok ? `Registered ${res.model.name} (hash ${res.model.modelHash})` : res.error;
-        };
-      }
-
-      function renderEvo() {
+      function renderBenchmark() {
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🧬 ${en() ? "Evolution Lab · Strict Held-Out Validation" : "进化实验室 · 严格留出验证"}</h2>
-              <div style="display:flex;gap:5px;">
-                <select id="eMeth" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
-                  <option value="genetic">Genetic Algorithm</option>
-                  <option value="bayesian_surrogate">Bayesian UCB Surrogate</option>
-                  <option value="grid_search">Grid Search</option>
-                  <option value="random_search">Random Search</option>
-                </select>
-                <button class="btn" id="eRun" type="button" style="padding:4px 10px;font-size:11.5px;">🧬 ${en() ? "Run Experiment" : "运行进化实验"}</button>
-              </div>
+              <h2>⚡ ${en() ? "Benchmark Studio 5.0 · 11 Verified Algorithms" : "基准评测台 5.0 · 11 种真实算法对比"}</h2>
+              <span class="ds-badge">Disjoint Test Seeds</span>
             </div>
-            <div id="eOut" class="share-tip" style="text-align:left;">${en() ? "Champion weights are strictly evaluated on a disjoint held-out validation seed set." : "优胜个体严格在独立留出验证种子集上评测，杜绝训练集过拟合。"}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:11px;">Algo <select id="bmAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;">
+                ${AG5.AGENTS_V5.map((a) => `<option value="${esc(a.id)}">${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
+              </select></label>
+              <label style="font-size:11px;">Mode <select id="bmMode" class="theme-select" style="font-size:11px;padding:3px 6px;">
+                <option value="normal">Classic 4×4</option>
+                <option value="5x5">Master 5×5</option>
+                <option value="fibonacci">Fibonacci</option>
+                <option value="threes">Threes</option>
+              </select></label>
+              <label style="font-size:11px;">Games <input id="bmGames" type="number" class="lb-input" value="4" min="1" max="30" style="width:54px;padding:3px 5px;font-size:11px;" /></label>
+              <button class="btn" id="bmRun" type="button" style="padding:5px 11px;font-size:11.5px;">▶ ${en() ? "Run Benchmark" : "运行真实评测"}</button>
+              ${benchOut && benchOut.ok ? `<button class="btn-sec" id="bmJson" type="button" style="padding:5px 9px;font-size:11px;">⬇ JSON</button>` : ""}
+            </div>
+            <div id="bmRes">
+              ${benchOut ? (benchOut.ok ? `
+                <div class="portal-kpi-row" style="margin:6px 0;">
+                  <span class="portal-kpi">Mean <strong>${benchOut.scoreStats.mean}</strong></span>
+                  <span class="portal-kpi">Median <strong>${benchOut.scoreStats.median}</strong></span>
+                  <span class="portal-kpi">Max <strong>${benchOut.scoreStats.max}</strong></span>
+                  <span class="portal-kpi">Latency <strong>${benchOut.avgLatencyMs}ms</strong></span>
+                  <span class="portal-kpi">Nodes/s <strong>${benchOut.nodesPerSec}</strong></span>
+                </div>
+                <table class="portal-table">
+                  <thead><tr><th>Seed</th><th>Score</th><th>Max Tile</th><th>Moves</th><th>Hash</th></tr></thead>
+                  <tbody>${benchOut.perGame.map((g) => `<tr><td><code>${esc(g.seed)}</code></td><td>${g.score}</td><td>${g.maxTile}</td><td>${g.moves}</td><td><code>${esc(g.hash)}</code></td></tr>`).join("")}</tbody>
+                </table>
+                <div class="ds-notice" style="margin-top:6px;">${esc(benchOut.epistemicNote)}</div>
+              ` : `<div class="ds-error">✕ ${esc(benchOut.error)} — Supported rules for ${esc(benchOut.agentId)}: ${esc((benchOut.supportedRules || []).join(", "))}</div>`) : `<div class="ds-empty">${en() ? "Select an algorithm and mode to run a real deterministic benchmark (zero synthetic numbers)." : "选择算法与规则运行真实确定性基准测试（绝不使用模拟数据）。"}</div>`}
+            </div>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>🧭 ${en() ? "Generalized AI Capability Matrix" : "通用多模式 AI 能力矩阵"}</h2></div>
-            ${L4.GENERALIZED_AI_CAPABILITIES.map((c) => `<div style="padding:6px 8px;border-radius:9px;background:var(--bg-subtle);border:1px solid var(--border);font-size:11px;">
-              <strong>${esc(c.id)}</strong> · Modes: ${esc(c.modes.join(", "))}<br/>Terrains: ${c.terrains ? "✓" : "✕"} · MultiBoard: ${c.multiBoard ? "✓" : "✕"} · Adversarial: ${c.adversarial ? "✓" : "✕"}
-            </div>`).join("")}
+            <div class="portal-panel-head"><h2>📋 ${en() ? "11-Algorithm Capability Matrix" : "11 种算法规则兼容矩阵"}</h2></div>
+            <table class="portal-table">
+              <thead><tr><th>Agent</th><th>Category</th><th>Supported Rules</th></tr></thead>
+              <tbody>${AG5.AGENTS_V5.map((a) => `<tr><td><strong>${esc(a.id)}</strong></td><td>${esc(a.category)}</td><td style="font-size:10.5px;">${esc(a.supportedRules.slice(0, 5).join(", "))}${a.supportedRules.length > 5 ? "…" : ""}</td></tr>`).join("")}</tbody>
+            </table>
           </aside>
         </div>`;
-        document.getElementById("eRun").onclick = () => {
-          const r = L4.runEvolutionExperiment({ method: document.getElementById("eMeth").value, candidates: 4, trainGames: 2, valGames: 2, maxMoves: 45 });
-          const rep = L4.generateResearchReport({ hypothesis: `${r.method} held-out optimization`, sampleSize: r.totalCandidatesEvaluated, metrics: r.champion.validation, seed: r.seed });
-          document.getElementById("eOut").innerHTML = `<strong>${esc(r.method)}</strong> · Held-Out Validation Avg: <strong>${r.champion.validation.avgScore}</strong> · Train/Test Isolated: <strong>${r.trainTestIsolated}</strong><pre style="white-space:pre-wrap;font-size:10.5px;margin-top:8px;">${esc(rep.markdown)}</pre>`;
+        document.getElementById("bmRun").onclick = () => {
+          benchOut = AG5.runBenchmarkV5({
+            agentId: document.getElementById("bmAlgo").value,
+            modeId: document.getElementById("bmMode").value,
+            games: Number(document.getElementById("bmGames").value) || 4,
+            maxMoves: 120,
+            budget: { depth: 2, maxNodes: 1500 },
+          });
+          render();
         };
+        const bj = document.getElementById("bmJson");
+        if (bj) bj.onclick = () => {
+          const blob = new Blob([JSON.stringify(benchOut, null, 2)], { type: "application/json" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `benchmark_${benchOut.agentId}.json`; a.click();
+        };
+      }
+
+      function renderTraining() {
+        const models = reg.list();
+        const lastPt = trSession && trSession.history.length ? trSession.history[trSession.history.length - 1] : null;
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🧠 ${en() ? "Training Studio 5.0 · N-Tuple TD(0) / TD(λ) / TC" : "N-Tuple 强化学习训练台 5.0"}</h2>
+              <span class="ds-badge">${trSession ? esc(trSession.status) : "IDLE"}</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:11px;">Arch <select id="tArch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="light_4x4">Light 4×4</option><option value="standard_6x4">Standard 6×4</option></select></label>
+              <label style="font-size:11px;">Algo <select id="tAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="tc">Temporal Coherence</option><option value="td_lambda">TD(λ)</option><option value="td0">TD(0)</option></select></label>
+              <label style="font-size:11px;">Schedule <select id="tSch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="cosine_anneal">Cosine</option><option value="linear_decay">Linear</option><option value="constant">Constant</option></select></label>
+              <label style="font-size:11px;">Episodes <input id="tEps" type="number" class="lb-input" value="12" min="6" max="500" style="width:62px;padding:3px 6px;font-size:11px;" /></label>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn" id="tStart" type="button" style="padding:5px 11px;font-size:11.5px;">▶ ${en() ? "Train Batch (+6)" : "训练一批 (+6 局)"}</button>
+              <button class="btn-sec" id="tPause" type="button" style="padding:5px 9px;font-size:11px;">⏸ ${en() ? "Pause" : "暂停"}</button>
+              <button class="btn-sec" id="tCancel" type="button" style="padding:5px 9px;font-size:11px;">✕ ${en() ? "Cancel & Free" : "取消释放"}</button>
+              <button class="btn-sec" id="tReg" type="button" style="padding:5px 9px;font-size:11px;">💾 ${en() ? "Register Model" : "存入安全模型库"}</button>
+            </div>
+            ${lastPt ? `<div class="portal-kpi-row">
+              <span class="portal-kpi">Episodes <strong>${lastPt.episode}</strong></span>
+              <span class="portal-kpi">Train Avg <strong>${lastPt.avgScore}</strong></span>
+              <span class="portal-kpi">Max Tile <strong>${lastPt.maxTile}</strong></span>
+              <span class="portal-kpi">Val Avg <strong>${lastPt.valAvg !== null ? lastPt.valAvg : "—"}</strong></span>
+            </div>` : ""}
+            <div id="tMsg" class="ds-notice">${esc(trMsg || (en() ? "Runs real afterstate TD/TC updates with disjoint validation seeds and zero-code model hashing." : "真实运行后继状态 TD/TC 训练，独立验证种子集评分，模型零代码哈希入库。"))}</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>📦 ${en() ? `Safe Model Registry (${models.length})` : `安全模型注册表（${models.length}）`}</h2><span class="ds-badge">Zero-Code Hash</span></div>
+            ${models.length ? models.map((m) => `<div class="portal-mini-card">
+              <strong>${esc(m.name)} (v${m.version})</strong>
+              <span style="font-size:10.5px;color:var(--text-muted);">${esc(m.arch)} / ${esc(m.algorithm)} · ${m.episodes} eps · <code>${esc(m.modelHash)}</code></span>
+            </div>`).join("") : `<div class="ds-empty">${en() ? "Train a batch on the left and click Register Model to store a verified zero-code checkpoint." : "在左侧完成一批训练后点击“存入安全模型库”。"}</div>`}
+          </aside>
+        </div>`;
+        document.getElementById("tStart").onclick = () => {
+          if (!trSession || trSession.status === "cancelled" || trSession.status === "completed") {
+            trSession = L4.createTrainingSession({
+              arch: document.getElementById("tArch").value,
+              algorithm: document.getElementById("tAlgo").value,
+              lrSchedule: document.getElementById("tSch").value,
+              episodes: Number(document.getElementById("tEps").value) || 12,
+            });
+          } else if (trSession.status === "paused") L4.resumeTrainingSession(trSession);
+          const r = L4.stepTrainingSession(trSession, 6);
+          trMsg = r.ok ? `Progress ${r.progressPct}% · Train Avg=${r.point.avgScore} · Max=${r.point.maxTile} · Val=${r.point.valAvg ?? "pending"} · LR=${r.point.lr}` : r.status;
+          render();
+        };
+        document.getElementById("tPause").onclick = () => { if (trSession) L4.pauseTrainingSession(trSession); trMsg = "Training paused."; render(); };
+        document.getElementById("tCancel").onclick = () => { if (trSession) L4.cancelTrainingSession(trSession); trMsg = "Cancelled & Float32 weight tables released."; render(); };
+        document.getElementById("tReg").onclick = () => {
+          if (!trSession || !trSession.net) { trMsg = "Train a model first."; render(); return; }
+          const r = reg.registerFromSession(trSession, `NTuple ${trSession.config.arch} (${trSession.config.algorithm})`);
+          trMsg = r.ok ? `Registered ${r.entry.name} (hash ${r.entry.modelHash})` : r.error;
+          render();
+        };
+      }
+
+      function renderExplorer() {
+        const obs = {
+          modeId: "normal",
+          topology: "rect",
+          mergeRule: "standard",
+          rows: 4,
+          cols: 4,
+          grid: expBoard,
+          legalDirections: E5.getLegalDirectionsForGrid(expBoard, E5.createRuleSetV5()),
+        };
+        const ag = AG5.createAgent(expAlgo, { seed: "EXPLORER-5" });
+        const ex = ag.explain(obs, { depth: 2, maxNodes: 1200 });
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel" style="align-items:center;">
+            <div class="portal-panel-head" style="width:100%;">
+              <h2>🔎 ${en() ? "Strategy Explorer 5.0 · Action Valuations & Risk" : "策略透视器 5.0 · 走法估值与风险分析"}</h2>
+              <select id="exAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;">
+                ${AG5.AGENTS_V5.map((a) => `<option value="${esc(a.id)}" ${a.id === expAlgo ? "selected" : ""}>${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
+              </select>
+            </div>
+            ${P.renderGridHtml(expBoard, { maxW: 300 })}
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Empty <strong>${ex.currentFeatures.empty}</strong></span>
+              <span class="portal-kpi">Danger <strong>${Math.round(ex.currentFeatures.dangerRatio * 100)}%</strong></span>
+              <span class="portal-kpi">Corner Anchor <strong>${ex.currentFeatures.maxInCorner ? "✓" : "✕"}</strong></span>
+              <span class="portal-kpi">Latency <strong>${ex.latencyMs}ms</strong></span>
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>📊 ${en() ? "Candidate Actions & Epistemic Notice" : "候选方向估值与可解释性说明"}</h2></div>
+            <table class="portal-table">
+              <thead><tr><th>Dir</th><th>Valuation</th><th>Gain</th><th>ΔEmpty</th><th>Risk</th></tr></thead>
+              <tbody>${ex.branches.map((b, i) => `<tr>
+                <td><strong>${i === 0 ? "★ " : ""}${esc(b.dirLabel)}</strong></td>
+                <td>${b.valuation}</td><td>+${b.immediateGain}</td><td>${b.emptyDelta >= 0 ? "+" : ""}${b.emptyDelta}</td><td>${Math.round(b.dangerRatio * 100)}%</td>
+              </tr>`).join("")}</tbody>
+            </table>
+            <div class="ds-notice"><strong>${ex.explainable ? "✓ Explainable Search" : "⚠ Opaque Learned Weights"}:</strong> ${esc(ex.epistemicLimitation)}</div>
+          </aside>
+        </div>`;
+        document.getElementById("exAlgo").onchange = (e) => { expAlgo = e.target.value; render(); };
       }
 
       async function renderAnalytics() {
-        const runs = Store && typeof Store.listRunHistory === "function" ? await Store.listRunHistory({ limit: 500 }) : [];
-        let excl = true;
-        const draw = () => {
-          const prof = An4.buildStrategyResearchProfile(runs, { excludeAssistAndSandbox: excl });
-          main.innerHTML = `<section class="portal-panel" style="flex:1;">
+        const runs = Store && typeof Store.queryRunHistory === "function"
+          ? ((await Store.queryRunHistory({ page: 1, pageSize: 500 }).catch(() => null))?.items || [])
+          : [];
+        const prof = An4.buildStrategyResearchProfile(runs, { excludeAssistAndSandbox: true });
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🔬 ${en() ? "Analytics 4.0 · Personal Strategy Research Workbench" : "Analytics 4.0 · 个人策略研究工作台"}</h2>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <label style="font-size:11.5px;"><input type="checkbox" id="aExcl" ${excl ? "checked" : ""} /> ${en() ? "Exclude Assist/Sandbox" : "排除辅助与沙盒"}</label>
+              <h2>📈 ${en() ? "Analytics 5.0 · Personal Research Workbench" : "Analytics 5.0 · 个人局数研究工作台"}</h2>
+              <div style="display:flex;gap:5px;">
                 <button class="btn-sec" id="aCsv" type="button" style="padding:4px 9px;font-size:11px;">⬇ CSV</button>
                 <button class="btn-sec" id="aJson" type="button" style="padding:4px 9px;font-size:11px;">⬇ JSON</button>
               </div>
             </div>
             <div class="portal-kpi-row">
               <span class="portal-kpi">Sample n=<strong>${prof.sampleSize}</strong></span>
-              <span class="portal-kpi">Mean <strong>${prof.scoreStats.mean}</strong> (95% CI: ${prof.scoreStats.ci95Low}–${prof.scoreStats.ci95High})</span>
-              <span class="portal-kpi">Median P50: <strong>${prof.quantiles.p50}</strong> · P90: <strong>${prof.quantiles.p90}</strong></span>
-              <span class="portal-kpi">Trend Δ: <strong>${prof.growthTrend.delta >= 0 ? "+" : ""}${prof.growthTrend.delta}</strong></span>
+              <span class="portal-kpi">Median <strong>${prof.scoreDistribution.median}</strong></span>
+              <span class="portal-kpi">P90 <strong>${prof.scoreDistribution.p90}</strong></span>
+              <span class="portal-kpi">2048 Rate <strong>${prof.tileRates[2048] || 0}%</strong></span>
             </div>
-            <div class="h4-novice-tip">${esc(prof.uncertaintyNote)}</div>
-          </section>`;
-          document.getElementById("aExcl").onchange = (e) => { excl = e.target.checked; draw(); };
-          document.getElementById("aCsv").onclick = () => {
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([An4.exportAnalyticsCsv(runs, { excludeAssistAndSandbox: excl })], { type: "text/csv" }));
-            a.download = "2048-arena-analytics-v4.csv"; a.click();
-          };
-          document.getElementById("aJson").onclick = () => {
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([An4.exportAnalyticsJson(runs, { excludeAssistAndSandbox: excl })], { type: "application/json" }));
-            a.download = "2048-arena-analytics-v4.json"; a.click();
-          };
+            <div class="ds-notice">${esc(prof.disclaimer)}</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🧩 ${en() ? "Developer SDK (JS/TS & Python Gymnasium)" : "开发者 SDK（JS/TS 与 Python Gymnasium）"}</h2></div>
+            <pre style="font-size:10.5px;margin:0;padding:8px;border-radius:8px;background:var(--bg-subtle);overflow-x:auto;"># JS Benchmark CLI
+node sdk/js/benchmark_cli.mjs --algo=minimax_ab --games=10
+
+# Python Gymnasium Environment (Bit-Exact Parity)
+from arena2048_env import Arena2048Env
+env = Arena2048Env({"modeId": "normal"})
+obs, info = env.reset(seed="BENCH-1")</pre>
+          </aside>
+        </div>`;
+        document.getElementById("aCsv").onclick = () => {
+          const blob = new Blob([An4.exportAnalyticsCSV(runs)], { type: "text/csv" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arena_analytics_v5.csv"; a.click();
         };
-        draw();
+        document.getElementById("aJson").onclick = () => {
+          const blob = new Blob([An4.exportAnalyticsJSON(prof, runs)], { type: "application/json" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arena_analytics_v5.json"; a.click();
+        };
       }
 
       function render() {
-        if (tab === "evo") renderEvo();
+        if (tab === "benchmark") renderBenchmark();
+        else if (tab === "explorer") renderExplorer();
         else if (tab === "analytics") renderAnalytics();
-        else renderTrain();
+        else renderTraining();
       }
 
       P.mountPortalShell({
         active: "lab",
         activeTab: tab,
         tabs: [
-          { id: "train", zh: "🧠 训练台 & 模型库", en: "🧠 Training & Registry" },
-          { id: "evo", zh: "🧬 进化实验 & AI 矩阵", en: "🧬 Evolution & AI Matrix" },
-          { id: "analytics", zh: "🔬 Analytics 4.0", en: "🔬 Analytics 4.0" },
+          { id: "benchmark", zh: "⚡ 基准评测 5.0", en: "⚡ Benchmark 5.0" },
+          { id: "training", zh: "🧠 训练台 & 模型库", en: "🧠 Training & Models" },
+          { id: "explorer", zh: "🔎 策略透视器", en: "🔎 Strategy Explorer" },
+          { id: "analytics", zh: "📈 分析 & SDK", en: "📈 Analytics & SDK" },
         ],
         onTabChange: (t) => { tab = t; render(); },
       });

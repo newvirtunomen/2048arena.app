@@ -5,13 +5,14 @@
   const PROD_ROOT = "2048arena.app";
   const NATIVE_API_ORIGIN = "https://2048arena.app";
   const PORTALS = Object.freeze([
-    { id: "home",     sub: "",         path: "/",         file: "index.html",    icon: "🏠", en: "Home",     zh: "首页",   "zh-TW": "首頁",   ja: "ホーム",     ko: "홈",       es: "Inicio" },
-    { id: "play",     sub: "play",     path: "/play",     file: "play.html",     icon: "🎮", en: "Play",     zh: "游戏",   "zh-TW": "遊戲",   ja: "プレイ",     ko: "플레이",   es: "Jugar" },
-    { id: "arena",    sub: "arena",    path: "/arena",    icon: "🏆", file: "arena.html",    en: "Arena",    zh: "竞技场", "zh-TW": "競技場", ja: "アリーナ",   ko: "아레나",   es: "Arena" },
-    { id: "academy",  sub: "academy",  path: "/academy",  icon: "🎓", file: "academy.html",  en: "Academy",  zh: "学院",   "zh-TW": "學院",   ja: "アカデミー", ko: "아카데미", es: "Academia" },
-    { id: "lab",      sub: "lab",      path: "/lab",      icon: "🧪", file: "lab.html",      en: "Lab",      zh: "实验室", "zh-TW": "實驗室", ja: "AIラボ",     ko: "연구소",   es: "Lab IA" },
-    { id: "workshop", sub: "workshop", path: "/workshop", icon: "🛠️", file: "workshop.html", en: "Workshop", zh: "工坊",   "zh-TW": "工坊",   ja: "工房",       ko: "워크숍",   es: "Taller" },
+    { id: "home",     sub: "",         path: "/",         file: "index.html",    icon: "🏠", navPillar: false, en: "Home",   zh: "首页",   "zh-TW": "首頁",   ja: "ホーム",   ko: "홈",       es: "Inicio" },
+    { id: "play",     sub: "play",     path: "/play",     file: "play.html",     icon: "🎮", navPillar: true,  en: "Play",   zh: "游戏",   "zh-TW": "遊戲",   ja: "プレイ",   ko: "플레이",   es: "Jugar" },
+    { id: "arena",    sub: "arena",    path: "/arena",    file: "arena.html",    icon: "🏆", navPillar: true,  en: "Arena",  zh: "竞技场", "zh-TW": "競技場", ja: "アリーナ", ko: "아레나",   es: "Arena" },
+    { id: "workshop", sub: "workshop", path: "/workshop", file: "workshop.html", icon: "🛠️", navPillar: true,  en: "Create", zh: "创作",   "zh-TW": "創作",   ja: "クリエイト", ko: "창작",     es: "Crear" },
+    { id: "lab",      sub: "lab",      path: "/lab",      file: "lab.html",      icon: "🧪", navPillar: true,  en: "AI Lab", zh: "AI 实验室", "zh-TW": "AI 實驗室", ja: "AIラボ", ko: "AI 연구소", es: "Lab IA" },
+    { id: "academy",  sub: "academy",  path: "/academy",  file: "academy.html",  icon: "🎓", navPillar: false, en: "Academy", zh: "学院",  "zh-TW": "學院",   ja: "アカデミー", ko: "아카데미", es: "Academia" },
   ]);
+  const NAV_PILLARS = Object.freeze(PORTALS.filter((p) => p.navPillar));
 
   function isProdSubdomainEnv() {
     try {
@@ -177,7 +178,11 @@
   function mountPortalShell(opts = {}) {
     applySharedTheme();
     const active = opts.active || "home";
+    const activePillar = active === "academy" ? "play" : (active === "create" ? "workshop" : active);
     const lang = getLang();
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+    }
     const hostLabel = isProdSubdomainEnv()
       ? (root.location.hostname || PROD_ROOT)
       : (active === "home" ? PROD_ROOT : `${active}.${PROD_ROOT}`);
@@ -185,18 +190,20 @@
     const headerHost = document.getElementById("portalTopbarHost");
     if (headerHost) {
       headerHost.innerHTML = `
+        <a class="skip-link" href="#mainPortalLandmark">${isEn() ? "Skip to main content" : "跳至主要内容"}</a>
         <header class="portal-topbar">
-          <a class="portal-brand" href="${esc(portalUrl("home"))}">
+          <a class="portal-brand" href="${esc(portalUrl("home"))}" title="${isEn() ? "Beyond 2048. Play, Compete, Create, Research." : "超越 2048 · 游玩、竞技、创作与研究"}">
             <span class="portal-logo" aria-hidden="true"><span>2</span><span>0</span><span>4</span><span>8</span></span>
             <span class="portal-brand-text">
               <strong>2048 Arena</strong>
               <span class="portal-host-tag">${esc(hostLabel)}</span>
             </span>
           </a>
-          <nav class="portal-nav" aria-label="2048 Arena Portals">
-            ${PORTALS.map((p) => {
+          <nav class="portal-nav" aria-label="2048 Arena Primary Pillars">
+            ${NAV_PILLARS.map((p) => {
               const label = p[lang] || p.en;
-              return `<a class="portal-nav-link ${p.id === active ? "active" : ""}" href="${esc(portalUrl(p.id))}" data-portal-id="${p.id}">
+              const isAct = p.id === activePillar;
+              return `<a class="portal-nav-link ${isAct ? "active" : ""}" href="${esc(portalUrl(p.id))}" data-portal-id="${p.id}" ${isAct ? 'aria-current="page"' : ""}>
                 <span aria-hidden="true">${p.icon}</span><span>${esc(label)}</span>
               </a>`;
             }).join("")}

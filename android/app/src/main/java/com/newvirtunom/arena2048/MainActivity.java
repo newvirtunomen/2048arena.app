@@ -138,9 +138,9 @@ public class MainActivity extends BridgeActivity {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             settings.setAllowFileAccessFromFileURLs(false);
             settings.setAllowUniversalAccessFromFileURLs(false);
-            settings.setBuiltInZoomControls(false);
+            settings.setBuiltInZoomControls(true);
             settings.setDisplayZoomControls(false);
-            settings.setSupportZoom(false);
+            settings.setSupportZoom(true);
             wv.addJavascriptInterface(new NativeAuthBridge(), "ArenaNativeAuth");
         }
 

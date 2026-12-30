@@ -86,23 +86,24 @@ html, body {
   letter-spacing: 0.02em;
 }
 
-/* Primary 6-Domain Navigation Strip */
+/* Primary 4-Pillar Global Navigation Strip (Play | Arena | Create | AI Lab) */
 .portal-nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
   flex: 1 1 auto;
-  max-width: 600px;
+  max-width: 480px;
 }
 .portal-nav-link {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 6px 6px;
+  min-height: 36px;
+  padding: 6px 8px;
   border-radius: 10px;
   text-decoration: none;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--text-main, #5b5046);
   background: var(--bg-subtle, rgba(119, 110, 101, 0.08));
@@ -111,6 +112,13 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.portal-nav-link:focus-visible,
+.portal-subtab:focus-visible,
+.portal-brand:focus-visible,
+.portal-auth-pill:focus-visible {
+  outline: 2.5px solid var(--focus-ring, #d97706);
+  outline-offset: 2px;
 }
 .portal-nav-link:hover {
   border-color: var(--border, rgba(119, 110, 101, 0.3));
@@ -307,9 +315,10 @@ html, body {
   }
   .portal-nav-link {
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
+    min-height: 44px;
     padding: 4px 2px;
-    font-size: 10px;
+    font-size: 10.5px;
     background: transparent;
   }
   .portal-subbar {
