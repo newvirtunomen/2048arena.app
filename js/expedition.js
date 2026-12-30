@@ -1396,10 +1396,13 @@
   }
 
   function settleEncounterDefeat(run, cause) {
+    run.lastEncounterMaxTile = run.activeEncounter ? (EngineRef()?.getGridMaxTile(run.activeEncounter.grid) || 0) : (run.lastEncounterMaxTile || 0);
     run.status = "defeated";
     run.failureCause = cause;
     run.endedAt = Date.now();
-    return { moved: true, defeated: true, failureCause: cause, analysis: analyzeExpeditionFailure(run) };
+    const analysis = analyzeExpeditionFailure(run);
+    run.activeEncounter = null;
+    return { moved: true, defeated: true, failureCause: cause, analysis };
   }
 
   function analyzeExpeditionFailure(run) {
@@ -1431,7 +1434,7 @@
       nodesCleared: run.nodesCleared,
       archetype: arch.primary,
       activeCurses: curses,
-      finalMaxTile: enc ? EngineRef()?.getGridMaxTile(enc.grid) : 0,
+      finalMaxTile: enc ? EngineRef()?.getGridMaxTile(enc.grid) : (run.lastEncounterMaxTile || 0),
       summary: summaryEn,
       summaryEn,
       summaryZh,

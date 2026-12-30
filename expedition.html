@@ -7,10 +7,10 @@
   <meta name="description" content="2048 Arena 肉鸽远征：数穹纪元三幕分支星图、六大职业与专属主动技、44 枚平衡遗物与进化套装、预告式 Boss 战、分支剧情与无尽循环。" />
   <link rel="canonical" href="https://expedition.2048arena.app/" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="stylesheet" href="/css/design_system.css?v=500" />
-  <link rel="stylesheet" href="/css/app.css?v=500" />
-  <link rel="stylesheet" href="/css/portal.css?v=500" />
-  <link rel="stylesheet" href="/css/expedition.css?v=500" />
+  <link rel="stylesheet" href="/css/design_system.css?v=501" />
+  <link rel="stylesheet" href="/css/app.css?v=501" />
+  <link rel="stylesheet" href="/css/portal.css?v=501" />
+  <link rel="stylesheet" href="/css/expedition.css?v=501" />
 </head>
 <body data-exp-act="1">
   <div class="portal-shell">
@@ -19,12 +19,12 @@
     <main class="portal-main" id="expPortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
   </div>
 
-  <script src="/js/core.js?v=500"></script>
-  <script src="/js/engine.js?v=500"></script>
-  <script src="/js/engine_v4.js?v=500"></script>
-  <script src="/js/expedition.js?v=500"></script>
-  <script src="/js/expedition_v4.js?v=500"></script>
-  <script src="/js/portal_nav.js?v=500"></script>
+  <script src="/js/core.js?v=501"></script>
+  <script src="/js/engine.js?v=501"></script>
+  <script src="/js/engine_v4.js?v=501"></script>
+  <script src="/js/expedition.js?v=501"></script>
+  <script src="/js/expedition_v4.js?v=501"></script>
+  <script src="/js/portal_nav.js?v=501"></script>
   <script>
     (() => {
       "use strict";
@@ -127,7 +127,13 @@
           const raw = localStorage.getItem(SAVE_KEY);
           if (!raw) return null;
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.map && Array.isArray(parsed.map.acts) && parsed.role) return parsed;
+          if (parsed && parsed.map && Array.isArray(parsed.map.acts) && parsed.role) {
+            // Auto-recover any legacy zombie save where status !== "encounter" but activeEncounter remained set
+            if (parsed.status !== "encounter" && parsed.activeEncounter) {
+              parsed.activeEncounter = null;
+            }
+            return parsed;
+          }
         } catch {}
         return null;
       }
@@ -344,7 +350,7 @@
 
         const actKey = r.endlessLoop > 0 ? "endless" : Math.max(1, Math.min(3, r.act || 1));
         const lore = ACT_LORE[actKey] || ACT_LORE[1];
-        const enc = r.activeEncounter;
+        const enc = r.status === "encounter" ? r.activeEncounter : null;
         const sets = Exp4.getActiveCrossArchetypeSets(r);
         const bossInfo = enc && enc.bossId ? getBossInfo(enc.bossId) : null;
         const finalBossInfo = getBossInfo(r.selectedFinalBoss || "boss_singularity");
@@ -834,7 +840,7 @@
 
       window.addEventListener("resize", () => { if (tab === "run" && expState.status === "map" && !showBriefing) drawMapLines(); });
       window.addEventListener("keydown", (e) => {
-        if (tab !== "run" || showBriefing || !expState.activeEncounter) return;
+        if (tab !== "run" || showBriefing || expState.status !== "encounter" || !expState.activeEncounter) return;
         if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
         const map = { ArrowUp: 0, w: 0, W: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowRight: 3, d: 3, D: 3 };
         if (!(e.key in map)) return;

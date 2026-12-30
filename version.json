@@ -3,7 +3,7 @@
   "tag": "v5.0.0",
   "codename": "Arena Ascension",
   "build": 500,
-  "assetRev": 500,
+  "assetRev": 501,
   "engineVersion": "5.0.0",
   "ruleSchemaVersion": "5.0",
   "packageId": "com.newvirtunom.arena2048",

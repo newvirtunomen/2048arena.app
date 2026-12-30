@@ -433,7 +433,7 @@
     const draw = () => {
       const r = activeExp4;
       const sets = e4.getActiveCrossArchetypeSets(r);
-      const enc = r.activeEncounter;
+      const enc = r.status === "encounter" ? r.activeEncounter : null;
       body.innerHTML = `
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
           <select id="exp4RoleSel" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
