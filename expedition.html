@@ -24,6 +24,7 @@
   <script src="/js/engine_v4.js?v=600"></script>
   <script src="/js/expedition.js?v=600"></script>
   <script src="/js/expedition_v4.js?v=600"></script>
+  <script src="/js/mode_ai.js?v=600"></script>
   <script src="/js/portal_nav.js?v=600"></script>
   <script>
     (() => {
@@ -612,7 +613,11 @@
             <button class="btn" id="e4Cast" type="button" ${r.skillCooldown > 0 || r.energy < r.role.activeSkill.energyCost ? "disabled" : ""}>
               ⚡ ${esc(en() ? r.role.activeSkill.nameEn : r.role.activeSkill.nameZh)} (⚡${r.role.activeSkill.energyCost}${r.skillCooldown ? ` · CD ${r.skillCooldown}` : ""})
             </button>
-            <div style="font-size:10.5px;color:var(--text-muted);margin-top:-3px;">${esc(en() ? r.role.activeSkill.descEn : r.role.activeSkill.descZh)}</div>` : ""}
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:-3px;">${esc(en() ? r.role.activeSkill.descEn : r.role.activeSkill.descZh)}</div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn-sec" id="e4AiHint" type="button" style="flex:1;padding:5px 8px;font-size:11px;">🤖 ${en() ? "Boss AI Hint" : "远征 AI 推荐"}</button>
+              <button class="btn-sec" id="e4AiStep" type="button" style="flex:1;padding:5px 8px;font-size:11px;">⏭ ${en() ? "AI Step" : "AI 走一步"}</button>
+            </div>` : ""}
 
             ${(r.consumables || []).length ? `<div>
               <div style="font-size:11px;font-weight:800;margin-bottom:4px;color:var(--text-muted);">${en() ? "Consumables (Usable in Combat)" : "随身消耗品（战中可用）"}</div>
@@ -739,6 +744,17 @@
           const res = Exp4.castRoleActiveSkill(r);
           statusFlash = res.ok ? (en() ? `Cast ${r.role.activeSkill.nameEn}!` : `已释放「${r.role.activeSkill.nameZh}」！`) : res.error;
           render();
+        };
+        const aiH = document.getElementById("e4AiHint");
+        if (aiH && window.Game2048ModeAI) aiH.onclick = () => {
+          const rec = window.Game2048ModeAI.recommendForExpedition(r);
+          statusFlash = rec && rec.ok ? (en() ? rec.reasonEn : rec.reasonZh) : (en() ? "No legal AI move." : "暂无可用方向。");
+          render();
+        };
+        const aiS = document.getElementById("e4AiStep");
+        if (aiS && window.Game2048ModeAI) aiS.onclick = () => {
+          const rec = window.Game2048ModeAI.recommendForExpedition(r);
+          if (rec && rec.ok && rec.bestDir >= 0) handleCombatMove(r, rec.bestDir);
         };
         main.querySelectorAll("[data-e4-c]").forEach((b) => {
           b.onclick = () => {

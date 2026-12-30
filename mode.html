@@ -59,6 +59,7 @@
   <script src="/js/nexus.js?v=600"></script>
   <script src="/js/tactics.js?v=600"></script>
   <script src="/js/dynamic_worlds.js?v=600"></script>
+  <script src="/js/mode_ai.js?v=600"></script>
   <script src="/js/portal_nav.js?v=600"></script>
   <script>
     (() => {
@@ -69,6 +70,7 @@
       const Nx = window.Game2048Nexus;
       const Tac = window.Game2048Tactics;
       const DW = window.Game2048DynamicWorlds;
+      const ModeAI = window.Game2048ModeAI;
       const esc = P.esc;
       const en = () => P.isEn();
       const main = document.getElementById("modePortalMain");
@@ -155,6 +157,24 @@
       let sandboxBrush = 16;
       let blitzLeft = baseRules.timeLimitSec || 0;
       let blitzTimer = null;
+      let aiHintData = null;
+      let aiAutoTimer = null;
+      let aiSpeedMs = 180;
+      let practiceOverride = false;
+
+      function stopAiAuto() {
+        if (aiAutoTimer) { clearInterval(aiAutoTimer); aiAutoTimer = null; }
+      }
+
+      function computeModeAiHint() {
+        if (!ModeAI) return null;
+        if (modeId === "nexus" && nxState) return ModeAI.recommendForNexus(nxState);
+        if (modeId === "tactics" && tacState) return ModeAI.recommendForTactics(tacState);
+        if (modeId === "dynamic_worlds" && dwState) return ModeAI.recommendForDynamicWorlds(dwState);
+        if (modeId === "cube3d" && cube3d) return ModeAI.recommendFor3DCube(cube3d);
+        if (sess) return ModeAI.recommendForSession(sess);
+        return null;
+      }
 
       // Bespoke state for Nexus / Tactics / Dynamic Worlds / 3D / Standard Engine 6.0
       let sess = null;
@@ -230,6 +250,8 @@
       function startFreshRun(seedStr) {
         currentSeed = seedStr || currentSeed;
         flashMsg = "";
+        aiHintData = null;
+        stopAiAuto();
         if (blitzTimer) { clearInterval(blitzTimer); blitzTimer = null; }
         if (modeId === "nexus" && Nx) {
           nxState = Nx.createNexusState("dual_conduit", currentSeed);
@@ -240,7 +262,8 @@
         } else if (modeId === "cube3d") {
           cube3d = init3DCube();
         } else {
-          sess = E5.createSession({ seed: currentSeed, rules: baseRules });
+          const effRules = practiceOverride ? Object.assign({}, baseRules, { competitive: false, allowAiAssist: true }) : baseRules;
+          sess = E5.createSession({ seed: currentSeed, rules: effRules });
           if (baseRules.timeLimitSec > 0) {
             blitzLeft = baseRules.timeLimitSec;
             blitzTimer = setInterval(() => {
@@ -416,6 +439,31 @@
               <strong>📖 ${en() ? "Mode Rules" : "专属规则"}</strong>
               <span style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">${esc(en() ? (modeMeta.rulesEn || modeMeta.descEn) : (modeMeta.rulesZh || modeMeta.descZh))}</span>
             </div>
+            ${(() => {
+              const aiProf = ModeAI ? ModeAI.getModeAiProfile(modeId) : { nameZh: "专属 AI", nameEn: "Mode AI", stratZh: "", stratEn: "" };
+              const aiLocked = Boolean(sess && sess.rules && sess.rules.competitive && !sess.rules.allowAiAssist);
+              return `<div class="portal-mini-card" style="gap:6px;border-color:var(--btn-bg);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                  <strong style="font-size:12px;">🤖 ${esc(en() ? aiProf.nameEn : aiProf.nameZh)}</strong>
+                  <span class="ds-badge">${aiLocked ? (en() ? "Ranked Lock" : "排位锁定") : (aiAutoTimer ? (en() ? "AUTO ON" : "托管中") : "AI Ready")}</span>
+                </div>
+                <span style="font-size:11px;color:var(--text-muted);line-height:1.4;">${esc(en() ? aiProf.stratEn : aiProf.stratZh)}</span>
+                ${aiLocked ? `<button class="btn-sec" id="mAiUnlockPractice" type="button" style="padding:4px 9px;font-size:11px;">🧪 ${en() ? "Switch to Practice Seed (Enable AI)" : "切换练习种子（启用专属 AI）"}</button>` : `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                  <button class="btn-sec" id="mAiHint" type="button" style="padding:4px 9px;font-size:11px;">💡 ${en() ? "Hint" : "AI 推荐"}</button>
+                  <button class="btn-sec" id="mAiStep" type="button" style="padding:4px 9px;font-size:11px;">⏭ ${en() ? "Step 1" : "AI 走一步"}</button>
+                  <button class="${aiAutoTimer ? "btn" : "btn-sec"}" id="mAiAuto" type="button" style="padding:4px 9px;font-size:11px;">${aiAutoTimer ? (en() ? "⏸ Stop Auto" : "⏸ 暂停托管") : (en() ? "▶ Auto-Play" : "▶ 自动托管")}</button>
+                  <select id="mAiSpd" class="theme-select" style="padding:3px 6px;font-size:10.5px;" aria-label="AI speed">
+                    <option value="350" ${aiSpeedMs === 350 ? "selected" : ""}>${en() ? "Slow" : "慢速"}</option>
+                    <option value="180" ${aiSpeedMs === 180 ? "selected" : ""}>${en() ? "Normal" : "标准"}</option>
+                    <option value="65" ${aiSpeedMs === 65 ? "selected" : ""}>${en() ? "Fast" : "极速"}</option>
+                  </select>
+                </div>`}
+                ${aiHintData ? `<div class="ds-notice" style="font-size:11px;padding:6px 8px;">
+                  <strong>${esc(en() ? (aiHintData.reasonEn || "") : (aiHintData.reasonZh || ""))}</strong>
+                  ${aiHintData.branches && aiHintData.branches.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:10.5px;">${aiHintData.branches.map((b, i) => `<span>${i === 0 ? "★" : ""}${esc(b.dirLabel)}:${b.valuation}</span>`).join(" · ")}</div>` : ""}
+                </div>` : ""}
+              </div>`;
+            })()}
             <div style="display:flex;gap:5px;align-items:center;">
               <input class="lb-input" id="mSeedIn" value="${esc(currentSeed)}" style="flex:1;font-size:11.5px;padding:4px 8px;" aria-label="Seed" />
               <button class="btn-sec" id="mSeedApply" type="button" style="padding:4px 9px;font-size:11px;">🌱 ${en() ? "Apply Seed" : "应用种子"}</button>
@@ -429,12 +477,53 @@
         </div>`;
 
         const handleDir = (d) => {
+          aiHintData = null;
           if (modeId === "nexus" && nxState) { Nx.applyNexusMove(nxState, d); }
           else if (modeId === "tactics" && tacState) { Tac.applyTacticsMove(tacState, d); }
           else if (modeId === "dynamic_worlds" && dwState) { DW.applyDynamicWorldMove(dwState, d); }
           else if (modeId === "cube3d" && cube3d) { move3DCube(d); }
           else if (sess) { E5.applyAction(sess, { type: "move", dir: d }); }
           render();
+        };
+
+        const aiUnlockBtn = document.getElementById("mAiUnlockPractice");
+        if (aiUnlockBtn) aiUnlockBtn.onclick = () => {
+          practiceOverride = true;
+          startFreshRun(`PRACTICE-${Date.now().toString(36).toUpperCase()}`);
+          flashMsg = en() ? "Switched to unranked Practice Seed — Mode AI unlocked!" : "已切换至非排位练习种子，专属 AI 已解锁！";
+          render();
+        };
+        const aiHintBtn = document.getElementById("mAiHint");
+        if (aiHintBtn) aiHintBtn.onclick = () => { aiHintData = computeModeAiHint(); render(); };
+        const runOneAiStep = () => {
+          const rec = computeModeAiHint();
+          if (!rec || !rec.ok || rec.bestDir < 0) { stopAiAuto(); render(); return false; }
+          aiHintData = rec;
+          if (modeId === "tactics" && tacState) {
+            Tac.applyTacticsMove(tacState, rec.bestDir);
+            if (tacState.movedThisTurn) { Tac.endTacticsTurn(tacState); Tac.runTacticsAiTurn(tacState, 1); }
+          } else {
+            if (modeId === "nexus" && nxState) Nx.applyNexusMove(nxState, rec.bestDir);
+            else if (modeId === "dynamic_worlds" && dwState) DW.applyDynamicWorldMove(dwState, rec.bestDir);
+            else if (modeId === "cube3d" && cube3d) move3DCube(rec.bestDir);
+            else if (sess) E5.applyAction(sess, { type: "move", dir: rec.bestDir });
+          }
+          if (sess && sess.status !== "active") stopAiAuto();
+          render();
+          return true;
+        };
+        const aiStepBtn = document.getElementById("mAiStep");
+        if (aiStepBtn) aiStepBtn.onclick = () => runOneAiStep();
+        const aiAutoBtn = document.getElementById("mAiAuto");
+        if (aiAutoBtn) aiAutoBtn.onclick = () => {
+          if (aiAutoTimer) { stopAiAuto(); render(); return; }
+          aiAutoTimer = setInterval(() => { if (!runOneAiStep()) stopAiAuto(); }, aiSpeedMs);
+          render();
+        };
+        const aiSpdSel = document.getElementById("mAiSpd");
+        if (aiSpdSel) aiSpdSel.onchange = (e) => {
+          aiSpeedMs = Number(e.target.value) || 180;
+          if (aiAutoTimer) { stopAiAuto(); aiAutoTimer = setInterval(() => { if (!runOneAiStep()) stopAiAuto(); }, aiSpeedMs); }
         };
 
         main.querySelectorAll("[data-m-dir]").forEach((b) => { b.onclick = () => handleDir(Number(b.getAttribute("data-m-dir"))); });

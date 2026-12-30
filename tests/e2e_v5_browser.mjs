@@ -443,16 +443,18 @@ async function main() {
     assert.equal(devRes.hasSdk, true, "Developer portal must document @2048arena/sdk");
     await snap("v600_developer_desktop.png");
 
-    // 9. Dedicated Per-Mode Pages (/mode/conveyor, /mode/fibonacci, /mode/3d)
-    for (const mid of ["conveyor", "fibonacci", "3d"]) {
+    // 9. Dedicated Per-Mode Pages (/mode/conveyor, /mode/fibonacci, /mode/cube3d) + Dedicated Mode AI
+    for (const mid of ["conveyor", "fibonacci", "cube3d"]) {
       await goto(`/mode/${mid}`, 1280, 720, false);
       const mRes = await evalJs(`(() => {
         const hasBoard = !!document.querySelector(".h4-grid");
         const hasHero = !!document.querySelector(".mode-hero");
-        document.querySelector("[data-m-dir]")?.click();
-        return { hasBoard, hasHero, title: document.title };
+        document.getElementById("mAiHint")?.click();
+        const hasAiHint = !!document.getElementById("mAiHint") && document.body.innerText.includes("推荐");
+        document.getElementById("mAiStep")?.click();
+        return { hasBoard, hasHero, hasAiHint, title: document.title };
       })()`);
-      assert.equal(mRes.hasBoard && mRes.hasHero, true, `Dedicated mode page /mode/${mid} must render hero & playable board`);
+      assert.equal(mRes.hasBoard && mRes.hasHero && mRes.hasAiHint, true, `Dedicated mode page /mode/${mid} must render hero, board & working Mode AI`);
     }
     await snap("v600_mode_dedicated.png");
 

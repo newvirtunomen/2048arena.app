@@ -58,6 +58,7 @@ const STATIC_ASSETS = [
   "/js/mastery_ui.js",
   "/js/engine_v4.js",
   "/js/engine_v5.js",
+  "/js/mode_ai.js",
   "/js/ai_agent_v5.js",
   "/js/nexus.js",
   "/js/dynamic_worlds.js",
