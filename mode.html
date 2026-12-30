@@ -83,7 +83,8 @@
         return "normal";
       }
 
-      const rawId = resolveModeId();
+      const rawId0 = resolveModeId();
+      const rawId = rawId0 === "3d" ? "cube3d" : rawId0;
       const BESPOKE_REDIRECTS = {
         roguelike: "expedition",
         expedition: "expedition",
@@ -236,7 +237,7 @@
           tacState = Tac.createTacticsMatch({ seed: currentSeed, playerNames: ["You", "Tactics AI"], aiSeat: 1 });
         } else if (modeId === "dynamic_worlds" && DW) {
           dwState = DW.createDynamicWorldState("glacier_shift", currentSeed);
-        } else if (modeId === "3d") {
+        } else if (modeId === "cube3d") {
           cube3d = init3DCube();
         } else {
           sess = E5.createSession({ seed: currentSeed, rules: baseRules });
@@ -346,7 +347,7 @@
             <span></span><button class="btn" type="button" data-m-dir="0">↑</button><span></span>
             <button class="btn" type="button" data-m-dir="2">←</button><button class="btn" type="button" data-m-dir="1">↓</button><button class="btn" type="button" data-m-dir="3">→</button>
           </div>`;
-        } else if (modeId === "3d" && cube3d) {
+        } else if (modeId === "cube3d" && cube3d) {
           kpiHtml = `<div class="portal-kpi-row">
             <span class="portal-kpi">Score <strong>${cube3d.score}</strong></span>
             <span class="portal-kpi">Best <strong>${getBest()}</strong></span>
@@ -431,7 +432,7 @@
           if (modeId === "nexus" && nxState) { Nx.applyNexusMove(nxState, d); }
           else if (modeId === "tactics" && tacState) { Tac.applyTacticsMove(tacState, d); }
           else if (modeId === "dynamic_worlds" && dwState) { DW.applyDynamicWorldMove(dwState, d); }
-          else if (modeId === "3d" && cube3d) { move3DCube(d); }
+          else if (modeId === "cube3d" && cube3d) { move3DCube(d); }
           else if (sess) { E5.applyAction(sess, { type: "move", dir: d }); }
           render();
         };
@@ -476,14 +477,14 @@
       window.addEventListener("keydown", (e) => {
         if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
         const map = { ArrowUp: 0, w: 0, W: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowRight: 3, d: 3, D: 3 };
-        if (modeId === "3d") { map.q = 4; map.Q = 4; map.e = 5; map.E = 5; }
+        if (modeId === "cube3d") { map.q = 4; map.Q = 4; map.e = 5; map.E = 5; }
         if (!(e.key in map)) return;
         e.preventDefault();
         const d = map[e.key];
         if (modeId === "nexus" && nxState) Nx.applyNexusMove(nxState, d);
         else if (modeId === "tactics" && tacState) Tac.applyTacticsMove(tacState, d);
         else if (modeId === "dynamic_worlds" && dwState) DW.applyDynamicWorldMove(dwState, d);
-        else if (modeId === "3d" && cube3d) move3DCube(d);
+        else if (modeId === "cube3d" && cube3d) move3DCube(d);
         else if (sess) E5.applyAction(sess, { type: "move", dir: d });
         render();
       });
