@@ -1,0 +1,23 @@
+name: Feature / Research Proposal
+description: Propose a gameplay, arena, creation, or AI Lab enhancement
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: pillar
+    attributes:
+      label: Product Pillar
+      options: ["Play", "Arena", "Create", "AI Lab / SDK", "Security / Infrastructure"]
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem & Strategic Value
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Proposed Acceptance & Test Criteria
+    validations:
+      required: true

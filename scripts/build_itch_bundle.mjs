@@ -48,7 +48,7 @@ function main() {
         jsTxt = jsTxt.replace(/importScripts\([^)]+\)/, (m) => m.replaceAll('"/js/', '"./'));
       }
       if (f === "wasm_ai.js") {
-        jsTxt = jsTxt.replaceAll('"/wasm/', '"./wasm/');
+        jsTxt = jsTxt.replaceAll('"/wasm/', '(typeof importScripts === "function" ? "../wasm/" : "./wasm/") + "');
       }
       if (f === "ecosystem.js") {
         jsTxt = jsTxt.replaceAll('"/models/', '"./models/');

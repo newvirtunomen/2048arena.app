@@ -1,11 +1,11 @@
 {
-  "version": "4.1.0",
-  "tag": "v4.1.0",
-  "codename": "Multi-Domain Horizons",
-  "build": 410,
-  "assetRev": 410,
-  "engineVersion": "4.1.0",
-  "ruleSchemaVersion": "4.0",
+  "version": "5.0.0",
+  "tag": "v5.0.0",
+  "codename": "Arena Ascension",
+  "build": 500,
+  "assetRev": 500,
+  "engineVersion": "5.0.0",
+  "ruleSchemaVersion": "5.0",
   "packageId": "com.newvirtunom.arena2048",
   "domain": "2048arena.app"
 }

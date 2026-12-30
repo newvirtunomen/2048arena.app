@@ -2,7 +2,7 @@ name: 2048 Arena CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "feat/*" ]
   pull_request:
     branches: [ main ]
 
@@ -29,10 +29,22 @@ jobs:
       - name: Run Core Engine, AI, i18n & Play Compliance Unit Tests
         run: node tests/test_engine.mjs
 
-      - name: Run Backend API, Security & Cloud Save Integration Tests
+      - name: Run Strategic Horizons v4 Test Suite (21 suites)
+        run: node tests/test_v4_phases.mjs
+
+      - name: Run Unified Engine 5.0 Unit, Competitive Lock & 500-Game Fuzz Suite
+        run: node tests/test_engine_v5.mjs
+
+      - name: Run Cross-Language JS <-> Python Gymnasium SDK Parity Test (100 games)
+        run: python3 tests/test_sdk_parity.py
+
+      - name: Run Security, Allowlist, CSRF, IDOR, GDPR & Transactional DB Migration Suite
+        run: python3 tests/test_security_v5.py
+
+      - name: Run Full Backend API & Multi-Subdomain Integration Tests (76 suites)
         run: python3 tests/test_server_api.py
 
-      - name: Verify Online Backup & Restore Integrity (Dry-Run + Isolated Restore)
+      - name: Verify Online Backup & Restore Integrity (Dry-Run + Isolated Restore + PRAGMA integrity_check)
         run: |
           python3 - <<'PY'
           import os, tempfile

@@ -3,6 +3,33 @@
 All notable changes follow the single-source version manifest (`version.json`):
 `v<Major>.<Minor>.<Patch> (Build <MonotonicVersionCode>)`
 
+## v5.0.0 — Arena Ascension (Build 500) — 2026-12-30
+**Beyond 2048. Play, Compete, Create, Research.**
+
+### Unified Engine 5.0 & Competitive Integrity
+- Added UI-free deterministic [js/engine_v5.js](js/engine_v5.js) (`RuleSetV5`, canonical Mulberry32 + 64-bit Dual-FNV1a state hash, competitive assist hard-lock forbidding undo/hints/AI/customStart, lossless serialize/deserialize with tamper detection, 500-game randomized fuzz & exact replay verification).
+- Hardened server replay verifier (`db.py:verify_replay_descriptor`), Tactics turn-0 instant-win guard, and Glicko-2 explainable rating delta fields (`expectedScore`, `opponentRating`, `opponentRd`, `rdDelta`, per-ruleset `glicko_history`).
+- Added automated Tactics & Expedition balance simulator (`scripts/balance_sim_v5.mjs`) with real large-sample Wilson 95% CI reporting (`docs/v5/BALANCE_SIM_V5.json`).
+
+### Play 5.0, Create 5.0 & AI Lab 5.0 + Developer SDK
+- **Play 5.0**: Fixed Expedition 4.0/5.0 post-encounter soft-lock (`reward`/`shop`/`rest`/`event`/`defeat` full interactive loop in `play.html`), activated all 6 role passives, Lv.2 relic upgrades, 6 relic evolutions, 4 cross-archetype sets, real corner swap (`act_blueprint_swap`) & causal telemetry; fixed Academy Lessons/Endgames empty binding (`STRATEGY_CURRICULUM`/`TIERED_ENDGAMES`) with direct launch; upgraded Puzzle Foundry with multi-seed procedural variation & real simulation checks.
+- **Create 5.0**: Rebuilt `workshop.html` with Visual **Level Studio 5.0** (board size, tile/obstacle/blackhole brush, undo/redo, live `EngineV5` test-play, draft save, JSON export), fixed **ARL 5.0 Rule Studio** (`debugARLTurn`, `place_terrain`, `on_turn_end`, `on_tile_forged`, `avgMoves`) and Community Workshop search & remix.
+- **AI Lab 5.0 & Cross-Language Developer SDK**: Added `js/ai_agent_v5.js` unifying **11 real algorithms** (adding true **Alpha-Beta Minimax** for adversarial spawner & Tactics duel), fixed all 5 `ai_lab_v4↔ntuple` training/validation bugs, fixed `lab.html` & `horizons_ui.js` IndexedDB analytics query (`queryRunHistory`), removed dead hot-loop work in `js/ai.js`, loaded pretrained weights in `js/ai_worker.js`, and shipped **JS/TS SDK (`sdk/js`) + Python Gymnasium Environment (`sdk/python/arena2048_env`)** verified with 100-game bit-exact parity (`tests/test_sdk_parity.py`).
+
+### Design System, 4-Pillar UI/UX & WCAG 2.2 AA
+- Created unified `css/design_system.css` (typography, spacing, elevation, z-index, motion, semantic colors, light/dark/system/high-contrast themes, `:focus-visible`, `.skip-link`, `prefers-reduced-motion`).
+- Unified Global Navigation to 4 core pillars (**Play · Arena · Create · AI Lab** + Home brand link) while preserving backward-compatible subdomains (`/create`, `create.2048arena.app`, `/academy`).
+- Removed WCAG-blocking `user-scalable=no` (`index.html`, `embed.html`) and `setSupportZoom(false)` (`MainActivity.java`).
+
+### Security, Privacy, GDPR & Transactional Database Reliability
+- **SEC-P0-1**: Replaced static denylist + `SimpleHTTPRequestHandler` fallback in `server.py` with a strict allowlist static server (`unquote` + `posixpath.normpath` + `os.path.realpath` containment), closing `/%2eenv`, `/.ENV`, `/SERVER.PY`, `/./backups/*` arbitrary file read vectors.
+- **SEC-P0-5/6**: Rejected `Origin: null` and `Sec-Fetch-Site: cross-site` CSRF; gated `http://localhost` CORS strictly to dev/local hosts; enforced strict ownership/RBAC across tournaments, model registry, ARL updates, spectator broadcast, club challenges, and BO3/BO5 series.
+- **SEC-P1**: Raised PBKDF2-SHA256 to 600,000 iterations; routed `/api/profile/recovery_code` through lockout-protected auth; removed admin `?token=` query param & redacted log secrets; fixed GDPR account deletion (`target_key` + 15+ tables + `Max-Age=0` cookie clear) and atomic SQLite rename migration; fixed end-to-end `analytics_opt_out`, `DNT:1`, bot UA detection, honest `season_archives`, and `GET /api/v5/admin/ops_overview` with `insufficient_data` gating.
+- Added transactional `scripts/migrate_v5.py` (`PRAGMA user_version`, SHA-256 checksums, pre-migration backup, verified `--rollback`) and strict SHA-256 + `PRAGMA integrity_check` in `scripts/backup_data.py`.
+
+### Open-Source Governance & CI/CD
+- Added `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_LICENSES.md`, `docs/API.md`, `docs/BENCHMARKS.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, updated `README.md`, `sitemap.xml`, `sw.js` (fault-tolerant install), and expanded `.github/workflows/ci.yml` to run all 7 automated verification suites.
+
 ## v4.1.0 — Multi-Domain Portal Architecture (Build 410) — 2026-12-30
 - **5 Dedicated Subdomains + Standalone Zero-Scroll Pages**:
   - `https://play.2048arena.app` (`/play` → `play.html`): Full-screen Nexus Multi-Board, Tactics 24-Skill Duel, Dynamic Worlds, Expedition 4.0 & 38-Mode Play Hub with keyboard arrow/WASD support.

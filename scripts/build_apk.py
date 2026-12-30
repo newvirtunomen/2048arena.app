@@ -32,12 +32,12 @@ LATEST_APK_DEST = os.path.join(DOWNLOADS_DIR, "2048-Arena-latest.apk")
 RELEASE_META_DEST = os.path.join(DOWNLOADS_DIR, "app_release.json")
 
 DEFAULT_RELEASE_NOTES = {
-    "zh": "v4.1.0 Multi-Domain Horizons (Build 410)：全新多子域名与独立工作区页面架构（play/arena/academy/lab/workshop.2048arena.app，移动端离线自适应本地多页）；单屏零滚动 100dvh 桌面与移动端双盘并排适配；内置 Strategic Horizons 4.0 全部核心模块（Nexus 枢纽多棋盘、Tactics 24 技回合博弈、Dynamic Worlds 动态世界、Expedition 4.0 远征、Puzzle Foundry 残局工坊、ARL 4.0 规则沙盒、N-Tuple AI 实验室与八赛制赛事引擎）。",
-    "zh-TW": "v4.1.0 Multi-Domain Horizons (Build 410)：全新多子網域與獨立工作區頁面架構（支援離線本地多頁）；單屏零滾動 100dvh 桌面與行動端雙盤並排適配；完整收錄 Strategic Horizons 4.0 全部模組（Nexus 多棋盤、Tactics 24 技對抗、Dynamic Worlds、Expedition 4.0、殘局工坊、ARL 4.0 與 N-Tuple AI 實驗室）。",
-    "en": "v4.1.0 Multi-Domain Horizons (Build 410): Dedicated Multi-Subdomain Portal Architecture (play/arena/academy/lab/workshop.2048arena.app with seamless offline Android/PWA multi-page routing); Single-Viewport 100dvh zero-scroll desktop & compact side-by-side dual-board mobile layout; full Strategic Horizons 4.0 suite (Nexus Multi-Board, Tactics 24-Skill Duel, Dynamic Worlds, Expedition 4.0, Puzzle Foundry, ARL 4.0 Sandbox, N-Tuple AI Lab & 8-Format Tournaments).",
-    "ja": "v4.1.0 Multi-Domain Horizons (Build 410)：専用マルチサブドメイン＆独立ポータル設計（オフライン多ページ対応）、100dvh ゼロスクロール＆モバイル並列2盤面最適化、Strategic Horizons 4.0 全機能（Nexus・Tactics・Dynamic Worlds・Expedition 4.0・AI Lab 4.0）を搭載。",
-    "ko": "v4.1.0 Multi-Domain Horizons (Build 410): 멀티 서브도메인 독립 포털 아키텍처(오프라인 멀티페이지 지원), 100dvh 제로 스크롤 및 모바일 듀얼 보드 최적화, Strategic Horizons 4.0 전체 모듈 탑재.",
-    "es": "v4.1.0 Multi-Domain Horizons (Build 410): Arquitectura multi-subdominio con portales independientes (y soporte multipágina offline en Android/PWA), diseño 100dvh sin desplazamiento y suite completa Strategic Horizons 4.0.",
+    "zh": "v5.0.0 Arena Ascension (Build 500)：四大核心产品体系（Play / Arena / Create / AI Lab）；Unified Engine 5.0 确定性引擎与竞技辅助硬隔离；Expedition 5.0 完整闭环与 6 职业主动/被动实装；Visual Level Studio + ARL 5.0 安全规则与步进调试器；AI Lab 5.0 11 种真实算法（新增 Minimax Alpha-Beta）与 JS/Python Gymnasium 开发者 SDK；严格静态资源白名单、PBKDF2 600k、跨租户 IDOR 与 GDPR 完整安全加固；WCAG 2.2 AA 统一设计系统。",
+    "zh-TW": "v5.0.0 Arena Ascension (Build 500)：四大核心產品體系（Play / Arena / Create / AI Lab）；Unified Engine 5.0 確定性引擎與競技硬隔離；Expedition 5.0 完整閉環與 6 職業被動實裝；視覺關卡工坊 + ARL 5.0；AI Lab 5.0（含 Minimax Alpha-Beta）與跨語言開發者 SDK；全站安全與 WCAG 2.2 AA 設計系統升級。",
+    "en": "v5.0.0 Arena Ascension (Build 500): 4-Pillar Platform (Play / Arena / Create / AI Lab); Unified Deterministic Engine 5.0 with competitive assist hard-lock; Expedition 5.0 complete encounter loop & 6 active role passives; Visual Level Studio + ARL 5.0 Safe Rule Studio & Step Debugger; AI Lab 5.0 11 verified algorithms (incl. Alpha-Beta Minimax) & JS/Python Gymnasium SDK; strict static allowlist, PBKDF2-600k, IDOR & GDPR security hardening; WCAG 2.2 AA Design System.",
+    "ja": "v5.0.0 Arena Ascension (Build 500)：4本柱アーキテクチャ（Play / Arena / Create / AI Lab）、統一エンジン 5.0、Expedition 5.0 完全ループ、ビジュアルレベル＆ARL 5.0 工房、Minimax Alpha-Beta 搭載 AI Lab 5.0＆JS/Python SDK、セキュリティ全面強化と WCAG 2.2 AA デザインシステム。",
+    "ko": "v5.0.0 Arena Ascension (Build 500): 4대 핵심 체계(Play / Arena / Create / AI Lab), 통합 엔진 5.0, Expedition 5.0 완전 루프, 비주얼 레벨·ARL 5.0 스튜디오, Minimax Alpha-Beta 포함 AI Lab 5.0 및 JS/Python SDK, 전면 보안 강화 및 WCAG 2.2 AA 디자인 시스템.",
+    "es": "v5.0.0 Arena Ascension (Build 500): Plataforma de 4 pilares (Play / Arena / Create / AI Lab), Motor Unificado 5.0, Expedición 5.0 completa, Level Studio y ARL 5.0, AI Lab 5.0 con Minimax Alpha-Beta y SDK JS/Python Gymnasium, endurecimiento integral de seguridad y Design System WCAG 2.2 AA.",
 }
 
 
@@ -296,6 +296,7 @@ def main():
                 "base/assets/public/privacy.html",
                 "base/assets/public/terms.html",
                 "base/assets/public/license.html",
+                "base/assets/public/css/design_system.css",
                 "base/assets/public/css/app.css",
                 "base/assets/public/css/portal.css",
                 "base/assets/public/js/portal_nav.js",
@@ -303,6 +304,8 @@ def main():
                 "base/assets/public/js/core.js",
                 "base/assets/public/js/engine.js",
                 "base/assets/public/js/engine_v4.js",
+                "base/assets/public/js/engine_v5.js",
+                "base/assets/public/js/ai_agent_v5.js",
                 "base/assets/public/js/nexus.js",
                 "base/assets/public/js/tactics.js",
                 "base/assets/public/js/dynamic_worlds.js",
@@ -335,6 +338,7 @@ def main():
                 "assets/public/privacy.html",
                 "assets/public/terms.html",
                 "assets/public/license.html",
+                "assets/public/css/design_system.css",
                 "assets/public/css/app.css",
                 "assets/public/css/portal.css",
                 "assets/public/js/portal_nav.js",
@@ -342,6 +346,8 @@ def main():
                 "assets/public/js/core.js",
                 "assets/public/js/engine.js",
                 "assets/public/js/engine_v4.js",
+                "assets/public/js/engine_v5.js",
+                "assets/public/js/ai_agent_v5.js",
                 "assets/public/js/nexus.js",
                 "assets/public/js/tactics.js",
                 "assets/public/js/dynamic_worlds.js",

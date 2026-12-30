@@ -1,10 +1,15 @@
 {
   "name": "2048-arena",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "private": true,
-  "description": "2048 Arena — Modular 2048 strategy platform, AI Lab & Capacitor Android wrapper",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/newvirtunomen/2048arena.app.git"
+  },
+  "description": "2048 Arena — Beyond 2048. Play, Compete, Create, Research.",
   "scripts": {
-    "test": "node tests/test_engine.mjs && python tests/test_server_api.py",
+    "test": "node scripts/sync_version.mjs --check && node tests/test_engine.mjs && node tests/test_v4_phases.mjs && node tests/test_engine_v5.mjs && python tests/test_sdk_parity.py && python tests/test_security_v5.py && python tests/test_server_api.py",
     "prepare:web": "node scripts/build_android_assets.mjs",
     "cap:sync": "node scripts/build_android_assets.mjs && npx cap sync android",
     "android:build": "python scripts/build_apk.py --flavor direct",

@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a reproducible bug in 2048 Arena
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version / Build
+      placeholder: "v5.0.0 (Build 500)"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: ["Web Desktop", "Web Mobile", "Android APK/Play", "Chrome Extension", "Developer SDK (JS/Python)"]
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce (include Seed / Mode if applicable)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true

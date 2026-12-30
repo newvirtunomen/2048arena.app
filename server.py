@@ -65,14 +65,14 @@ def _load_version_manifest():
                 return d
     except Exception:
         pass
-    return {"version": "4.1.0", "tag": "v4.1.0", "codename": "Multi-Domain Horizons", "build": 410, "domain": "2048arena.app"}
+    return {"version": "5.0.0", "tag": "v5.0.0", "codename": "Arena Ascension", "build": 500, "domain": "2048arena.app"}
 
 
 _VER = _load_version_manifest()
-APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '4.1.0')}")
-APP_VERSION_NAME = str(_VER.get("version") or "4.1.0")
-APP_VERSION_CODE = int(_VER.get("build") or 410)
-APP_CODENAME = str(_VER.get("codename") or "Multi-Domain Horizons")
+APP_VERSION = str(_VER.get("tag") or f"v{_VER.get('version', '5.0.0')}")
+APP_VERSION_NAME = str(_VER.get("version") or "5.0.0")
+APP_VERSION_CODE = int(_VER.get("build") or 500)
+APP_CODENAME = str(_VER.get("codename") or "Arena Ascension")
 APP_BUILD_LABEL = f"{APP_VERSION} (Build {APP_VERSION_CODE})"
 APP_PRIMARY_ORIGIN = f"https://{_VER.get('domain', '2048arena.app')}"
 SUBDOMAIN_PAGE_MAP = {

@@ -96,11 +96,16 @@ for (const htmlFile of ["embed.html", "play.html", "arena.html", "academy.html",
 // 7. js/ai_worker.js
 patchFile("js/ai_worker.js", (s) => s.replace(/\?v=\d{3}/g, `?v=${v.assetRev}`));
 
-// 8. js/engine.js ENGINE_VERSION & RULES_VERSION
+// 8. js/engine.js & js/engine_v5.js ENGINE_VERSION & RULES_VERSION
 patchFile("js/engine.js", (s) =>
   s
     .replace(/const ENGINE_VERSION = "[^"]+";/, `const ENGINE_VERSION = "${v.engineVersion || v.version}";`)
-    .replace(/const RULES_VERSION = "[^"]+";/, `const RULES_VERSION = "${v.ruleSchemaVersion || "4.0"}";`)
+    .replace(/const RULES_VERSION = "[^"]+";/, `const RULES_VERSION = "${v.ruleSchemaVersion || "5.0"}";`)
+);
+patchFile("js/engine_v5.js", (s) =>
+  s
+    .replace(/const ENGINE_VERSION = "[^"]+";/, `const ENGINE_VERSION = "${v.engineVersion || v.version}";`)
+    .replace(/const RULES_VERSION = "[^"]+";/, `const RULES_VERSION = "${v.ruleSchemaVersion || "5.0"}";`)
 );
 
 // 9. server.py fallback manifest
