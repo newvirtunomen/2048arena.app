@@ -54,7 +54,7 @@
     const seed = String(config.seed || `TR4-${Date.now().toString(36)}`);
     const replayBufferSize = Math.max(0, Math.min(2000, Math.floor(Number(config.replayBufferSize || 128))));
 
-    const net = new NT.NTupleTDNetwork({ arch, useTC: algo === "tc", lambda: algo === "td_lambda" ? lambda : 0, gamma });
+    const net = new NT.NTupleTDNetwork({ arch, algo, lambda: algo === "td_lambda" ? lambda : 0, gamma });
     return {
       id: `train4_${Date.now().toString(36)}`,
       status: "ready", // ready | running | paused | cancelled | completed
@@ -100,15 +100,23 @@
     const eps = Number((session.config.epsilonStart * (1 - p) + session.config.epsilonEnd * p).toFixed(4));
 
     const batchSeed = `${session.config.seed}::ep${session.completedEpisodes}`;
-    const res = session.net.trainEpisodes(count, lr, batchSeed, {
-      mode: session.config.algorithm === "td_lambda" ? "td_lambda" : (session.config.algorithm === "tc" ? "tc" : "td0"),
+    const res = session.net.trainEpisodes(count, lr, batchSeed, null, {
+      algo: session.config.algorithm === "td_lambda" ? "td_lambda" : (session.config.algorithm === "tc" ? "tc" : "td0"),
       lambda: session.config.lambda,
+      gamma: session.config.gamma,
       epsilon: eps,
     });
+    const batchScores = Array.isArray(res?.curve) && res.curve.length
+      ? res.curve.map((c) => Number(c.avgScore ?? c.score ?? 0)).filter(Number.isFinite)
+      : [Number(res?.bestTrainScore || res?.avgScore || 0)];
+    const batchAvgScore = batchScores.length
+      ? Math.round(batchScores.reduce((a, b) => a + b, 0) / batchScores.length)
+      : Math.round(Number(res?.bestTrainScore || 0));
+    const batchMaxTile = Number(res?.bestTrainTile || res?.maxTile || 2);
 
     // Optional lightweight replay-buffer summary tracking
     if (session.config.replayBufferSize > 0) {
-      session.replayBuffer.push({ ep: session.completedEpisodes + count, avgScore: res.avgScore, maxTile: res.maxTile, lr });
+      session.replayBuffer.push({ ep: session.completedEpisodes + count, avgScore: batchAvgScore, maxTile: batchMaxTile, lr });
       if (session.replayBuffer.length > session.config.replayBufferSize) session.replayBuffer.shift();
     }
 
@@ -119,18 +127,19 @@
     // Independent validation check on strictly disjoint validation seeds when batch finishes
     let valAvg = null;
     if (done || session.completedEpisodes % Math.max(10, Math.floor(session.config.totalEpisodes / 4)) === 0) {
-      const val = typeof session.net.evaluateValidationSeeds === "function"
-        ? session.net.evaluateValidationSeeds(4, `${session.config.seed}::val`)
-        : null;
-      if (val) valAvg = Math.round(val.avgScore || 0);
+      const evalFn = typeof session.net.evaluateValidation === "function"
+        ? session.net.evaluateValidation.bind(session.net)
+        : (typeof session.net.evaluateValidationSeeds === "function" ? session.net.evaluateValidationSeeds.bind(session.net) : null);
+      const val = evalFn ? evalFn(4, `${session.config.seed}::val`) : null;
+      if (val) valAvg = Math.round(val.avgScore || val.mean || 0);
     }
 
     const point = {
       episode: session.completedEpisodes,
       lr: Number(lr.toFixed(4)),
       epsilon: eps,
-      avgScore: Math.round(res.avgScore || 0),
-      maxTile: Number(res.maxTile || 2),
+      avgScore: batchAvgScore,
+      maxTile: batchMaxTile,
       valAvg,
     };
     session.history.push(point);

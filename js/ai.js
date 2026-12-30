@@ -355,9 +355,6 @@
     const monoPenalty =
       ROW_MONOTONIC[r0] + ROW_MONOTONIC[r1] + ROW_MONOTONIC[r2] + ROW_MONOTONIC[r3] +
       ROW_MONOTONIC[c0] + ROW_MONOTONIC[c1] + ROW_MONOTONIC[c2] + ROW_MONOTONIC[c3];
-    const smoothPenalty =
-      ROW_SMOOTH[r0] + ROW_SMOOTH[r1] + ROW_SMOOTH[r2] + ROW_SMOOTH[r3] +
-      ROW_SMOOTH[c0] + ROW_SMOOTH[c1] + ROW_SMOOTH[c2] + ROW_SMOOTH[c3];
 
     const cornerRank = r0 & 0xf;
     let maxRank = cornerRank;
@@ -384,14 +381,8 @@
     return snakeScore + empty * emptyWeight + mergeScore * 2600 - monoPenalty * monoMul + anchorBonus;
   }
 
-  // Compact symmetry-aware TT key (packs 4x16-bit rows with horizontal-transpose canonical pair for 2x hit rate)
+  // Compact 64-bit packed BigInt TT key (zero redundant transpose or string-concat overhead)
   function compactTtKey(r0, r1, r2, r3, depth) {
-    // Compare board vs its transpose (top-left corner stays fixed at (0,0) -> identical snake evaluation symmetry!)
-    const t0 = (r0 & 0x000f) | ((r1 & 0x000f) << 4) | ((r2 & 0x000f) << 8) | ((r3 & 0x000f) << 12);
-    const t1 = ((r0 >> 4) & 0x000f) | (((r1 >> 4) & 0x000f) << 4) | (((r2 >> 4) & 0x000f) << 8) | (((r3 >> 4) & 0x000f) << 12);
-    const t2 = ((r0 >> 8) & 0x000f) | (((r1 >> 8) & 0x000f) << 4) | (((r2 >> 8) & 0x000f) << 8) | (((r3 >> 8) & 0x000f) << 12);
-    const t3 = ((r0 >> 12) & 0x000f) | (((r1 >> 12) & 0x000f) << 4) | (((r2 >> 12) & 0x000f) << 8) | (((r3 >> 12) & 0x000f) << 12);
-    // Note: snake weights aren't strictly transpose-invariant, so use exact 64-bit packed BigInt key for exact TT safety + zero string-concat overhead!
     return (BigInt(r0) | (BigInt(r1) << 16n) | (BigInt(r2) << 32n) | (BigInt(r3) << 48n) | (BigInt(depth) << 64n));
   }
 
