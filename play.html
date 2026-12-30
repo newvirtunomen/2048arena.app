@@ -352,43 +352,48 @@
             ${enc ? `
               <div class="portal-kpi-row">
                 <span class="portal-kpi">🎯 Target <strong>${enc.targetTile}</strong> / ${enc.targetScore}</span>
-                <span class="portal-kpi">Moves <strong>${enc.moves}/${enc.maxMoves}</strong></span>
-                <span class="portal-kpi">Score <strong>${enc.score}</strong></span>
+                <span class="portal-kpi">👣 ${en() ? "Moves Left" : "剩余步数"} <strong>${Math.max(0, enc.maxMoves - enc.moves)}</strong>/${enc.maxMoves}</span>
+                <span class="portal-kpi">🏆 ${en() ? "Score" : "得分"} <strong>${enc.score}/${enc.targetScore}</strong></span>
               </div>
               ${P.renderGridHtml(enc.grid, { maxW: 320 })}
             ` : r.status === "reward" && Array.isArray(r.pendingDraft) ? `
               <div class="h4-novice-tip" style="width:100%;">🎁 <strong>${en() ? "Encounter Cleared! Choose 1 Relic Reward (or Skip)" : "关卡胜利！请选择 1 枚遗物奖励（或跳过）"}</strong></div>
               <div class="portal-card-grid" style="width:100%;">
-                ${r.pendingDraft.map((rid) => {
-                  const rel = Exp3.RELIC_BY_ID[rid] || { id: rid, nameEn: rid, nameZh: rid, descEn: "", descZh: "" };
+                ${r.pendingDraft.map((item) => {
+                  const rid = typeof item === "string" ? item : item.id;
+                  const rel = (typeof item === "object" && item) ? item : (Exp3.RELIC_BY_ID[rid] || { id: rid, nameEn: rid, nameZh: rid, descEn: "", descZh: "" });
                   return `<button class="portal-mini-card" type="button" data-e4-pick="${esc(rid)}" style="text-align:left;cursor:pointer;">
                     <strong>✨ ${esc(en() ? rel.nameEn : rel.nameZh)}</strong>
                     <span style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? rel.descEn : rel.descZh)}</span>
                   </button>`;
                 }).join("")}
-                <button class="btn-sec" type="button" data-e4-pick="__skip__">⏭ ${en() ? "Skip (+15 Gold)" : "跳过（+15 金币）"}</button>
+                <button class="btn-sec" type="button" data-e4-pick="skip">⏭ ${en() ? "Skip Draft" : "跳过选秀"}</button>
               </div>
             ` : r.status === "shop" && r.pendingShop ? `
               <div class="h4-novice-tip" style="width:100%;">🛒 <strong>${en() ? "Merchant Camp — Spend Gold or Leave" : "营地商店 — 购买遗物/补给或离开"}</strong> (🪙 ${r.gold})</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;">
-                ${(r.pendingShop.items || []).map((it) => `<button class="btn-sec" type="button" data-e4-shop="${esc(it.id)}" ${it.bought || r.gold < it.cost ? "disabled" : ""}>${esc(en() ? (it.nameEn || it.id) : (it.nameZh || it.id))} (🪙${it.cost})</button>`).join("")}
+                ${(r.pendingShop.items || []).map((it) => {
+                  const rel = Exp3.RELIC_BY_ID[it.relicId] || { nameEn: it.relicId, nameZh: it.relicId };
+                  return `<button class="btn-sec" type="button" data-e4-shop-buy="${esc(it.relicId)}" ${r.gold < it.price ? "disabled" : ""}>${esc(en() ? rel.nameEn : rel.nameZh)} (🪙${it.price})</button>`;
+                }).join("")}
+                <button class="btn-sec" type="button" data-e4-shop="buy_shield" ${r.gold < r.pendingShop.shieldPrice || r.shields >= r.maxShields ? "disabled" : ""}>🛡 +1 (🪙${r.pendingShop.shieldPrice})</button>
                 <button class="btn" type="button" data-e4-shop="leave">→ ${en() ? "Leave Shop" : "离开商店"}</button>
               </div>
             ` : r.status === "rest" ? `
-              <div class="h4-novice-tip" style="width:100%;">⛺ <strong>${en() ? "Rest Site — Restore Shield, Gain Energy, or Upgrade a Relic" : "休整营地 — 恢复护盾、补充能量或升级遗物"}</strong></div>
+              <div class="h4-novice-tip" style="width:100%;">⛺ <strong>${en() ? "Rest Site — Restore Shield, Purge Curse, or Forage Gold" : "休整营地 — 修补护盾、净化诅咒或搜集补给"}</strong></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;">
                 <button class="btn" type="button" data-e4-rest="shield">🛡 ${en() ? "+1 Shield" : "+1 护盾"}</button>
-                <button class="btn-sec" type="button" data-e4-rest="energy">⚡ ${en() ? "+4 Energy" : "+4 能量"}</button>
+                <button class="btn-sec" type="button" data-e4-rest="purge">✨ ${en() ? "Purge Curse / +25g" : "净化诅咒 / +25金"}</button>
+                <button class="btn-sec" type="button" data-e4-rest="gold">🪙 ${en() ? "+30 Gold" : "+30 金币"}</button>
                 ${r.relics.find((rid) => (r.relicLevels[rid] || 1) < 2) ? `<button class="btn-sec" type="button" id="e4Upg">⬆ ${en() ? "Upgrade Relic (45g)" : "升级遗物 (45金)"}</button>` : ""}
-                <button class="btn-sec" type="button" data-e4-rest="leave">→ ${en() ? "Continue" : "继续远征"}</button>
               </div>
             ` : r.status === "event" && r.pendingEvent ? `
               <div class="h4-novice-tip" style="width:100%;">📜 <strong>${esc(en() ? (r.pendingEvent.titleEn || r.pendingEvent.id) : (r.pendingEvent.titleZh || r.pendingEvent.id))}</strong><br/>${esc(en() ? (r.pendingEvent.descEn || "") : (r.pendingEvent.descZh || ""))}</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;">
-                ${(r.pendingEvent.options || []).map((opt) => `<button class="btn" type="button" data-e4-ev="${esc(opt.id)}">${esc(en() ? (opt.labelEn || opt.id) : (opt.labelZh || opt.id))}</button>`).join("")}
+                ${(r.pendingEvent.options || []).map((opt) => `<button class="btn" type="button" data-e4-ev="${esc(opt.id)}" ${opt.goldCost && r.gold < opt.goldCost ? "disabled" : ""}>${esc(en() ? (opt.labelEn || opt.id) : (opt.labelZh || opt.id))}</button>`).join("")}
               </div>
-            ` : r.status === "defeat" ? `
-              <div class="h4-novice-tip" style="width:100%;">💀 <strong>${en() ? "Expedition Defeated" : "远征止步"}</strong> · Score ${r.totalScore} · Nodes ${r.nodesCleared}<br/>${esc(Exp3.analyzeExpeditionFailure(r)?.summary || "")}</div>
+            ` : r.status === "defeated" ? `
+              <div class="h4-novice-tip" style="width:100%;">💀 <strong>${en() ? "Expedition Fallen" : "远征止步"}</strong> · Score ${r.totalScore} · Nodes ${r.nodesCleared}<br/>${esc(en() ? (Exp3.analyzeExpeditionFailure(r)?.summaryEn || "") : (Exp3.analyzeExpeditionFailure(r)?.summaryZh || ""))}</div>
               <button class="btn" id="e4Retry" type="button">🔄 ${en() ? "Start New Expedition" : "重新开启远征"}</button>
             ` : `
               <div class="h4-novice-tip" style="width:100%;"><strong>${esc(en() ? r.role.nameEn : r.role.nameZh)}</strong> · ${esc(en() ? r.role.passiveEn : r.role.passiveZh)}</div>
@@ -433,8 +438,16 @@
         main.querySelectorAll("[data-e4-pick]").forEach((b) => {
           b.onclick = () => {
             const rid = b.getAttribute("data-e4-pick");
-            Exp3.pickDraftRelic(r, rid === "__skip__" ? null : rid);
-            if (rid !== "__skip__" && r.relicLevels) r.relicLevels[rid] = 1;
+            Exp3.pickDraftRelic(r, rid);
+            if (rid !== "skip" && r.relicLevels) r.relicLevels[rid] = 1;
+            render();
+          };
+        });
+        main.querySelectorAll("[data-e4-shop-buy]").forEach((b) => {
+          b.onclick = () => {
+            const rid = b.getAttribute("data-e4-shop-buy");
+            const res = Exp3.resolveShopAction(r, "buy_relic", { relicId: rid });
+            if (res.ok && r.relicLevels) r.relicLevels[rid] = 1;
             render();
           };
         });

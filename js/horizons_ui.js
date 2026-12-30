@@ -453,13 +453,42 @@
           <span>Relics: ${r.relics.length} (Evolved: ${r.evolvedRelics.length})</span>
         </div>
         ${enc ? `
-          <div style="text-align:center;font-size:11.5px;">Target: <strong>${enc.targetTile}</strong> or ${enc.targetScore} pts · Moves: ${enc.moves}/${enc.maxMoves}</div>
+          <div style="text-align:center;font-size:11.5px;">🎯 <strong>${enc.targetTile}</strong> / 🏆 ${enc.score}/${enc.targetScore} · 👣 ${isEn() ? "Moves Left" : "剩余步数"}: <strong>${Math.max(0, enc.maxMoves - enc.moves)}</strong>/${enc.maxMoves}</div>
           <div style="display:flex;justify-content:center;">${renderBoardGrid(enc.grid, { maxW: 240 })}</div>
           <div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">
             ${[["↑", 0], ["←", 2], ["↓", 1], ["→", 3]].map(([s, d]) => `<button class="btn" type="button" data-e4-dir="${d}" style="min-width:42px;padding:5px 11px;">${s}</button>`).join("")}
-            <button class="btn-sec" id="exp4CastBtn" type="button" style="padding:5px 9px;font-size:11px;">⚡ Cast ${esc(r.role.activeSkill.nameEn)}${r.skillCooldown ? ` (CD ${r.skillCooldown})` : ""}</button>
+            <button class="btn-sec" id="exp4CastBtn" type="button" style="padding:5px 9px;font-size:11px;">⚡ ${esc(isEn() ? r.role.activeSkill.nameEn : r.role.activeSkill.nameZh)}${r.skillCooldown ? ` (CD ${r.skillCooldown})` : ""}</button>
             ${r.consumables.map((cid) => `<button class="btn-sec" type="button" data-e4-cons="${cid}" style="padding:5px 8px;font-size:11px;">🧪 ${esc(cid)}</button>`).join("")}
           </div>
+        ` : r.status === "reward" && Array.isArray(r.pendingDraft) ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${r.pendingDraft.map((item) => {
+              const rid = typeof item === "string" ? item : item.id;
+              const rel = (typeof item === "object" && item) ? item : (e3.RELIC_BY_ID[rid] || { nameEn: rid, nameZh: rid });
+              return `<button class="btn" type="button" data-e4-pick="${esc(rid)}" style="padding:5px 10px;font-size:11.5px;">✨ ${esc(isEn() ? rel.nameEn : rel.nameZh)}</button>`;
+            }).join("")}
+            <button class="btn-sec" type="button" data-e4-pick="skip" style="padding:5px 10px;font-size:11.5px;">⏭ ${isEn() ? "Skip" : "跳过"}</button>
+          </div>
+        ` : r.status === "shop" && r.pendingShop ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${(r.pendingShop.items || []).map((it) => {
+              const rel = e3.RELIC_BY_ID[it.relicId] || { nameEn: it.relicId, nameZh: it.relicId };
+              return `<button class="btn-sec" type="button" data-e4-shop-buy="${esc(it.relicId)}" ${r.gold < it.price ? "disabled" : ""} style="padding:5px 10px;font-size:11.5px;">${esc(isEn() ? rel.nameEn : rel.nameZh)} (🪙${it.price})</button>`;
+            }).join("")}
+            <button class="btn" type="button" data-e4-shop="leave" style="padding:5px 10px;font-size:11.5px;">→ ${isEn() ? "Leave Shop" : "离开商店"}</button>
+          </div>
+        ` : r.status === "rest" ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn" type="button" data-e4-rest="shield" style="padding:5px 10px;font-size:11.5px;">🛡 +1 Shield</button>
+            <button class="btn-sec" type="button" data-e4-rest="purge" style="padding:5px 10px;font-size:11.5px;">✨ Purge / +25g</button>
+            <button class="btn-sec" type="button" data-e4-rest="gold" style="padding:5px 10px;font-size:11.5px;">🪙 +30g</button>
+          </div>
+        ` : r.status === "event" && r.pendingEvent ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${(r.pendingEvent.options || []).map((opt) => `<button class="btn" type="button" data-e4-ev="${esc(opt.id)}" ${opt.goldCost && r.gold < opt.goldCost ? "disabled" : ""} style="padding:5px 10px;font-size:11.5px;">${esc(isEn() ? (opt.labelEn || opt.id) : (opt.labelZh || opt.id))}</button>`).join("")}
+          </div>
+        ` : r.status === "defeated" ? `
+          <div class="h4-novice-tip">💀 ${esc(isEn() ? (e3.analyzeExpeditionFailure(r)?.summaryEn || "Expedition fallen.") : (e3.analyzeExpeditionFailure(r)?.summaryZh || "远征止步。"))}</div>
         ` : `
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${e3.getSelectableNodeIds(r).map((nid) => `<button class="btn" type="button" data-e4-node="${nid}" style="padding:5px 10px;font-size:11.5px;">Enter Node ${esc(nid)}</button>`).join("")}
@@ -472,6 +501,11 @@
       document.getElementById("exp4StartBtn").onclick = () => { activeExp4 = e4.createExpeditionV4Run({ roleId: r.roleId, seed: `EXP4-${Date.now().toString(36)}` }); draw(); };
       body.querySelectorAll("[data-e4-node]").forEach((b) => { b.onclick = () => { e3.enterNode(r, b.getAttribute("data-e4-node")); draw(); }; });
       body.querySelectorAll("[data-e4-dir]").forEach((b) => { b.onclick = () => { e4.stepExpeditionV4Move(r, Number(b.getAttribute("data-e4-dir"))); draw(); }; });
+      body.querySelectorAll("[data-e4-pick]").forEach((b) => { b.onclick = () => { const rid = b.getAttribute("data-e4-pick"); e3.pickDraftRelic(r, rid); if (rid !== "skip" && r.relicLevels) r.relicLevels[rid] = 1; draw(); }; });
+      body.querySelectorAll("[data-e4-shop-buy]").forEach((b) => { b.onclick = () => { const rid = b.getAttribute("data-e4-shop-buy"); const res = e3.resolveShopAction(r, "buy_relic", { relicId: rid }); if (res.ok && r.relicLevels) r.relicLevels[rid] = 1; draw(); }; });
+      body.querySelectorAll("[data-e4-shop]").forEach((b) => { b.onclick = () => { e3.resolveShopAction(r, b.getAttribute("data-e4-shop")); draw(); }; });
+      body.querySelectorAll("[data-e4-rest]").forEach((b) => { b.onclick = () => { e3.resolveRestAction(r, b.getAttribute("data-e4-rest")); draw(); }; });
+      body.querySelectorAll("[data-e4-ev]").forEach((b) => { b.onclick = () => { e3.resolveEventChoice(r, b.getAttribute("data-e4-ev")); draw(); }; });
       const cb = document.getElementById("exp4CastBtn"); if (cb) cb.onclick = () => { const res = e4.castRoleActiveSkill(r); draw(); if (!res.ok) document.getElementById("exp4Out").textContent = res.error; };
       body.querySelectorAll("[data-e4-cons]").forEach((b) => { b.onclick = () => { e4.useConsumable(r, b.getAttribute("data-e4-cons")); draw(); }; });
       const eb = document.getElementById("exp4EndlessBtn"); if (eb) eb.onclick = () => { e4.enterEndlessLoop(r); draw(); };

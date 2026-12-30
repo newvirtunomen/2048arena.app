@@ -235,6 +235,7 @@
     run.relicLevels = {}; // relicId -> 1 | 2
     for (const rid of run.relics) run.relicLevels[rid] = 1;
     run.evolvedRelics = [];
+    run.wandererRerollUsedActs = {};
     run.storyFlags = {};
     run.hiddenRouteUnlocked = false;
     run.selectedFinalBoss = "boss_singularity";
@@ -358,7 +359,8 @@
       if (pick) { enc.grid[pick[0]][pick[1]] = minV * 2; effect = { transmutedTo: minV * 2 }; }
     } else if (sk.id === "act_foresight_skip") {
       enc.maxMoves += 2;
-      effect = { bonusMoves: 2 };
+      if (enc.bossState) enc.bossState.delayTurns = (enc.bossState.delayTurns || 0) + 2;
+      effect = { bonusMoves: 2, bossDelayed: Boolean(enc.bossState) };
     } else if (sk.id === "act_overclock_vent") {
       const maxRemovable = Math.min(2, Math.max(0, totalTiles - 2));
       let cleared = 0;
@@ -432,6 +434,21 @@
     return { ok: true, flags: run.storyFlags, hiddenRouteUnlocked: run.hiddenRouteUnlocked, selectedFinalBoss: run.selectedFinalBoss };
   }
 
+  function rerollPendingDraft(run) {
+    const Exp3 = Exp3Ref();
+    if (!run || run.status !== "reward" || !Array.isArray(run.pendingDraft)) return { ok: false, error: "NO_PENDING_DRAFT" };
+    if (run.roleId !== "wanderer" || run.act < 2) return { ok: false, error: "WANDERER_ACT2_ONLY" };
+    if (!run.wandererRerollUsedActs) run.wandererRerollUsedActs = {};
+    if (run.wandererRerollUsedActs[run.act]) return { ok: false, error: "ACT_REROLL_USED" };
+    run.wandererRerollUsedActs[run.act] = true;
+    const Core = root.Game2048Core;
+    const rng = Core && typeof Core.createSeededRng === "function"
+      ? Core.createSeededRng(`${run.seed}::w_rr::a${run.act}::${run.nodesCleared}`)
+      : Math.random;
+    run.pendingDraft = Exp3.draftRelicChoices(run.relics, rng, { count: 3 });
+    return { ok: true, choices: run.pendingDraft };
+  }
+
   function stepExpeditionV4Move(run, dir) {
     const Exp3 = Exp3Ref();
     const Eng = EngRef();
@@ -441,6 +458,8 @@
     const preGold = run.gold;
     const preEnergy = run.energy;
     const preEmpties = enc.grid.flat().filter((v) => v === 0).length;
+    const preMaxT = Eng.getGridMaxTile(enc.grid);
+    const preMaxInCorner = enc.grid[0][0] === preMaxT || enc.grid[0][3] === preMaxT || enc.grid[3][0] === preMaxT || enc.grid[3][3] === preMaxT;
 
     const res = Exp3.stepExpeditionMove(run, dir);
     if (!res.moved) return res;
@@ -457,11 +476,20 @@
     let lv2Bonus = 0;
 
     if (run.roleId === "engineer" && enc.moves > 0 && enc.moves % 5 === 0) {
-      run.energy += 1;
+      run.energy = Math.min(20, run.energy + 1);
       run.telemetry.energySources.relics += 1;
-    } else if (run.roleId === "architect" && preEmpties >= 6 && deltaScore > 0) {
-      roleBonus = Math.round(deltaScore * 0.1);
+    } else if (run.roleId === "architect") {
+      if (preMaxT >= 16 && preMaxInCorner && !maxInCorner && !enc.v4ArchDriftForgiven) {
+        enc.v4ArchDriftForgiven = true;
+        enc.maxMoves += 2;
+      }
+      if (preEmpties >= 6 && deltaScore > 0) roleBonus = Math.round(deltaScore * 0.1);
     } else if (run.roleId === "alchemist" && deltaScore > 0) {
+      if (maxT >= 64 && deltaScore >= 64 && (enc.v4AlchEnergy || 0) < 3) {
+        enc.v4AlchEnergy = (enc.v4AlchEnergy || 0) + 1;
+        run.energy = Math.min(20, run.energy + 1);
+        run.telemetry.energySources.relics += 1;
+      }
       enc.v4AlchMerges = (enc.v4AlchMerges || 0) + 1;
       if (enc.v4AlchMerges % 4 === 0) { run.gold += 3; }
     } else if (run.roleId === "strategist" && maxInCorner && deltaScore >= 16 && (enc.v4StratRec || 0) < 2) {
@@ -484,12 +512,13 @@
     // Apply ALL 4 cross-archetype set bonuses (strictly bounded)
     if (sets.some((s) => s.id === "set_harmonic_flow") && preEmpties >= 5 && deltaScore >= 16 && (enc.v4HarmonicCnt || 0) < 3) {
       enc.v4HarmonicCnt = (enc.v4HarmonicCnt || 0) + 1;
-      run.energy += 1;
+      run.energy = Math.min(20, run.energy + 1);
       run.telemetry.energySources.relics += 1;
     }
     if (sets.some((s) => s.id === "set_gilded_forge") && deltaScore >= 64 && (enc.v4GildedCnt || 0) < 3) {
       enc.v4GildedCnt = (enc.v4GildedCnt || 0) + 1;
       run.gold += 5;
+      setBonus += Math.round(deltaScore * 0.12);
     }
     if (sets.some((s) => s.id === "set_chaos_tactician") && preEmpties <= 4 && deltaScore > 0) {
       setBonus += Math.round(deltaScore * 0.2);
@@ -519,18 +548,26 @@
       }
     }
 
-    // Apply Endless Mode modifiers (tight tempo once per encounter)
-    if (run.endlessLoop > 0 && !enc.v4EndlessApplied) {
-      enc.v4EndlessApplied = true;
-      for (const mod of run.endlessModifiers || []) {
-        if (mod.moveDelta) enc.maxMoves = Math.max(12, enc.maxMoves + mod.moveDelta);
-      }
-    }
-
     const totalExtraScore = roleBonus + setBonus + lv2Bonus + evoBonus;
     if (totalExtraScore > 0) {
       enc.score += totalExtraScore;
       run.totalScore += totalExtraScore;
+    }
+
+    // Re-evaluate score victory if V4 bonus pushed score over the threshold (even on the final move!)
+    const crownDiscount = (run.relics || []).includes("rel_high_crown") ? 0.85 : 1.0;
+    const neededScore = Math.round(enc.targetScore * crownDiscount);
+    if (!res.encounterWon && enc.score >= neededScore && typeof Exp3.settleEncounterWin === "function") {
+      if (run.status === "defeated" && res.failureCause === "out_of_moves") {
+        run.status = "encounter";
+        run.failureCause = "";
+        run.endedAt = 0;
+        run.activeEncounter = enc;
+      }
+      if (run.status === "encounter") {
+        const winRes = Exp3.settleEncounterWin(run);
+        Object.assign(res, winRes, { defeated: false, failureCause: "" });
+      }
     }
 
     // Track evolution milestones & causal telemetry (attributing ONLY actual bonus deltas, never fake equal division!)
@@ -670,6 +707,7 @@
     castRoleActiveSkill,
     useConsumable,
     resolveChainedEventOption,
+    rerollPendingDraft,
     stepExpeditionV4Move,
     enterEndlessLoop,
     analyzeExpeditionBuilds,

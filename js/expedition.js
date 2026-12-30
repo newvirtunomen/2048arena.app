@@ -324,6 +324,21 @@
 
   const BOSS_BY_ID = Object.create(null);
   for (const b of EXPEDITION_BOSSES) BOSS_BY_ID[b.id] = b;
+  // Register optional Secret Act 3 Final Boss in BOSS_BY_ID while keeping EXPEDITION_BOSSES.length === 6
+  BOSS_BY_ID["boss_chronos_architect"] = Object.freeze({
+    id: "boss_chronos_architect",
+    act: 3,
+    secret: true,
+    nameZh: "时序建筑师（隐藏终局）",
+    nameEn: "Chronos Architect (Secret Finale)",
+    quoteZh: "“你修复了破碎的罗盘，便要直面时间本身的旋转。”",
+    quoteEn: "\"You mended the compass — now face the turning of time itself.\"",
+    mechanicZh: "每 5 步提前预告中心 2×2 区域顺时针旋转 90°，可顺势布局高阶连消。",
+    mechanicEn: "Every 5 moves telegraphs a clockwise 2x2 center rotation.",
+    baseTargetTile: 512,
+    baseTargetScore: 4400,
+    baseMaxMoves: 210,
+  });
 
   // =========================================================================
   // 3. TACTICAL EVENTS & RISK TRADES
@@ -642,19 +657,30 @@
     const rng = makeRng(`enc::${run.seed}::${node.id}`);
     const isBoss = node.type === "boss";
     const isElite = node.type === "elite";
-    const boss = isBoss ? BOSS_BY_ID[node.bossId] : null;
+    const effectiveBossId = (isBoss && node.act === 3 && run.selectedFinalBoss && BOSS_BY_ID[run.selectedFinalBoss])
+      ? run.selectedFinalBoss
+      : node.bossId;
+    const boss = isBoss ? (BOSS_BY_ID[effectiveBossId] || EXPEDITION_BOSSES[0]) : null;
 
     let targetTile = isBoss ? boss.baseTargetTile : (node.act === 1 ? (isElite ? 128 : 64) : (node.act === 2 ? (isElite ? 256 : 128) : (isElite ? 256 : 256)));
     let targetScore = Math.round((isBoss ? boss.baseTargetScore : (node.act === 1 ? (isElite ? 1050 : 620) : (node.act === 2 ? (isElite ? 2250 : 1250) : (isElite ? 3400 : 2500)))) * asc.targetScale);
     let maxMoves = (isBoss ? boss.baseMaxMoves : (node.act === 1 ? (isElite ? 88 : 58) : (node.act === 2 ? (isElite ? 148 : 94) : (isElite ? 180 : 152)))) + asc.moveDelta;
 
-    // Apply encounter-start relics & curses
+    // Apply encounter-start relics, curses, cross-archetype sets & endless modifiers
     maxMoves += countRelic(run, "rel_space_buffer") * 3;
     if (countRelic(run, "rel_risk_pure2")) maxMoves += 2;
     if (countRelic(run, "rel_risk_glass_cannon")) maxMoves += 4;
     if (countRelic(run, "rel_risk_tightrope")) maxMoves -= 1;
     if ((isElite || isBoss) && countRelic(run, "rel_rule_time_dilation")) maxMoves += 7;
+    if ((isElite || isBoss) && (run.relics || []).some((id) => RELIC_BY_ID[id]?.archetype === "risk_reward") && (run.relics || []).some((id) => RELIC_BY_ID[id]?.archetype === "rule_bend")) {
+      maxMoves += 3; // Chaos Tactician cross-archetype set bonus
+    }
     if (!isElite && !isBoss && countRelic(run, "curse_rusty_hinge")) maxMoves -= 3;
+    if (run.endlessLoop > 0 && Array.isArray(run.endlessModifiers)) {
+      for (const mod of run.endlessModifiers) {
+        if (mod.moveDelta) maxMoves += mod.moveDelta;
+      }
+    }
     maxMoves = Math.max(16, maxMoves);
 
     // Build initial deterministic 4x4 grid
@@ -682,6 +708,7 @@
       bossId: boss.id,
       phase: 1,
       lockedDir: -1,
+      delayTurns: 0,
       frozenCell: null,
       frozenTurns: 0,
       nextFreezeCell: boss.id === "boss_frost_sentinel" ? [2, 2] : null,
@@ -689,6 +716,8 @@
       nextPillarCell: boss.id === "boss_architect" ? [2, 1] : null,
       taxMergedInCycle: 0,
       telegraphText: boss.mechanicEn,
+      telegraphEn: boss.mechanicEn,
+      telegraphZh: boss.mechanicZh,
     } : null;
 
     if (bossState && bossState.pillarCell && grid[bossState.pillarCell[0]][bossState.pillarCell[1]] === 0) {
@@ -754,15 +783,21 @@
     if (node.type === "shop") {
       const asc = ASCENSION_TIERS[run.ascension] || ASCENSION_TIERS[0];
       const discount = Math.min(0.40, countRelic(run, "rel_res_coupon") * 0.20);
+      let endlessShopMult = 1.0;
+      if (run.endlessLoop > 0 && Array.isArray(run.endlessModifiers)) {
+        for (const mod of run.endlessModifiers) if (mod.shopMult) endlessShopMult *= mod.shopMult;
+      }
+      const priceFactor = asc.shopMult * endlessShopMult * (1 - discount);
+      const hasGildedSet = (run.relics || []).some((id) => RELIC_BY_ID[id]?.archetype === "high_tile") && (run.relics || []).some((id) => RELIC_BY_ID[id]?.archetype === "resource");
       const choices = draftRelicChoices(run.relics, rng, { count: 4 }).map((r) => ({
         relicId: r.id,
-        price: Math.max(15, Math.round(r.cost * asc.shopMult * (1 - discount))),
+        price: Math.max(15, Math.round(r.cost * priceFactor)),
       }));
       run.pendingShop = {
         items: choices,
-        shieldPrice: Math.round(45 * asc.shopMult * (1 - discount)),
-        purgePrice: Math.round(35 * asc.shopMult * (1 - discount)),
-        freeRerolls: countRelic(run, "rel_res_patron"),
+        shieldPrice: Math.round(45 * priceFactor),
+        purgePrice: Math.round(35 * priceFactor),
+        freeRerolls: countRelic(run, "rel_res_patron") + (hasGildedSet ? 1 : 0),
       };
       run.status = "shop";
       return { ok: true, status: "shop", shop: run.pendingShop };
@@ -1154,10 +1189,15 @@
       }
       if (enc.bossState && enc.bossState.bossId === "boss_fourfold") {
         const wave = Math.floor(enc.moves / 4) % 2;
+        const left = 4 - (enc.moves % 4);
         prob4 = wave === 0 ? 0.0 : 0.55;
-        enc.bossState.telegraphText = wave === 0
-          ? `Wave A (Pure 2s) · ${4 - (enc.moves % 4)} turns until 55% 4-Tile Wave`
-          : `Wave B (55% 4-Tiles) · ${4 - (enc.moves % 4)} turns until Pure-2 Wave`;
+        enc.bossState.telegraphEn = wave === 0
+          ? `Wave A (Pure 2s) · ${left} moves until 55% 4-Tile Wave`
+          : `Wave B (55% 4-Tiles) · ${left} moves until Pure-2 Wave`;
+        enc.bossState.telegraphZh = wave === 0
+          ? `纯 2 潮汐 · 还有 ${left} 步切换至高 4 潮 (55%)`
+          : `高 4 潮汐 (55%) · 还有 ${left} 步切换至纯 2 潮`;
+        enc.bossState.telegraphText = enc.bossState.telegraphEn;
       }
       prob4 = Math.max(0, Math.min(0.60, prob4));
       const rng = makeRng(`${enc.rngSeed}::sp::${enc.moves}`);
@@ -1172,9 +1212,18 @@
     // 5. Predictable Telegraphed Boss Post-Move Mechanics
     if (enc.bossState) {
       const bs = enc.bossState;
-      if (bs.bossId === "boss_metronome") {
+      const dirArrows = ["↑", "↓", "←", "→"];
+      if (bs.delayTurns > 0) {
+        bs.delayTurns--;
+        bs.lockedDir = -1;
+        bs.telegraphEn = `Boss Telegraph Delayed (${bs.delayTurns} moves remaining)`;
+        bs.telegraphZh = `Boss 机制已被延缓（剩余 ${bs.delayTurns} 步安全窗口）`;
+        bs.telegraphText = bs.telegraphEn;
+      } else if (bs.bossId === "boss_metronome") {
         bs.lockedDir = dir;
-        bs.telegraphText = `Locked Direction: ${["↑", "↓", "←", "→"][dir]} (choose another direction next)`;
+        bs.telegraphEn = `Locked Direction: ${dirArrows[dir]} (choose another direction next)`;
+        bs.telegraphZh = `下步禁用方向：${dirArrows[dir]}（请切换其他方向）`;
+        bs.telegraphText = bs.telegraphEn;
       } else if (bs.bossId === "boss_frost_sentinel") {
         if (bs.frozenTurns > 0) {
           bs.frozenTurns--;
@@ -1193,18 +1242,26 @@
           const emp = [];
           for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (enc.grid[r][c] === 0) emp.push([r, c]);
           bs.nextFreezeCell = emp.length ? emp[enc.moves % emp.length] : null;
-          bs.telegraphText = bs.nextFreezeCell ? `Next Freeze Telegraphed: (${bs.nextFreezeCell[0] + 1},${bs.nextFreezeCell[1] + 1}) in 4 moves` : "No empty cell to freeze";
         }
-      } else if (bs.bossId === "boss_architect" && enc.moves % 6 === 0) {
-        if (bs.pillarCell && enc.grid[bs.pillarCell[0]][bs.pillarCell[1]] === -1) enc.grid[bs.pillarCell[0]][bs.pillarCell[1]] = 0;
-        if (bs.nextPillarCell && enc.grid[bs.nextPillarCell[0]][bs.nextPillarCell[1]] === 0) {
-          enc.grid[bs.nextPillarCell[0]][bs.nextPillarCell[1]] = -1;
-          bs.pillarCell = bs.nextPillarCell.slice();
+        const untilFreeze = 4 - (enc.moves % 4);
+        bs.telegraphEn = bs.nextFreezeCell ? `Next Freeze Telegraphed: (${bs.nextFreezeCell[0] + 1},${bs.nextFreezeCell[1] + 1}) in ${untilFreeze} moves` : "No empty cell to freeze";
+        bs.telegraphZh = bs.nextFreezeCell ? `霜冻预告：${untilFreeze} 步后冻结 (${bs.nextFreezeCell[0] + 1},${bs.nextFreezeCell[1] + 1}) 格` : "暂无空位可冻结";
+        bs.telegraphText = bs.telegraphEn;
+      } else if (bs.bossId === "boss_architect") {
+        if (enc.moves % 6 === 0) {
+          if (bs.pillarCell && enc.grid[bs.pillarCell[0]][bs.pillarCell[1]] === -1) enc.grid[bs.pillarCell[0]][bs.pillarCell[1]] = 0;
+          if (bs.nextPillarCell && enc.grid[bs.nextPillarCell[0]][bs.nextPillarCell[1]] === 0) {
+            enc.grid[bs.nextPillarCell[0]][bs.nextPillarCell[1]] = -1;
+            bs.pillarCell = bs.nextPillarCell.slice();
+          }
+          const emp = [];
+          for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (enc.grid[r][c] === 0) emp.push([r, c]);
+          bs.nextPillarCell = emp.length ? emp[enc.moves % emp.length] : null;
         }
-        const emp = [];
-        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (enc.grid[r][c] === 0) emp.push([r, c]);
-        bs.nextPillarCell = emp.length ? emp[enc.moves % emp.length] : null;
-        bs.telegraphText = bs.nextPillarCell ? `Pillar shifts to (${bs.nextPillarCell[0] + 1},${bs.nextPillarCell[1] + 1}) in 6 moves` : "Pillar dormant";
+        const untilShift = 6 - (enc.moves % 6);
+        bs.telegraphEn = bs.nextPillarCell ? `Pillar shifts to (${bs.nextPillarCell[0] + 1},${bs.nextPillarCell[1] + 1}) in ${untilShift} moves` : "Pillar dormant";
+        bs.telegraphZh = bs.nextPillarCell ? `石柱预告：${untilShift} 步后移至 (${bs.nextPillarCell[0] + 1},${bs.nextPillarCell[1] + 1}) 格` : "石柱休眠中";
+        bs.telegraphText = bs.telegraphEn;
       } else if (bs.bossId === "boss_taxman") {
         if (maxMerged >= 32) bs.taxMergedInCycle = 1;
         if (enc.moves % 10 === 0) {
@@ -1215,15 +1272,20 @@
           }
           bs.taxMergedInCycle = 0;
         }
-        bs.telegraphText = bs.taxMergedInCycle ? "Cycle >=32 Merge Quota: MET ✓" : `Quota: Merge >=32 within ${10 - (enc.moves % 10)} moves`;
+        const leftTax = 10 - (enc.moves % 10);
+        bs.telegraphEn = bs.taxMergedInCycle ? "Cycle >=32 Merge Quota: MET ✓" : `Quota: Merge >=32 within ${leftTax} moves`;
+        bs.telegraphZh = bs.taxMergedInCycle ? "本轮 ≥32 合并配额已达标 ✓" : `税官配额：${leftTax} 步内需合成至少 1 次 ≥32`;
+        bs.telegraphText = bs.telegraphEn;
       } else if (bs.bossId === "boss_singularity") {
         if (bs.phase === 1 && maxTile >= 256) bs.phase = 2;
         if (bs.phase === 2) {
           bs.lockedDir = enc.moves % 2 === 0 ? dir : -1;
-          bs.telegraphText = `Phase II (Reach 512) · ${bs.lockedDir >= 0 ? "Locked " + ["↑", "↓", "←", "→"][bs.lockedDir] : "All dirs open"}`;
+          bs.telegraphEn = `Phase II (Reach 512) · ${bs.lockedDir >= 0 ? "Locked " + dirArrows[bs.lockedDir] : "All dirs open"}`;
+          bs.telegraphZh = `阶段 II（冲刺 512）· ${bs.lockedDir >= 0 ? "下步禁用 " + dirArrows[bs.lockedDir] : "全方向开放"}`;
+          bs.telegraphText = bs.telegraphEn;
         } else {
           if (enc.moves > 0 && enc.moves % 6 === 0) {
-            const gravDir = (Math.floor(enc.moves / 6) % 2 === 0) ? 1 : 2; // predictable Down / Left gravity pulse
+            const gravDir = (Math.floor(enc.moves / 6) % 2 === 0) ? 1 : 2;
             const gMv = Eng.applyMove(enc.grid, gravDir, { mode: "normal", boardSize: 4 });
             if (gMv.moved) {
               enc.grid = gMv.grid;
@@ -1232,8 +1294,25 @@
             }
           }
           const nextGrav = (Math.floor(enc.moves / 6) + 1) % 2 === 0 ? "↓" : "←";
-          bs.telegraphText = `Phase I (Reach 256) · Gravity pulse (${nextGrav}) in ${6 - (enc.moves % 6)} moves`;
+          const leftGrav = 6 - (enc.moves % 6);
+          bs.telegraphEn = `Phase I (Reach 256) · Gravity pulse (${nextGrav}) in ${leftGrav} moves`;
+          bs.telegraphZh = `阶段 I（达成 256）· ${leftGrav} 步后触发重力脉冲（${nextGrav}）`;
+          bs.telegraphText = bs.telegraphEn;
         }
+      } else if (bs.bossId === "boss_chronos_architect") {
+        if (enc.moves > 0 && enc.moves % 5 === 0) {
+          // Rotate center 2x2 clockwise: (1,1)->(1,2)->(2,2)->(2,1)->(1,1)
+          const g = enc.grid;
+          const tmp = g[1][1];
+          g[1][1] = g[2][1];
+          g[2][1] = g[2][2];
+          g[2][2] = g[1][2];
+          g[1][2] = tmp;
+        }
+        const leftRot = 5 - (enc.moves % 5);
+        bs.telegraphEn = `Chronos Rotation: Center 2x2 rotates clockwise in ${leftRot} moves`;
+        bs.telegraphZh = `时序旋转预告：${leftRot} 步后中心 2×2 区域顺时针旋转 90°`;
+        bs.telegraphText = bs.telegraphEn;
       }
     }
 
@@ -1267,6 +1346,12 @@
     }
 
     if (enc.moves >= enc.maxMoves) {
+      if (run.shields > 0) {
+        run.shields--;
+        const bonusMoves = 12 + (countRelic(run, "rel_rule_phoenix_seal") ? 4 : 0);
+        enc.maxMoves += bonusMoves;
+        return { moved: true, rescued: "shield_moves", shieldsLeft: run.shields, bonusMoves, encounter: enc };
+      }
       return settleEncounterDefeat(run, "out_of_moves");
     }
 
@@ -1322,13 +1407,24 @@
     const curses = run.relics.filter((id) => RELIC_BY_ID[id]?.rarity === "curse").length;
     const enc = run.activeEncounter;
     const reasons = [];
+    const reasonsZh = [];
     if (run.failureCause === "out_of_moves") {
       reasons.push("Move tempo exhausted before reaching milestone — consider Space/High-Tile relics or faster mid-tile consolidation.");
+      reasonsZh.push("步数耗尽仍未达成目标——建议优先选择步数/高阶类遗物，或在营地保留护盾与时之沙漏。");
     } else if (run.failureCause === "deadlock") {
       reasons.push("Board deadlocked with 0 Shields left — prioritize corner anchoring or Rest Camp shield recovery.");
+      reasonsZh.push("棋盘死局且护盾已耗尽——建议稳守角位，并在篝火营地及时修补护盾。");
     }
-    if (curses >= 2) reasons.push(`Carried ${curses} active curses — visit Rest or Shop nodes to purge curses before Boss acts.`);
-    if (run.gold >= 90) reasons.push(`Ended with ${run.gold} unspent Gold — spend aggressively at Shop nodes before Act Bosses.`);
+    if (curses >= 2) {
+      reasons.push(`Carried ${curses} active curses — visit Rest or Shop nodes to purge curses before Boss acts.`);
+      reasonsZh.push(`携带了 ${curses} 枚诅咒——建议在 Boss 战前前往篝火或商店净化诅咒。`);
+    }
+    if (run.gold >= 90) {
+      reasons.push(`Ended with ${run.gold} unspent Gold — spend aggressively at Shop nodes before Act Bosses.`);
+      reasonsZh.push(`结束时仍剩余 ${run.gold} 金币——建议在 Boss 前的商队营地积极购入遗物或锻造升级。`);
+    }
+    const summaryEn = reasons[0] || "Wards shattered before reaching the summit — refine your relic synergy and try again.";
+    const summaryZh = reasonsZh[0] || "护盾与步履止步于数穹回廊，调整遗物协同与路线规划即可再破僵局。";
     return {
       failureCause: run.failureCause || "none",
       actReached: run.act,
@@ -1336,7 +1432,11 @@
       archetype: arch.primary,
       activeCurses: curses,
       finalMaxTile: enc ? EngineRef()?.getGridMaxTile(enc.grid) : 0,
+      summary: summaryEn,
+      summaryEn,
+      summaryZh,
       recommendations: reasons,
+      recommendationsZh: reasonsZh,
     };
   }
 
@@ -1462,6 +1562,7 @@
     ARCHETYPES,
     ASCENSION_TIERS,
     EXPEDITION_RELICS,
+    RELICS: EXPEDITION_RELICS,
     RELIC_BY_ID,
     EXPEDITION_BOSSES,
     BOSS_BY_ID,
@@ -1481,6 +1582,7 @@
     resolveRestAction,
     resolveEventChoice,
     stepExpeditionMove,
+    settleEncounterWin,
     analyzeExpeditionFailure,
     runExpeditionBalanceSuite,
   };

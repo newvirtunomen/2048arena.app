@@ -373,13 +373,29 @@ async function main() {
       const switcherOpen = document.getElementById("portalSwitcherPop")?.classList.contains("open");
       const switcherCount = document.querySelectorAll(".portal-sw-item").length;
       document.getElementById("portalSwitcherBtn")?.click();
-      return { padHidden, hasGoalBars: document.querySelectorAll(".exp-prog-fill").length === 2, switcherOpen, switcherCount, scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight) };
+      return {
+        padHidden,
+        progBars: document.querySelectorAll(".exp-prog-fill").length,
+        hasMovesBar: !!document.querySelector(".exp-prog-moves"),
+        hasMovesPill: !!document.querySelector(".exp-moves-pill"),
+        switcherOpen,
+        switcherCount,
+        scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      };
     })()`);
     assert.equal(expRes.padHidden, true, "Expedition D-Pad must be hidden by default");
-    assert.equal(expRes.hasGoalBars, true, "Expedition combat must display dual goal progress bars");
+    assert.equal(expRes.progBars, 3, `Expedition combat must display 3 progress bars (Tile, Score, Moves), got ${expRes.progBars}`);
+    assert.equal(expRes.hasMovesBar, true, "Expedition combat must display Moves Left progress bar");
+    assert.equal(expRes.hasMovesPill, true, "Expedition combat must display Moves Left pill");
     assert.equal(expRes.switcherOpen, true, "Portal switcher popover must open");
     assert.equal(expRes.switcherCount, 9, `Portal switcher must list all 9 portals, got ${expRes.switcherCount}`);
     await snap("v502_expedition_desktop.png");
+
+    const expCodexCount = await evalJs(`(() => {
+      document.querySelector('[data-sub-tab="codex"]')?.click();
+      return document.querySelectorAll(".portal-mini-card.exp-rarity-common, .portal-mini-card.exp-rarity-rare, .portal-mini-card.exp-rarity-epic, .portal-mini-card.exp-rarity-legendary, .portal-mini-card.exp-rarity-curse").length;
+    })()`);
+    assert.equal(expCodexCount, 44, `Expedition Relic Codex must render all 44 relics, got ${expCodexCount}`);
 
     await goto("/puzzles", 1280, 720, false);
     const pzRes = await evalJs(`(() => {
