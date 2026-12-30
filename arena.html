@@ -69,7 +69,7 @@
           </aside>
         </div>`;
         document.getElementById("tFmt").onchange = (e) => {
-          tourn = A4.createTournament({ title: `Arena 4.0 (${e.target.value})`, format: e.target.value, totalRounds: 2 });
+          tourn = A4.createTournament({ title: `Arena Open (${e.target.value})`, format: e.target.value, totalRounds: 2 });
           ["Alpha", "Beta", "Gamma", "Delta"].forEach((nm) => A4.registerParticipant(tourn, { id: nm.toLowerCase(), name: nm }));
           render();
         };

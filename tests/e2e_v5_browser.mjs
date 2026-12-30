@@ -346,8 +346,23 @@ async function main() {
     // Restore swipe default before finishing
     await evalJs(`window.Game2048Portal?.savePrefs({ showDpad: false });`);
 
-    // 7. NEW SUB-PORTALS: /expedition, /puzzles, /profile + Portal Switcher!
+    // 7. NEW SUB-PORTALS: /expedition (Star-Map + Combat + Zero Raw IDs), /puzzles, /profile + Portal Switcher!
     await goto("/expedition", 1280, 720, false);
+    const expMapRes = await evalJs(`(() => {
+      const mapNodes = document.querySelectorAll(".exp-map-node").length;
+      const selectable = document.querySelectorAll(".exp-map-node.is-selectable").length;
+      const hasRawCons = document.body.innerText.includes("cons_clear_vial");
+      const hasRawBoss = document.body.innerText.includes("boss_singularity");
+      const hasVersionNum = /远征\s*4\.0|Expedition\s*4\.0/.test(document.body.innerText);
+      return { mapNodes, selectable, hasRawCons, hasRawBoss, hasVersionNum };
+    })()`);
+    assert.ok(expMapRes.mapNodes >= 9, `Expedition Star-Map must render full Act branching nodes, got ${expMapRes.mapNodes}`);
+    assert.ok(expMapRes.selectable >= 2, "Expedition Star-Map must highlight selectable entry nodes");
+    assert.equal(expMapRes.hasRawCons, false, "Expedition must never display raw consumable IDs");
+    assert.equal(expMapRes.hasRawBoss, false, "Expedition must never display raw Boss IDs");
+    assert.equal(expMapRes.hasVersionNum, false, "Expedition must not show version numbers like 4.0");
+    await snap("v503_expedition_map.png");
+
     const expRes = await evalJs(`(() => {
       document.querySelector("[data-e4-n]")?.click();
       const padHidden = getComputedStyle(document.querySelector(".portal-controls-pad")).display === "none";
@@ -358,9 +373,10 @@ async function main() {
       const switcherOpen = document.getElementById("portalSwitcherPop")?.classList.contains("open");
       const switcherCount = document.querySelectorAll(".portal-sw-item").length;
       document.getElementById("portalSwitcherBtn")?.click();
-      return { padHidden, moved: document.body.innerText.includes("Moves 1/"), switcherOpen, switcherCount, scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight) };
+      return { padHidden, hasGoalBars: document.querySelectorAll(".exp-prog-fill").length === 2, switcherOpen, switcherCount, scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight) };
     })()`);
     assert.equal(expRes.padHidden, true, "Expedition D-Pad must be hidden by default");
+    assert.equal(expRes.hasGoalBars, true, "Expedition combat must display dual goal progress bars");
     assert.equal(expRes.switcherOpen, true, "Portal switcher popover must open");
     assert.equal(expRes.switcherCount, 9, `Portal switcher must list all 9 portals, got ${expRes.switcherCount}`);
     await snap("v502_expedition_desktop.png");

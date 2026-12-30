@@ -57,7 +57,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🧩 ${esc(curPuzzle.title || (en() ? "Puzzle Foundry 4.0" : "残局工坊 4.0"))}</h2>
+              <h2>🧩 ${esc(curPuzzle.title || (en() ? "Puzzle Foundry" : "残局工坊"))}</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">${headerExtraHtml}<button class="btn-sec" id="pzReset" type="button" style="padding:4px 8px;font-size:11px;">↺ ${en() ? "Reset" : "重置"}</button></div>
             </div>
             ${P.renderGridHtml(curGrid, { maxW: 340 })}

@@ -4,9 +4,9 @@
  * Features:
  *  - Adaptive Interface Density (Novice | Standard | Expert) across complex strategy modals
  *  - Non-Color-Only Visual Language (explicit icons, patterns, borders, cooldown & telegraph tags)
- *  - Full Interactive Studios: Nexus, Dynamic Worlds, Tactics (24-Skill Deck), Expedition 4.0 Roles/Endless,
- *    Puzzle Foundry (9 Archetypes + Solvers), Workshop 4.0 Visual ARL Graph, AI Lab 4.0 Training/Registry/Evo,
- *    Arena 4.0 Tournaments/Delayed Spectator/Fairness, and Analytics 4.0 Research Workbench (CSV/JSON)
+ *  - Full Interactive Studios: Nexus, Dynamic Worlds, Tactics (24-Skill Deck), Expedition Roles/Endless,
+ *    Puzzle Foundry (9 Archetypes + Solvers), Workshop Visual ARL Graph, AI Lab Training/Registry/Evo,
+ *    Arena Tournaments/Delayed Spectator/Fairness, and Analytics Research Workbench (CSV/JSON)
  */
 (function (root) {
   "use strict";
@@ -113,14 +113,14 @@
       document.body.appendChild(m);
       m.querySelector(`[data-close="${id}"]`).onclick = () => m.classList.remove("open");
     };
-    mk("nexusV4Modal", "h4_nexus_modal", "Nexus 4.0 · Multi-Board Linked Strategy", 740);
-    mk("worldV4Modal", "h4_world_modal", "Dynamic Worlds 4.0 · Terrains & Board Morphs", 660);
-    mk("tacticsV4Modal", "h4_tactics_modal", "Tactics 4.0 · Turn-Based 24-Skill Duel", 760);
-    mk("exp4Modal", "h4_exp4_modal", "Expedition 4.0 · 6 Roles, Evolutions & Endless", 680);
-    mk("foundryV4Modal", "h4_foundry_modal", "Puzzle Foundry 4.0 · Procedural Generator & Exact Solvers", 660);
-    mk("lab4Modal", "h4_lab4_modal", "AI Lab 4.0 · Training Studio, Registry & Evolution", 720);
-    mk("arena4Modal", "h4_arena4_modal", "Arena 4.0 · 8-Format Tournaments, Delayed Spectator & Fairness", 700);
-    mk("analytics4Modal", "h4_analytics4_modal", "Analytics 4.0 · Personal Strategy Research Workbench", 680);
+    mk("nexusV4Modal", "h4_nexus_modal", "Nexus · Multi-Board Linked Strategy", 740);
+    mk("worldV4Modal", "h4_world_modal", "Dynamic Worlds · Terrains & Board Morphs", 660);
+    mk("tacticsV4Modal", "h4_tactics_modal", "Tactics · Turn-Based 24-Skill Duel", 760);
+    mk("exp4Modal", "h4_exp4_modal", "Expedition · 6 Roles, Evolutions & Endless", 680);
+    mk("foundryV4Modal", "h4_foundry_modal", "Puzzle Foundry · Procedural Generator & Exact Solvers", 660);
+    mk("lab4Modal", "h4_lab4_modal", "AI Lab · Training Studio, Registry & Evolution", 720);
+    mk("arena4Modal", "h4_arena4_modal", "Arena · 8-Format Tournaments, Delayed Spectator & Fairness", 700);
+    mk("analytics4Modal", "h4_analytics4_modal", "Analytics · Personal Strategy Research Workbench", 680);
   }
 
   // =========================================================================
@@ -648,7 +648,7 @@
         <div id="a4Out" class="share-tip" style="text-align:left;">${tr.standings.length ? tr.standings.map((s) => `#${s.rank} ${esc(s.name)} (${s.points} pts, Buchholz ${s.buchholz})`).join(" · ") : `${tr.participants.length} players registered.`}</div>
       `;
       document.getElementById("a4FmtSel").onchange = (e) => {
-        activeTourn = a4.createTournament({ title: `Arena 4.0 (${e.target.value})`, format: e.target.value, totalRounds: 2 });
+        activeTourn = a4.createTournament({ title: `Arena (${e.target.value})`, format: e.target.value, totalRounds: 2 });
         ["Alpha", "Beta", "Gamma", "Delta"].forEach((nm) => a4.registerParticipant(activeTourn, { id: nm.toLowerCase(), name: nm }));
         draw();
       };
@@ -726,14 +726,14 @@
       card.className = "evo-card evo-card-h4";
       card.innerHTML = `
         <div class="evo-card-head">
-          <strong class="evo-card-title" data-i18n="h4_home_title">${esc(T("h4_home_title", "Strategic Horizons 4.0"))}</strong>
+          <strong class="evo-card-title" data-i18n="h4_home_title">${esc(T("h4_home_title", "Strategic Horizons"))}</strong>
           <span class="lb-mode-tag">v5.0 · b500</span>
         </div>
         <div class="evo-h4-btns">
           <button class="btn" id="h4OpenNexusBtn" type="button">🔗 <span data-i18n="h4_btn_nexus">${esc(T("h4_btn_nexus", "Nexus Multi-Board"))}</span></button>
           <button class="btn-sec" id="h4OpenTacticsBtn" type="button">⚔ <span data-i18n="h4_btn_tactics">${esc(T("h4_btn_tactics", "Tactics Duel"))}</span></button>
           <button class="btn-sec" id="h4OpenWorldBtn" type="button">🌍 <span data-i18n="h4_btn_worlds">${esc(T("h4_btn_worlds", "Dynamic Worlds"))}</span></button>
-          <button class="btn-sec" id="h4OpenExp4Btn" type="button">🧭 <span data-i18n="h4_btn_exp4">${esc(T("h4_btn_exp4", "Expedition 4.0"))}</span></button>
+          <button class="btn-sec" id="h4OpenExp4Btn" type="button">🧭 <span data-i18n="h4_btn_exp4">${esc(T("h4_btn_exp4", "Expedition"))}</span></button>
           <button class="btn-sec" id="h4OpenAn4Btn" type="button">🔬 <span data-i18n="h4_btn_analytics4">${esc(T("h4_btn_analytics4", "Research Workbench"))}</span></button>
         </div>
       `;
@@ -753,7 +753,7 @@
       document.getElementById("h4OpenAn4Btn").onclick = () => goPortal("lab", "tab=analytics", () => openAnalytics4Modal());
     }
 
-    // 2. Arena: Tournament Engine 4.0 + Delayed Spectator + Fairness launcher
+    // 2. Arena: Tournament Engine + Delayed Spectator + Fairness launcher
     const paneArena = document.getElementById("modPaneCompete");
     if (paneArena && !document.getElementById("h4ArenaCard")) {
       const card = document.createElement("div");
@@ -761,9 +761,9 @@
       card.className = "evo-card";
       card.style.marginBottom = "10px";
       card.innerHTML = `
-        <strong style="font-size:13px;" data-i18n="h4_arena_title">${esc(T("h4_arena_title", "Arena 4.0 · 8-Format Tournaments, Tactics Ranked & Fairness"))}</strong>
+        <strong style="font-size:13px;" data-i18n="h4_arena_title">${esc(T("h4_arena_title", "Arena · 8-Format Tournaments, Tactics Ranked & Fairness"))}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn" id="h4ArenaTournBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🏆 <span data-i18n="h4_btn_tourn4">${esc(T("h4_btn_tourn4", "Tournament Engine 4.0"))}</span></button>
+          <button class="btn" id="h4ArenaTournBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🏆 <span data-i18n="h4_btn_tourn4">${esc(T("h4_btn_tourn4", "Tournament Engine"))}</span></button>
           <button class="btn-sec" id="h4ArenaTacBtn" type="button" style="padding:5px 10px;font-size:11.5px;">⚔ <span data-i18n="h4_btn_tactics">${esc(T("h4_btn_tactics", "Tactics Duel"))}</span></button>
         </div>
       `;
@@ -772,7 +772,7 @@
       document.getElementById("h4ArenaTacBtn").onclick = () => openTacticsModal("vs_ai");
     }
 
-    // 3. Academy: Puzzle Foundry 4.0 launcher
+    // 3. Academy: Puzzle Foundry launcher
     const paneAcad = document.getElementById("modPaneAcademy");
     if (paneAcad && !document.getElementById("h4AcadCard")) {
       const card = document.createElement("div");
@@ -780,7 +780,7 @@
       card.className = "evo-card";
       card.style.marginBottom = "10px";
       card.innerHTML = `
-        <strong style="font-size:13px;" data-i18n="h4_foundry_title">${esc(T("h4_foundry_title", "Puzzle Foundry 4.0 · Procedural Generator & Exact Solvers"))}</strong>
+        <strong style="font-size:13px;" data-i18n="h4_foundry_title">${esc(T("h4_foundry_title", "Puzzle Foundry · Procedural Generator & Exact Solvers"))}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn" id="h4OpenFoundryBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🧩 <span data-i18n="h4_btn_foundry">${esc(T("h4_btn_foundry", "Open Puzzle Foundry"))}</span></button>
         </div>
@@ -789,7 +789,7 @@
       document.getElementById("h4OpenFoundryBtn").onclick = () => openFoundryModal();
     }
 
-    // 4. Lab: AI Lab 4.0 Training Studio, Registry & Evolution launcher
+    // 4. Lab: AI Lab Training Studio, Registry & Evolution launcher
     const paneLab = document.getElementById("modPaneLab");
     if (paneLab && !document.getElementById("h4LabCard")) {
       const card = document.createElement("div");
@@ -797,7 +797,7 @@
       card.className = "evo-card";
       card.style.marginBottom = "10px";
       card.innerHTML = `
-        <strong style="font-size:13px;" data-i18n="h4_lab_title">${esc(T("h4_lab_title", "AI Lab 4.0 · Training Studio, Safe Registry & Evolution Lab"))}</strong>
+        <strong style="font-size:13px;" data-i18n="h4_lab_title">${esc(T("h4_lab_title", "AI Lab · Training Studio, Safe Registry & Evolution Lab"))}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn" id="h4LabTrainBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🧠 <span data-i18n="h4_btn_train4">${esc(T("h4_btn_train4", "Training Studio"))}</span></button>
           <button class="btn-sec" id="h4LabEvoBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🧬 <span data-i18n="h4_btn_evo4">${esc(T("h4_btn_evo4", "Evolution Lab"))}</span></button>
@@ -810,7 +810,7 @@
       document.getElementById("h4LabRegBtn").onclick = () => openLab4Modal("registry");
     }
 
-    // 5. Workshop: Arena Rule Language (ARL 4.0) Visual Node Graph & Sandbox Evaluator
+    // 5. Workshop: Arena Rule Language (ARL) Visual Node Graph & Sandbox Evaluator
     const paneWs = document.getElementById("modPaneWorkshop");
     if (paneWs && !document.getElementById("h4WsCard")) {
       const card = document.createElement("div");
@@ -818,7 +818,7 @@
       card.className = "evo-card";
       card.style.marginBottom = "10px";
       card.innerHTML = `
-        <strong style="font-size:13px;" data-i18n="h4_arl_title">${esc(T("h4_arl_title", "Workshop 4.0 · Arena Rule Language (ARL) Visual Node Sandbox"))}</strong>
+        <strong style="font-size:13px;" data-i18n="h4_arl_title">${esc(T("h4_arl_title", "Workshop · Arena Rule Language (ARL) Visual Node Sandbox"))}</strong>
         <div style="font-size:11px;color:var(--text-muted);">DAG Graph: ${arlGraphNodes.map((n) => `[${n.type}:${n.id}]`).join(" → ")} · Zero JS Execution</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn" id="h4ArlEvalBtn" type="button" style="padding:4px 9px;font-size:11px;">⚙ <span data-i18n="h4_btn_arl_eval">${esc(T("h4_btn_arl_eval", "Compile & AI Playtest ARL"))}</span></button>

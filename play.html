@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Play Center & Strategic Studios — 2048 Arena (play.2048arena.app)</title>
-  <meta name="description" content="2048 Arena Play Center: Nexus Multi-Board Linked Strategy, Tactics 24-Skill Turn-Based Duel, Dynamic Worlds 10 Terrains, Expedition 4.0 & 38 Modes." />
+  <meta name="description" content="2048 Arena Play Center: Nexus Multi-Board Linked Strategy, Tactics 24-Skill Turn-Based Duel, Dynamic Worlds 10 Terrains & 38 Modes." />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/css/design_system.css?v=500" />
   <link rel="stylesheet" href="/css/app.css?v=500" />
@@ -67,7 +67,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🔗 ${en() ? "Nexus 4.0 · Multi-Board Linked Strategy" : "枢纽 4.0 · 多棋盘联动策略"}</h2>
+              <h2>🔗 ${en() ? "Nexus · Multi-Board Linked Strategy" : "枢纽多棋盘 · 联动策略"}</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <select id="nxPreset" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
                   ${Nx.NEXUS_PRESETS.map((p) => `<option value="${p.id}" ${p.id === st.extra.presetId ? "selected" : ""}>${esc(en() ? p.nameEn : p.nameZh)}</option>`).join("")}
@@ -190,7 +190,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>⚔ ${en() ? "Tactics 4.0 · Turn-Based 24-Skill Duel" : "战术对抗 4.0 · 24 技能回合博弈"}</h2>
+              <h2>⚔ ${en() ? "Tactics · Turn-Based 24-Skill Duel" : "战术对抗 · 24 技能回合博弈"}</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <select id="tacMode" class="theme-select" style="font-size:11px;padding:3px 6px;">
                   <option value="vs_ai" ${st.extra.matchType === "vs_ai" ? "selected" : ""}>vs Tactics AI</option>
@@ -275,7 +275,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🌍 ${en() ? "Dynamic Worlds 4.0 · 10 Terrains & 7 Morphs" : "动态世界 4.0 · 10 类地形与 7 种变形"}</h2>
+              <h2>🌍 ${en() ? "Dynamic Worlds · 10 Terrains & 7 Morphs" : "动态世界 · 10 类地形与 7 种变形"}</h2>
               <div style="display:flex;gap:5px;">
                 <select id="dwPreset" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
                   ${Dw.WORLD_PRESETS.map((p) => `<option value="${p.id}" ${p.id === st.extra.presetId ? "selected" : ""}>${esc(en() ? p.nameEn : p.nameZh)}</option>`).join("")}
@@ -341,7 +341,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🧭 ${en() ? "Expedition 4.0 · 6 Roles, Evolutions & Endless" : "远征 4.0 · 六大职业、遗物进化与无尽模式"}</h2>
+              <h2>🧭 ${en() ? "Expedition · Roles, Relics & Endless" : "肉鸽远征 · 职业、遗物与无尽模式"}</h2>
               <div style="display:flex;gap:5px;">
                 <select id="e4Role" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
                   ${Exp4.EXPEDITION_ROLES.map((ro) => `<option value="${ro.id}" ${ro.id === r.roleId ? "selected" : ""}>${esc(en() ? ro.nameEn : ro.nameZh)}</option>`).join("")}
@@ -543,7 +543,7 @@
           { id: "nexus", zh: "🔗 枢纽多棋盘", en: "🔗 Nexus Multi-Board" },
           { id: "tactics", zh: "⚔ 战术对抗 24 技", en: "⚔ Tactics 24-Skill" },
           { id: "worlds", zh: "🌍 动态世界", en: "🌍 Dynamic Worlds" },
-          { id: "expedition", zh: "🧭 远征 4.0", en: "🧭 Expedition 4.0" },
+          { id: "expedition", zh: "🧭 肉鸽远征", en: "🧭 Expedition" },
           { id: "catalog", zh: "🎮 全部 38 玩法", en: "🎮 All 38 Modes" },
         ],
         onTabChange: (t) => { currentTab = t; render(); },

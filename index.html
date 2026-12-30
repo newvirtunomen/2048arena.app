@@ -1081,6 +1081,14 @@
             <button class="skin-swatch" data-skin="espresso" title="焦糖拿铁" style="background:linear-gradient(135deg,#f7f2ec,#6f4528);"></button>
           </div>
           <div class="uset-row">
+            <span>界面缩放尺寸</span>
+            <select id="uiScaleSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
+              <option value="compact">紧凑（小屏适配）</option>
+              <option value="normal" selected>标准（推荐）</option>
+              <option value="large">舒展（大字大屏）</option>
+            </select>
+          </div>
+          <div class="uset-row">
             <span data-i18n="skinFxLabel">视觉特效强度</span>
             <select id="fxLevelSelect" class="theme-select" style="padding:4px 8px;font-size:12px;">
               <option value="rich" selected data-i18n="fxRich">✨ 绚丽（粒子/光弧/微震）</option>
@@ -18361,6 +18369,7 @@
       }
       // Unified Controls: Default Swipe + Optional On-Screen D-Pad + Reduced Motion + Analytics Opt-Out
       const elClassicDpadToggle = document.getElementById("classicDpadToggle");
+      const elUiScaleSelect = document.getElementById("uiScaleSelect");
       const elReducedMotionToggle = document.getElementById("reducedMotionToggle");
       const elHomeAnalyticsOptOut = document.getElementById("homeAnalyticsOptOutToggle");
       const syncPortalPrefsToClassic = () => {
@@ -18368,11 +18377,18 @@
         if (!P || typeof P.getPrefs !== "function") return;
         const pr = P.applyPrefs();
         if (elClassicDpadToggle) elClassicDpadToggle.checked = Boolean(pr.showDpad);
+        if (elUiScaleSelect) elUiScaleSelect.value = pr.uiScale || "normal";
         if (elReducedMotionToggle) elReducedMotionToggle.checked = Boolean(pr.reducedMotion);
         if (elHomeAnalyticsOptOut) elHomeAnalyticsOptOut.checked = Boolean(pr.analyticsOptOut);
         if (elSwipeSensSelect) elSwipeSensSelect.value = String(pr.swipePx || 22);
       };
       syncPortalPrefsToClassic();
+      if (elUiScaleSelect) {
+        elUiScaleSelect.addEventListener("change", () => {
+          if (window.Game2048Portal?.savePrefs) window.Game2048Portal.savePrefs({ uiScale: elUiScaleSelect.value });
+          else document.documentElement.dataset.uiScale = elUiScaleSelect.value;
+        });
+      }
       if (elClassicDpadToggle) {
         elClassicDpadToggle.addEventListener("change", () => {
           const on = elClassicDpadToggle.checked;

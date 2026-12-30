@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AI Lab 5.0 · Benchmarks, Training, Strategy Explorer & SDK — 2048 Arena</title>
-  <meta name="description" content="2048 Arena AI Lab 5.0: 11 Real Algorithms (incl. Minimax Alpha-Beta), Benchmark Studio, N-Tuple TD/TC Training Studio, Safe Model Registry, Strategy Explorer & JS/Python Gymnasium SDK." />
+  <title>AI Lab · Benchmarks, Training, Strategy Explorer & SDK — 2048 Arena</title>
+  <meta name="description" content="2048 Arena AI Lab: 11 Real Algorithms (incl. Minimax Alpha-Beta), Benchmark Studio, N-Tuple TD/TC Training Studio, Safe Model Registry, Strategy Explorer & JS/Python Gymnasium SDK." />
   <link rel="canonical" href="https://lab.2048arena.app/" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/css/design_system.css?v=500" />
@@ -56,7 +56,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>⚡ ${en() ? "Benchmark Studio 5.0 · 11 Verified Algorithms" : "基准评测台 5.0 · 11 种真实算法对比"}</h2>
+              <h2>⚡ ${en() ? "Benchmark Studio · 11 Verified Algorithms" : "基准评测台 · 11 种真实算法对比"}</h2>
               <span class="ds-badge">Disjoint Test Seeds</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -121,7 +121,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🧠 ${en() ? "Training Studio 5.0 · N-Tuple TD(0) / TD(λ) / TC" : "N-Tuple 强化学习训练台 5.0"}</h2>
+              <h2>🧠 ${en() ? "Training Studio · N-Tuple TD(0) / TD(λ) / TC" : "N-Tuple 强化学习训练台"}</h2>
               <span class="ds-badge">${trSession ? esc(trSession.status) : "IDLE"}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -227,7 +227,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>📈 ${en() ? "Analytics 5.0 · Personal Research Workbench" : "Analytics 5.0 · 个人局数研究工作台"}</h2>
+              <h2>📈 ${en() ? "Analytics · Personal Research Workbench" : "Analytics · 个人局数研究工作台"}</h2>
               <div style="display:flex;gap:5px;">
                 <button class="btn-sec" id="aCsv" type="button" style="padding:4px 9px;font-size:11px;">⬇ CSV</button>
                 <button class="btn-sec" id="aJson" type="button" style="padding:4px 9px;font-size:11px;">⬇ JSON</button>
@@ -273,7 +273,7 @@ obs, info = env.reset(seed="BENCH-1")</pre>
         active: "lab",
         activeTab: tab,
         tabs: [
-          { id: "benchmark", zh: "⚡ 基准评测 5.0", en: "⚡ Benchmark 5.0" },
+          { id: "benchmark", zh: "⚡ 基准评测", en: "⚡ Benchmark 5.0" },
           { id: "training", zh: "🧠 训练台 & 模型库", en: "🧠 Training & Models" },
           { id: "explorer", zh: "🔎 策略透视器", en: "🔎 Strategy Explorer" },
           { id: "analytics", zh: "📈 分析 & SDK", en: "📈 Analytics & SDK" },

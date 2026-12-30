@@ -1,13 +1,13 @@
 /* 2048 Arena v3.0.0 — Mastery & Competition UI Orchestrator (Sec 2, 3, 4, 5, 6, 7, 8, 9, 10)
  * Integrates all v3.0.0 systems seamlessly into the 6-Module IA (Home/Play/Arena/Academy/Lab/Workshop):
  *  - 3-Tier In-Game HUD Density (Minimal / Standard / Advanced) + Ranked Tactical Hint Lock
- *  - Expedition 3.0 Flagship Playable Modal (3-Act DAG Map, 8 Node Types, 44 Relics, 6 Telegraphed Bosses, Compendium)
- *  - Arena 3.0 Per-Ruleset Glicko-2 Profile & Zero-Online Random Async Matchmaking
- *  - AI Lab 3.0 Benchmark Studio, Multi-Algo Explainability & AI Tournament League
- *  - Replay Studio 3.0 (6-Tier Move Quality, Eval/Risk Curves, What-If Branch, 1-Click Mistake Training)
- *  - Academy 3.0 (8-Dim Explainable Skill Model, Personalized Training Plan, 5-Variant Puzzle Rush 3.0)
- *  - Workshop 3.0 Declarative Visual Rule Studio + AI Auto-Playtest + Community Ratings/Subscriptions
- *  - Player Growth & Public Profile 3.0 (Strict Metric Separation, Weekly/Monthly Reports, Analytics Opt-Out)
+ *  - Expedition Flagship Playable Modal (3-Act DAG Map, 8 Node Types, 44 Relics, 6 Telegraphed Bosses, Compendium)
+ *  - Arena Per-Ruleset Glicko-2 Profile & Zero-Online Random Async Matchmaking
+ *  - AI Lab Benchmark Studio, Multi-Algo Explainability & AI Tournament League
+ *  - Replay Studio (6-Tier Move Quality, Eval/Risk Curves, What-If Branch, 1-Click Mistake Training)
+ *  - Academy (8-Dim Explainable Skill Model, Personalized Training Plan, 5-Variant Puzzle Rush)
+ *  - Workshop Declarative Visual Rule Studio + AI Auto-Playtest + Community Ratings/Subscriptions
+ *  - Player Growth & Public Profile (Strict Metric Separation, Weekly/Monthly Reports, Analytics Opt-Out)
  */
 (function (root) {
   "use strict";
@@ -68,11 +68,11 @@
         m.classList.remove("open");
       };
     };
-    mk("expeditionV3Modal", "m3_exp_modal_title", "Expedition 3.0 · Branching Roguelike");
-    mk("lab3Modal", "m3_lab_modal_title", "AI Lab 3.0 · Benchmark, Explainability & League");
-    mk("replayV3Modal", "m3_rp3_modal_title", "Replay Studio 3.0 · 6-Tier Move Analysis");
-    mk("pr3Modal", "m3_pr3_modal_title", "Puzzle Rush 3.0 · 5 Challenge Formats");
-    mk("growthV3Modal", "m3_growth_modal_title", "Player Growth & Public Profile 3.0");
+    mk("expeditionV3Modal", "m3_exp_modal_title", "Expedition · Branching Roguelike");
+    mk("lab3Modal", "m3_lab_modal_title", "AI Lab · Benchmark, Explainability & League");
+    mk("replayV3Modal", "m3_rp3_modal_title", "Replay Studio · 6-Tier Move Analysis");
+    mk("pr3Modal", "m3_pr3_modal_title", "Puzzle Rush · 5 Challenge Formats");
+    mk("growthV3Modal", "m3_growth_modal_title", "Player Growth & Public Profile");
   }
 
   // =========================================================================
@@ -353,7 +353,7 @@
 
     const renderTab = (tab) => {
       const nav = `<div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button class="${tab === "bench" ? "btn" : "btn-sec"}" type="button" data-l3-tab="bench" style="padding:4px 9px;font-size:11px;">📊 Benchmark Studio 3.0</button>
+        <button class="${tab === "bench" ? "btn" : "btn-sec"}" type="button" data-l3-tab="bench" style="padding:4px 9px;font-size:11px;">📊 Benchmark Studio</button>
         <button class="${tab === "explain" ? "btn" : "btn-sec"}" type="button" data-l3-tab="explain" style="padding:4px 9px;font-size:11px;">🧭 Multi-Algo Explainability</button>
         <button class="${tab === "league" ? "btn" : "btn-sec"}" type="button" data-l3-tab="league" style="padding:4px 9px;font-size:11px;">🏆 AI Tournament 3.0</button>
       </div>`;
@@ -549,7 +549,7 @@
       if (!s || s.status !== "playing") {
         if (pr3Timer) { clearInterval(pr3Timer); pr3Timer = null; }
         body.innerHTML = `<div style="text-align:center;padding:12px;">
-          <h3>⚡ Puzzle Rush 3.0 Complete!</h3>
+          <h3>⚡ Puzzle Rush Complete!</h3>
           <p>Solved: <strong>${s?.solved || 0}</strong> · Best Streak: <strong>${s?.bestStreak || 0}</strong></p>
           <button class="btn" id="pr3BackBtn" type="button">Back to Formats</button>
         </div>`;
@@ -630,7 +630,7 @@
   // 7. MERGE v3.0 GROWTH & REPLAY TOOLS INTO EXISTING HOME SEASON CARD (NO DUPLICATE EXPEDITION CARD)
   // =========================================================================
   function enhanceModulesWithV3() {
-    // Home: Merge Skills & Growth + Replay Studio 3.0 cleanly into Season card (Expedition 4.0 already lives in Strategic Horizons!)
+    // Home: Merge Skills & Growth + Replay Studio cleanly into Season card (Expedition already lives in Strategic Horizons!)
     const paneHome = document.getElementById("modPaneHome");
     const seasonCard = paneHome ? paneHome.querySelector(".evo-card-season") : null;
     if (seasonCard && !document.getElementById("m3MergedToolsRow")) {
@@ -639,7 +639,7 @@
       row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;";
       row.innerHTML = `
         <button class="btn-sec" id="m3OpenGrowthBtn" type="button" style="flex:1;padding:6px 9px;font-size:11.5px;">📈 <span data-i18n="m3_btn_growth">${esc(T("m3_btn_growth", "Skills & Growth"))}</span></button>
-        <button class="btn-sec" id="m3OpenRp3Btn" type="button" style="flex:1;padding:6px 9px;font-size:11.5px;">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio 3.0"))}</span></button>
+        <button class="btn-sec" id="m3OpenRp3Btn" type="button" style="flex:1;padding:6px 9px;font-size:11.5px;">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio"))}</span></button>
       `;
       seasonCard.appendChild(row);
       document.getElementById("m3OpenGrowthBtn").onclick = () => openGrowthV3Modal();
@@ -655,14 +655,14 @@
       card.style.marginBottom = "10px";
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          <strong style="font-size:13px;" data-i18n="m3_arena_title">${esc(T("m3_arena_title", "Arena 3.0 · Multi-Ruleset Glicko-2 & Instant Async Match"))}</strong>
+          <strong style="font-size:13px;" data-i18n="m3_arena_title">${esc(T("m3_arena_title", "Arena · Multi-Ruleset Glicko-2 & Instant Async Match"))}</strong>
           <select id="m3GlickoRsSel" class="theme-select" style="padding:3px;font-size:11px;">
             <option value="classic_4x4">Classic 4×4</option><option value="daily_seed">Daily Seed</option><option value="timed_60s">60s Blitz</option><option value="fixed_moves">Fixed Moves</option><option value="puzzle_rush">Puzzle Rush</option><option value="expedition_daily">Daily Expedition</option>
           </select>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn" id="m3AsyncRandomBtn" type="button" style="padding:5px 10px;font-size:11.5px;">⚡ <span data-i18n="m3_btn_async_match">${esc(T("m3_btn_async_match", "Instant Async Match (Zero Wait)"))}</span></button>
-          <button class="btn-sec" id="m3ArenaRp3Btn" type="button" style="padding:5px 10px;font-size:11.5px;">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio 3.0"))}</span></button>
+          <button class="btn-sec" id="m3ArenaRp3Btn" type="button" style="padding:5px 10px;font-size:11.5px;">🔬 <span data-i18n="m3_btn_replay3">${esc(T("m3_btn_replay3", "Replay Studio"))}</span></button>
         </div>
         <div id="m3ArenaOut" class="share-tip" style="text-align:left;"></div>
       `;
@@ -692,7 +692,7 @@
       };
     }
 
-    // Academy: 8-Dim Skills & Puzzle Rush 3.0 buttons
+    // Academy: 8-Dim Skills & Puzzle Rush buttons
     const paneAcad = document.getElementById("modPaneAcademy");
     if (paneAcad && !document.getElementById("m3AcadBar")) {
       const card = document.createElement("div");
@@ -700,9 +700,9 @@
       card.className = "evo-card";
       card.style.marginBottom = "10px";
       card.innerHTML = `
-        <strong style="font-size:13px;" data-i18n="m3_acad_title">${esc(T("m3_acad_title", "Academy 3.0 · 8-Dim Skill Diagnostics & 5-Mode Puzzle Rush"))}</strong>
+        <strong style="font-size:13px;" data-i18n="m3_acad_title">${esc(T("m3_acad_title", "Academy · 8-Dim Skill Diagnostics & 5-Mode Puzzle Rush"))}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn" id="m3OpenPr3Btn" type="button" style="padding:5px 10px;font-size:11.5px;">⚡ <span data-i18n="m3_btn_pr3">${esc(T("m3_btn_pr3", "Puzzle Rush 3.0 (5 Formats)"))}</span></button>
+          <button class="btn" id="m3OpenPr3Btn" type="button" style="padding:5px 10px;font-size:11.5px;">⚡ <span data-i18n="m3_btn_pr3">${esc(T("m3_btn_pr3", "Puzzle Rush (5 Formats)"))}</span></button>
           <button class="btn-sec" id="m3AcadSkillsBtn" type="button" style="padding:5px 10px;font-size:11.5px;">📈 <span data-i18n="m3_btn_growth">${esc(T("m3_btn_growth", "8-Dim Skill Profile"))}</span></button>
         </div>
       `;
@@ -711,7 +711,7 @@
       document.getElementById("m3AcadSkillsBtn").onclick = () => openGrowthV3Modal();
     }
 
-    // Lab: AI Lab 3.0 Studio launcher
+    // Lab: AI Lab Studio launcher
     const paneLab = document.getElementById("modPaneLab");
     if (paneLab && !document.getElementById("m3LabCard")) {
       const card = document.createElement("div");
@@ -719,7 +719,7 @@
       card.className = "evo-card";
       card.style.marginBottom = "10px";
       card.innerHTML = `
-        <strong style="font-size:13px;" data-i18n="m3_lab_title">${esc(T("m3_lab_title", "AI Lab 3.0 · Benchmark Studio, Explainability & AI League"))}</strong>
+        <strong style="font-size:13px;" data-i18n="m3_lab_title">${esc(T("m3_lab_title", "AI Lab · Benchmark Studio, Explainability & AI League"))}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn" id="m3OpenBenchBtn" type="button" style="padding:5px 10px;font-size:11.5px;">📊 Benchmark Studio</button>
           <button class="btn-sec" id="m3OpenExplainBtn" type="button" style="padding:5px 10px;font-size:11.5px;">🧭 Multi-Algo Explain</button>
@@ -740,7 +740,7 @@
       card.className = "evo-card";
       card.style.marginBottom = "10px";
       card.innerHTML = `
-        <strong style="font-size:13px;" data-i18n="m3_ws_title">${esc(T("m3_ws_title", "Workshop 3.0 · Declarative Visual Rule Creator & AI Playtest"))}</strong>
+        <strong style="font-size:13px;" data-i18n="m3_ws_title">${esc(T("m3_ws_title", "Workshop · Declarative Visual Rule Creator & AI Playtest"))}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px;">
           <label>Topology <select id="m3WsTopo" class="theme-select" style="padding:3px;"><option value="rect">Rect</option><option value="toroidal">Toroidal</option><option value="hex">Hex 6-Dir</option><option value="portal">Portal</option></select></label>
           <label>Size <select id="m3WsSize" class="theme-select" style="padding:3px;"><option value="4" selected>4×4</option><option value="3">3×3</option><option value="5">5×5</option></select></label>

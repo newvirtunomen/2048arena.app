@@ -247,6 +247,8 @@
       act: 1,
       nameZh: "霜冻哨兵",
       nameEn: "Frost Sentinel",
+      quoteZh: "“任何急躁的滑动，都将凝固成冰。”",
+      quoteEn: "\"Every hasty slide freezes into permanence.\"",
       mechanicZh: "提前 1 步预告目标空位并冻结 2 回合，可提前移块或绕开合并。",
       mechanicEn: "Telegraphs 1 empty cell 1 turn ahead, then freezes it for 2 turns.",
       baseTargetTile: 128,
@@ -258,6 +260,8 @@
       act: 1,
       nameZh: "节拍暴君",
       nameEn: "Metronome Tyrant",
+      quoteZh: "“左、右、左、右——违背节拍者，止步于此。”",
+      quoteEn: "\"Left, right, left, right — break tempo and fall.\"",
       mechanicZh: "禁止连续两步使用同一方向（HUD 清晰标出禁用箭头，交替操作即可化解）。",
       mechanicEn: "Forbids repeating the exact same direction twice in a row (clearly telegraphed).",
       baseTargetTile: 128,
@@ -269,6 +273,8 @@
       act: 2,
       nameZh: "四元熔炉",
       nameEn: "Fourfold Forge",
+      quoteZh: "“纯二为铁，四方为火；你能驾驭炉心的涨落吗？”",
+      quoteEn: "\"Twos are iron, fours are flame. Master the tide or melt.\"",
       mechanicZh: "以明确预告的 4 步波次在「全 2 潮」与「高 4 潮 (55%)」间切换。",
       mechanicEn: "Alternates announced 4-turn waves between Pure-2 Tide and 55% 4-Tile Tide.",
       baseTargetTile: 256,
@@ -280,6 +286,8 @@
       act: 2,
       nameZh: "裂石构筑师",
       nameEn: "Shatter Architect",
+      quoteZh: "“棋盘并非静止的平面，每一根石柱都是我的落子。”",
+      quoteEn: "\"The board is alive — every stone pillar is my move.\"",
       mechanicZh: "棋盘存在 1 枚石柱，每 6 步预告后移至新空位（绝不覆盖玩家数字块）。",
       mechanicEn: "Maintains 1 stone pillar that telegraphs & relocates every 6 moves to an empty cell.",
       baseTargetTile: 256,
@@ -291,6 +299,8 @@
       act: 3,
       nameZh: "镀金税官",
       nameEn: "Gilded Taxman",
+      quoteZh: "“每十步必献三十二之印，否则便以分数抵税。”",
+      quoteEn: "\"Forge 32 every ten turns, or pay the gilded tithe.\"",
       mechanicZh: "每 10 步设置一次「合并 ≥32 配额」（含清晰倒计时）；未达标扣 10% 分而非直接判负。",
       mechanicEn: "Every 10 turns demands a >=32 merge (countdown shown); missing trims 10% score instead of instant loss.",
       baseTargetTile: 512,
@@ -302,6 +312,8 @@
       act: 3,
       nameZh: "奇点君主",
       nameEn: "Singularity Monarch",
+      quoteZh: "“你一路合并至此，可曾想过棋盘本身也在凝视你？”",
+      quoteEn: "\"You merged your way to the summit — now face the board's own will.\"",
       mechanicZh: "双阶段终局 Boss：阶段 I 达 256（每 6 步预告重力波），阶段 II 冲刺 512（交替节拍预告）。",
       mechanicEn: "2-Phase Final Boss: Phase I reach 256 (telegraphed gravity every 6 moves), Phase II reach 512 (alternating tempo).",
       baseTargetTile: 512,
@@ -319,8 +331,10 @@
   const EXPEDITION_EVENTS = Object.freeze([
     {
       id: "ev_alchemist_stall",
-      titleZh: "炼金术士的摊位",
-      titleEn: "Alchemist's Stall",
+      titleZh: "炉边炼金摊",
+      titleEn: "Alchemist's Hearth",
+      descZh: "回廊拐角燃着一盏幽蓝酒精灯，白发炼金师正用铜镊翻转一枚发光的数字碎片。他抬眼打量你的行囊：“金币换奇迹，或者帮我清点药瓶，二选一。”",
+      descEn: "A silver-haired alchemist tends a blue flame in the corridor, turning a glowing numeral shard. \"Gold for a relic, or lend a hand sorting vials.\"",
       options: [
         { id: "pay_relic", labelZh: "花费 35 金币换取 1 枚随机稀有遗物", labelEn: "Spend 35 Gold for 1 random Rare Relic", goldCost: 35, reward: { relicRarity: "rare" } },
         { id: "gain_gold", labelZh: "协助整理药剂，稳健获得 +30 金币", labelEn: "Assist sorting vials -> +30 Gold", reward: { gold: 30 } },
@@ -328,17 +342,54 @@
     },
     {
       id: "ev_mirror_shrine",
-      titleZh: "镜像圣坛",
+      titleZh: "镜渊圣坛",
       titleEn: "Mirror Shrine",
+      descZh: "静如止水的黑曜石镜面映出你走过的每一步棋路。触碰镜面时，耳畔响起低沉的回音：你可以选择加护自身，或将背负的诅咒留在镜中。",
+      descEn: "An obsidian mirror reflects every move of your journey. Touching its surface offers either a protective ward or cleansing of a curse.",
       options: [
         { id: "gain_shield", labelZh: "祈祷稳固：获得 +1 护盾（上限 3）", labelEn: "Pray for stability -> +1 Shield (max 3)", reward: { shield: 1 } },
         { id: "purge_curse", labelZh: "净化 1 枚诅咒（若无诅咒则 +25 金币）", labelEn: "Purge 1 Curse (or +25 Gold if none)", reward: { purgeCurseOrGold: 25 } },
       ],
     },
     {
+      id: "ev_wandering_scribe",
+      titleZh: "流浪抄经人",
+      titleEn: "Wandering Scribe",
+      descZh: "石阶上坐着一位抄录棋谱的盲眼旅人，身旁散落着刻有“蛇形单调”与“角位铁律”的羊皮纸卷。“听一段旧纪元的棋理，还是带走我珍藏的沙漏？”",
+      descEn: "A blind chronicler sits among scrolls inscribed with ancient corner-anchor theory. \"Listen to old wisdom for Energy, or claim a spare Hourglass?\"",
+      options: [
+        { id: "study_scroll", labelZh: "研读残卷：获得 +4 能量与 +15 金币", labelEn: "Study Scrolls -> +4 Energy & +15 Gold", reward: { energy: 4, gold: 15 } },
+        { id: "take_sand", labelZh: "花费 18 金币换取消耗品「⏳ 时之沙漏」", labelEn: "Spend 18 Gold -> Gain Hourglass Sand (+5 moves)", goldCost: 18, reward: { consumable: "cons_tempo_sand" } },
+      ],
+    },
+    {
+      id: "ev_broken_automaton",
+      titleZh: "搁浅的发条傀儡",
+      titleEn: "Stranded Automaton",
+      descZh: "一具锈迹斑斑的青铜算盘傀儡靠在墙边，胸腔里的齿轮仍在微弱咔哒作响。它的掌心攥着一瓶密封完好的清障合剂。",
+      descEn: "A weathered bronze automaton ticks faintly against the wall, clutching a sealed Clearance Vial in its copper fingers.",
+      options: [
+        { id: "repair_bot", labelZh: "花费 20 金币重启核心：获得「🧪 清障合剂」与「⚡ 充能药瓶」", labelEn: "Spend 20 Gold -> Gain Clearance Vial & Flux Flask", goldCost: 20, reward: { consumables: ["cons_clear_vial", "cons_flux_flask"] } },
+        { id: "salvage_bot", labelZh: "拆解残余零件：获得 +25 金币与 +2 能量", labelEn: "Salvage Parts -> +25 Gold & +2 Energy", reward: { gold: 25, energy: 2 } },
+      ],
+    },
+    {
+      id: "ev_clockmaker_echo",
+      titleZh: "蒙面钟表匠与残损时计",
+      titleEn: "The Veiled Clockmaker",
+      descZh: "一位戴着黄铜面具的钟表匠拦住你的去路，手中托着一枚裂开的次元罗盘：“帮我补齐这枚时计的发条，你在第三幕终局将看到常人看不见的门。”",
+      descEn: "A masked Clockmaker holds out a fractured dimensional compass. \"Help me mend this spring, and a hidden door shall open in Act III.\"",
+      options: [
+        { id: "fund_clockmaker", labelZh: "资助 20 金币修复时计（+3 能量 · 解锁第 3 幕隐藏 Boss「时序建筑师」）", labelEn: "Fund Repair (-20 Gold · +3 Energy · Unlock Secret Act III Boss)", goldCost: 20, reward: { energy: 3, flagSet: "helped_clockmaker", secretBoss: "boss_chronos_architect" } },
+        { id: "take_gears", labelZh: "婉拒并收下多余齿轮（+30 金币）", labelEn: "Decline & Keep Spare Gears (+30 Gold)", reward: { gold: 30 } },
+      ],
+    },
+    {
       id: "ev_pact_forge",
       titleZh: "风险交易 · 深渊熔炉",
       titleEn: "Risk Trade · Abyssal Forge",
+      descZh: "裂缝深处升起一座黑红熔炉，炉口浮动着一枚耀眼的传奇遗物。火焰发出低语：“力量从不免费——背负一道诅咒，换取足以改写终局的筹码。”",
+      descEn: "A crimson forge rises from a fissure, cradling a radiant Legendary Relic. \"Power is never free — bear a Curse to reshape your fate.\"",
       isRiskTrade: true,
       options: [
         { id: "accept_curse_legendary", labelZh: "接受 1 枚随机诅咒 → 立即获得 1 枚传奇遗物", labelEn: "Accept 1 Curse -> Gain 1 Legendary Relic", reward: { relicRarity: "legendary", addCurse: true } },
@@ -838,7 +889,18 @@
     if (opt.goldCost) run.gold -= opt.goldCost;
     const rew = opt.reward || {};
     if (rew.gold) run.gold += rew.gold;
+    if (rew.energy) run.energy = Math.min(20, (run.energy || 0) + rew.energy);
     if (rew.shield) run.shields = Math.min(run.maxShields, run.shields + rew.shield);
+    if (rew.consumable && Array.isArray(run.consumables)) run.consumables.push(rew.consumable);
+    if (Array.isArray(rew.consumables) && Array.isArray(run.consumables)) {
+      for (const cid of rew.consumables) run.consumables.push(cid);
+    }
+    if (rew.flagSet) {
+      if (!run.storyFlags) run.storyFlags = {};
+      run.storyFlags[rew.flagSet] = true;
+      if (rew.flagSet === "helped_clockmaker") run.hiddenRouteUnlocked = true;
+    }
+    if (rew.secretBoss) run.selectedFinalBoss = rew.secretBoss;
     if (rew.purgeCurseOrGold) {
       const cIdx = run.relics.findIndex((id) => RELIC_BY_ID[id]?.rarity === "curse");
       if (cIdx >= 0) run.relics.splice(cIdx, 1);

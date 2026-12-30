@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   "/css/design_system.css",
   "/css/app.css",
   "/css/portal.css",
+  "/css/expedition.css",
   "/icon.svg",
   "/icon-192.png",
   "/icon-512.png",

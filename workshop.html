@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Create 5.0 · Level Studio, ARL Rule Studio & Workshop — 2048 Arena</title>
-  <meta name="description" content="2048 Arena Create 5.0: Visual Level Studio with Live Test-Play, Declarative ARL 5.0 Safe Rule Studio & Step Debugger, and Community Workshop." />
+  <title>Create · Level Studio, ARL Rule Studio & Workshop — 2048 Arena</title>
+  <meta name="description" content="2048 Arena Create: Visual Level Studio with Live Test-Play, Declarative ARL Safe Rule Studio & Step Debugger, and Community Workshop." />
   <link rel="canonical" href="https://workshop.2048arena.app/" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/css/design_system.css?v=500" />
@@ -59,7 +59,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🎨 ${en() ? "Level Studio 5.0 · Visual Board & Live Test-Play" : "关卡工坊 5.0 · 可视化编辑与实时试玩"}</h2>
+              <h2>🎨 ${en() ? "Level Studio · Visual Board & Live Test-Play" : "关卡工坊 · 可视化编辑与实时试玩"}</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <select id="lvSz" class="theme-select" style="font-size:11px;padding:3px 6px;" aria-label="Board size">
                   ${[3, 4, 5].map((s) => `<option value="${s}" ${s === lvlSize ? "selected" : ""}>${s}×${s}</option>`).join("")}
@@ -97,7 +97,7 @@
               <button class="btn-sec" id="lvExport" type="button" style="padding:5px 9px;font-size:11px;">⬇ JSON</button>
               <button class="btn-sec" id="lvClear" type="button" style="padding:5px 9px;font-size:11px;">🧹 ${en() ? "Clear" : "清空"}</button>
             </div>
-            <div id="lvMsg" class="ds-notice">${esc(lvlStatusMsg || (en() ? "Click cells to paint tiles, obstacles or blackholes, then press Live Test-Play to verify solvability with Engine 5.0." : "点击棋盘格放置方块、障碍或黑洞，点击“实时试玩”直接调用 Engine 5.0 测试。"))}</div>
+            <div id="lvMsg" class="ds-notice">${esc(lvlStatusMsg || (en() ? "Click cells to paint tiles, obstacles or blackholes, then press Live Test-Play to verify solvability." : "点击棋盘格放置方块、障碍或黑洞，点击「实时试玩」即可测试可解性。"))}</div>
           </aside>
         </div>`;
         document.getElementById("lvSz").onchange = (e) => {
@@ -172,7 +172,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🛠 ${en() ? "ARL 5.0 · Visual Safe Rule Studio (Zero-Eval DAG)" : "ARL 5.0 · 可视化零代码安全规则工坊"}</h2>
+              <h2>🛠 ${en() ? "ARL Rule Studio · Visual Safe DAG" : "ARL 规则工坊 · 可视化零代码安全沙盒"}</h2>
               <span class="ds-badge ${comp.ok ? "ds-badge-ok" : "ds-badge-err"}">${comp.ok ? "✓ VALID DAG" : "✕ INVALID"}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -301,8 +301,8 @@
         active: "workshop",
         activeTab: tab,
         tabs: [
-          { id: "level", zh: "🎨 关卡工坊 5.0", en: "🎨 Level Studio 5.0" },
-          { id: "arl", zh: "🛠 ARL 5.0 规则工坊", en: "🛠 ARL 5.0 Rule Studio" },
+          { id: "level", zh: "🎨 关卡工坊", en: "🎨 Level Studio" },
+          { id: "arl", zh: "🛠 ARL 规则工坊", en: "🛠 ARL Rule Studio" },
           { id: "community", zh: "🌍 社区作品库", en: "🌍 Community Workshop" },
         ],
         onTabChange: (t) => { tab = t; render(); },

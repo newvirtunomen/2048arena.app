@@ -3,12 +3,12 @@
  *  - 6-Module Product IA: Home | Play | Arena | Academy | Lab | Workshop + Unified Account Center
  *  - Home: Smart Continue, 1-Click Classic, Daily, Season/8-Tier Rank, Local Recommendations, Recent, Interactive Guide
  *  - Play: 7-Category Mode Hub (Classic/Speed/Strategy/Adventure/Puzzle/Custom/Multiplayer), Favorites, Search, Mode Compare
- *  - Arena 2.0: 8-Tier Glicko-2 Ladder, Configurable Cups, Async Ghost Challenges (Non-Spoiling), Appeals & Honest Integrity Note
- *  - Academy 2.0: 12 Lessons (+AI Demo), 20 Endgames (+Daily Endgame + Filters), 12 Drills, 20-Stage Campaign, Puzzle Rush
- *  - Lab 2.0: 4 Performance Tiers (Eco/Balanced/Performance/Research), Live AI Coach 2.0, WASM/SIMD, 120k N-Tuple, AI Tournament
- *  - Workshop 2.0: Click-to-Place Endgame Editor (+BFS/AI Solvability Verifier), Rule Editor, Community Hub
- *  - Gameplay Depth: Roguelike 2.0 Branching Boss Map, Advanced Unranked Sandbox, Full Replay Studio 2.0 (0.25x–8x)
- *  - Account Center: Data Center 2.0 SVG Charts, Notifications, Privacy Visibility, Active Devices, Guest Migration, Offline Queue
+ *  - Arena: 8-Tier Glicko-2 Ladder, Configurable Cups, Async Ghost Challenges (Non-Spoiling), Appeals & Honest Integrity Note
+ *  - Academy: 12 Lessons (+AI Demo), 20 Endgames (+Daily Endgame + Filters), 12 Drills, 20-Stage Campaign, Puzzle Rush
+ *  - Lab: 4 Performance Tiers (Eco/Balanced/Performance/Research), Live AI Coach 2.0, WASM/SIMD, 120k N-Tuple, AI Tournament
+ *  - Workshop: Click-to-Place Endgame Editor (+BFS/AI Solvability Verifier), Rule Editor, Community Hub
+ *  - Gameplay Depth: Roguelike Branching Boss Map, Advanced Unranked Sandbox, Full Replay Studio (0.25x–8x)
+ *  - Account Center: Data Center SVG Charts, Notifications, Privacy Visibility, Active Devices, Guest Migration, Offline Queue
  */
 (function (root) {
   "use strict";
@@ -371,8 +371,8 @@
     const b = B();
     box.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <strong style="font-size:13.5px;" data-i18n="evo_arena_title">${esc(T("evo_arena_title", "Arena 2.0 · 8-Tier Ranked, Cups & Async Ghost Duels"))}</strong>
-        <button class="btn-sec" id="evoOpenReplay2Btn" type="button" style="padding:4px 9px;font-size:11px;" data-i18n="evo_replay2_btn">${esc(T("evo_replay2_btn", "Replay Studio 2.0"))}</button>
+        <strong style="font-size:13.5px;" data-i18n="evo_arena_title">${esc(T("evo_arena_title", "Arena · 8-Tier Ranked, Cups & Async Ghost Duels"))}</strong>
+        <button class="btn-sec" id="evoOpenReplay2Btn" type="button" style="padding:4px 9px;font-size:11px;" data-i18n="evo_replay2_btn">${esc(T("evo_replay2_btn", "Replay Studio"))}</button>
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;font-size:10.5px;">
         ${["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Grandmaster", "Legend"].map((t) => `<span class="lb-mode-tag">${t}</span>`).join("")}
@@ -485,7 +485,7 @@
         <div class="evo-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <div>
-              <strong style="font-size:14px;" data-i18n="evo_acad_title">${esc(T("evo_acad_title", "Strategy Academy 2.0"))}</strong>
+              <strong style="font-size:14px;" data-i18n="evo_acad_title">${esc(T("evo_acad_title", "Strategy Academy"))}</strong>
               <div style="font-size:11.5px;color:var(--text-muted);" data-i18n="evo_acad_sub">${esc(T("evo_acad_sub", "12 interactive lessons, 20 verified endgames, 20-stage Campaign & Puzzle Rush"))}</div>
             </div>
             <span class="lb-mode-tag">★ ${stars} / 60</span>
@@ -553,7 +553,7 @@
 
     box.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <strong style="font-size:13.5px;" data-i18n="evo_lab_title">${esc(T("evo_lab_title", "AI Lab 2.0 · Performance Profiles & AI Coach"))}</strong>
+        <strong style="font-size:13.5px;" data-i18n="evo_lab_title">${esc(T("evo_lab_title", "AI Lab · Performance Profiles & AI Coach"))}</strong>
         <span class="lb-mode-tag">WASM: ${wStatus.ready ? "ON" : "JS"} · SIMD: ${wStatus.simdReady ? "v128" : "OFF"}</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:5px;">
@@ -608,7 +608,7 @@
       <div class="evo-card" style="margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
           <div>
-            <strong style="font-size:13.5px;" data-i18n="evo_ws_editor_title">${esc(T("evo_ws_editor_title", "Workshop 2.0 · Interactive Endgame & Rule Studio"))}</strong>
+            <strong style="font-size:13.5px;" data-i18n="evo_ws_editor_title">${esc(T("evo_ws_editor_title", "Workshop · Interactive Endgame & Rule Studio"))}</strong>
             <div style="font-size:11px;color:var(--text-muted);" data-i18n="evo_ws_editor_sub">${esc(T("evo_ws_editor_sub", "Click any cell to place tiles/walls · Verify solvability via BFS or AI · Declarative rules only (zero untrusted JS)"))}</div>
           </div>
           <div style="display:flex;gap:5px;">
@@ -719,9 +719,9 @@
 
     mkModal("campaignModal", `🗺️ <span data-i18n="evo_btn_campaign">${esc(T("evo_btn_campaign", "Campaign Mode"))}</span>`, `<div id="campaignModalBody" style="display:flex;flex-direction:column;gap:8px;"></div>`);
     mkModal("puzzleRushModal", `⚡ <span data-i18n="evo_btn_rush">${esc(T("evo_btn_rush", "Puzzle Rush"))}</span>`, `<div id="puzzleRushBody" style="display:flex;flex-direction:column;gap:8px;"></div>`);
-    mkModal("rogueMapModal", `🧭 Roguelike 2.0 · Branching Boss Map`, `<div id="rogueMapBody" style="display:flex;flex-direction:column;gap:8px;"></div>`);
+    mkModal("rogueMapModal", `🧭 Roguelike · Branching Boss Map`, `<div id="rogueMapBody" style="display:flex;flex-direction:column;gap:8px;"></div>`);
     mkModal("sandboxModal", `🧪 <span data-i18n="evo_btn_sandbox">${esc(T("evo_btn_sandbox", "Advanced Sandbox (Unranked)"))}</span>`, `<div id="sandboxBody" style="display:flex;flex-direction:column;gap:8px;"></div>`);
-    mkModal("replayStudio2Modal", `🎬 <span data-i18n="evo_replay2_btn">${esc(T("evo_replay2_btn", "Replay Studio 2.0"))}</span>`, `<div id="replayStudio2Body" style="display:flex;flex-direction:column;gap:8px;"></div>`);
+    mkModal("replayStudio2Modal", `🎬 <span data-i18n="evo_replay2_btn">${esc(T("evo_replay2_btn", "Replay Studio"))}</span>`, `<div id="replayStudio2Body" style="display:flex;flex-direction:column;gap:8px;"></div>`);
     mkModal("accountCenterModal", `👤 <span data-i18n="evo_account_center">${esc(T("evo_account_center", "Account Center"))}</span>`, `<div id="accountCenterBody" style="display:flex;flex-direction:column;gap:8px;"></div>`);
   }
 
@@ -930,7 +930,7 @@
     document.getElementById("puzzleRushModal").classList.add("open");
   }
 
-  // ---- 8C. Roguelike 2.0 Branching Boss Map Modal (Sec 8.1) ----
+  // ---- 8C. Roguelike Branching Boss Map Modal (Sec 8.1) ----
   function openRoguelike2Modal() {
     ensureEvolutionModals();
     const body = document.getElementById("rogueMapBody");
@@ -1034,7 +1034,7 @@
     document.getElementById("sandboxModal").classList.add("open");
   }
 
-  // ---- 8E. Full Replay Studio 2.0 Modal (0.25x-8x, Score Curve, Direction Stats, AI Diff, Branch, Verify) ----
+  // ---- 8E. Full Replay Studio Modal (0.25x-8x, Score Curve, Direction Stats, AI Diff, Branch, Verify) ----
   function openReplayStudio2Modal(customDesc = null) {
     ensureEvolutionModals();
     const rs = root.Game2048ReplayStudio;
@@ -1136,7 +1136,7 @@
     document.getElementById("replayStudio2Modal").classList.add("open");
   }
 
-  // ---- 8F. Unified Account Center Modal (Data Center 2.0 SVG Charts, Notifications, Privacy, Devices, Offline Queue) ----
+  // ---- 8F. Unified Account Center Modal (Data Center SVG Charts, Notifications, Privacy, Devices, Offline Queue) ----
   async function openAccountCenterModal(initialTab = "accTabData") {
     ensureEvolutionModals();
     const body = document.getElementById("accountCenterBody");
@@ -1144,7 +1144,7 @@
 
     body.innerHTML = `
       <div style="display:flex;gap:4px;flex-wrap:wrap;">
-        <button class="btn" id="accTabData" type="button" style="padding:4px 9px;font-size:11px;">📊 Data Center 2.0</button>
+        <button class="btn" id="accTabData" type="button" style="padding:4px 9px;font-size:11px;">📊 Data Center</button>
         <button class="btn-sec" id="accTabNotif" type="button" style="padding:4px 9px;font-size:11px;">🔔 Notifications</button>
         <button class="btn-sec" id="accTabPriv" type="button" style="padding:4px 9px;font-size:11px;">🔒 Privacy & Devices</button>
         <button class="btn-sec" id="accTabSync" type="button" style="padding:4px 9px;font-size:11px;">☁ Offline Queue</button>

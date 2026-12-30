@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Strategy Academy & Puzzle Foundry — 2048 Arena (academy.2048arena.app)</title>
-  <meta name="description" content="2048 Arena Academy: Procedural Puzzle Foundry (Exact Solvers + D4 Dedup), 6-Region Campaign 4.0, 12 Strategy Lessons & 20 Verified Endgames." />
+  <meta name="description" content="2048 Arena Academy: Procedural Puzzle Foundry (Exact Solvers + D4 Dedup), 6-Region Campaign, 12 Strategy Lessons & 20 Verified Endgames." />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/css/design_system.css?v=500" />
   <link rel="stylesheet" href="/css/app.css?v=500" />
@@ -49,7 +49,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🧩 ${en() ? "Puzzle Foundry 4.0 · Playable Exact Solver" : "残局工坊 4.0 · 程序化生成与精确求解"}</h2>
+              <h2>🧩 ${en() ? "Puzzle Foundry · Playable Exact Solver" : "残局工坊 · 程序化生成与精确求解"}</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <select id="pfArch" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
                   ${Pf.PUZZLE_ARCHETYPES.map((a) => `<option value="${a}" ${a === puzzle.archetype ? "selected" : ""}>${esc(a)}</option>`).join("")}
@@ -103,7 +103,7 @@
         const chapters = Camp.CHAPTERS || [];
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
           <div class="portal-panel-head">
-            <h2>🗺️ ${en() ? "Campaign 4.0 · 6-Region Strategic World (24 Stages)" : "策略世界战役 4.0 · 6 大区域 24 关"}</h2>
+            <h2>🗺️ ${en() ? "Strategic World Campaign · 6 Regions (24 Stages)" : "策略世界战役 · 6 大区域 24 关"}</h2>
             <span class="lb-mode-tag">★ ${Camp.getTotalStars()}</span>
           </div>
           <div class="portal-card-grid">
@@ -213,7 +213,7 @@
         active: "academy",
         activeTab: tab,
         tabs: [
-          { id: "foundry", zh: "🧩 残局工坊 4.0", en: "🧩 Puzzle Foundry 4.0" },
+          { id: "foundry", zh: "🧩 残局工坊", en: "🧩 Puzzle Foundry" },
           { id: "campaign", zh: "🗺️ 6 区域战役", en: "🗺️ 6-Region Campaign" },
           { id: "lessons", zh: "📚 课程与 20 残局", en: "📚 Lessons & Endgames" },
         ],

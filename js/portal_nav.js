@@ -42,6 +42,7 @@
   const DEFAULT_PREFS = Object.freeze({
     showDpad: false,        // Swipe is default; users can opt-in to On-Screen D-Pad in Settings
     swipePx: 22,
+    uiScale: "normal",      // compact | normal | large
     reducedMotion: false,
     highContrast: false,
     colorblind: false,
@@ -138,6 +139,22 @@
     try { return localStorage.getItem("game2048_theme_v1") || "classic"; } catch { return "classic"; }
   }
 
+  function syncNativeBars(theme) {
+    try {
+      if (!root.ArenaNativeAuth || typeof root.ArenaNativeAuth.setSystemBarStyle !== "function") return;
+      const darkMap = {
+        dark: "#18181b", cyber: "#070b18", aurora: "#06131a", sunset: "#1c1022",
+        obsidian: "#0c0c0e", ocean: "#06131f", amber: "#1c140e", nord: "#2e3440",
+      };
+      const lightMap = {
+        classic: "#f6f2ea", minimal: "#f8fafc", sage: "#eff4ef", sakura: "#fff5f7",
+        matcha: "#f3f6ef", lavender: "#f5f3ff", espresso: "#f7f2ec",
+      };
+      if (darkMap[theme]) root.ArenaNativeAuth.setSystemBarStyle(darkMap[theme], false);
+      else root.ArenaNativeAuth.setSystemBarStyle(lightMap[theme] || "#f6f2ea", true);
+    } catch {}
+  }
+
   function setTheme(theme) {
     if (!theme || theme === "__upload__") return;
     if (typeof document !== "undefined") {
@@ -145,6 +162,7 @@
     }
     try { localStorage.setItem("game2048_theme_v1", theme); } catch {}
     setSharedCookie("arena_theme", theme);
+    syncNativeBars(theme);
   }
 
   function applySharedTheme() {
@@ -153,6 +171,7 @@
       document.documentElement.setAttribute("data-theme", theme);
       try { localStorage.setItem("game2048_theme_v1", theme); } catch {}
       setSharedCookie("arena_theme", theme);
+      syncNativeBars(theme);
     }
     return theme || "classic";
   }
@@ -185,6 +204,7 @@
         if (c && typeof c === "object") {
           if (typeof c.dpad === "number") base.showDpad = c.dpad === 1;
           if (typeof c.sp === "number" && c.sp >= 12 && c.sp <= 48) base.swipePx = c.sp;
+          if (c.sc === "compact" || c.sc === "normal" || c.sc === "large") base.uiScale = c.sc;
           if (typeof c.rm === "number") base.reducedMotion = c.rm === 1;
           if (typeof c.hc === "number") base.highContrast = c.hc === 1;
           if (typeof c.cb === "number") base.colorblind = c.cb === 1;
@@ -201,6 +221,7 @@
     const p = prefs || getPrefs();
     if (typeof document !== "undefined") {
       document.documentElement.dataset.showDpad = p.showDpad ? "1" : "0";
+      document.documentElement.dataset.uiScale = p.uiScale || "normal";
       document.documentElement.dataset.reducedMotion = p.reducedMotion ? "1" : "0";
       if (document.body) {
         document.body.classList.toggle("hc-mode", Boolean(p.highContrast));
@@ -214,6 +235,7 @@
   function savePrefs(patch = {}) {
     const next = Object.assign(getPrefs(), patch);
     next.swipePx = (Number(next.swipePx) >= 12 && Number(next.swipePx) <= 48) ? Number(next.swipePx) : 22;
+    if (!["compact", "normal", "large"].includes(next.uiScale)) next.uiScale = "normal";
     try {
       localStorage.setItem(PREFS_LS_KEY, JSON.stringify(next));
       localStorage.setItem("game2048_swipe_px_v1", String(next.swipePx));
@@ -225,6 +247,7 @@
     setSharedCookie(PREFS_COOKIE, JSON.stringify({
       dpad: next.showDpad ? 1 : 0,
       sp: next.swipePx,
+      sc: next.uiScale,
       rm: next.reducedMotion ? 1 : 0,
       hc: next.highContrast ? 1 : 0,
       cb: next.colorblind ? 1 : 0,
@@ -364,19 +387,26 @@
     const R = grid.length, C = grid[0].length;
     const terrain = opts.terrain || null;
     const portalCells = opts.portalCells || new Map();
+    const telegraphCells = opts.telegraphCells || new Map();
     const clickAttr = opts.clickAttr || "";
     const Dw = root.Game2048DynamicWorlds || null;
-    return `<div class="h4-grid" style="grid-template-columns:repeat(${C},1fr);max-width:${opts.maxW || 280}px;">
+    return `<div class="h4-grid" style="grid-template-columns:repeat(${C},1fr);max-width:${opts.maxW || 300}px;">
       ${grid.map((row, r) => row.map((v, c) => {
+        const key = `${r},${c}`;
         const tc = terrain && terrain[r] && terrain[r][c] ? terrain[r][c] : { type: "normal" };
         const tMeta = Dw?.TERRAIN_CATALOG?.[tc.type] || { icon: "" };
-        const pTag = portalCells.get(`${r},${c}`) || "";
-        const badge = tc.type !== "normal"
-          ? `<span class="h4-ter-badge" title="${esc(tc.type)}">${tMeta.icon}${tc.dir !== undefined ? ["↑", "↓", "←", "→"][tc.dir] : (tc.ttl !== undefined ? tc.ttl : (tc.stored ? `:${tc.stored}` : ""))}</span>`
-          : (pTag ? `<span class="h4-ter-badge h4-portal-badge">🌀${esc(pTag)}</span>` : "");
-        const label = v === -1 ? "■" : (v === -9 ? "✕" : (v > 0 ? v : ""));
-        const cls = `h4-cell h4-ter-${tc.type}${v < 0 ? " h4-cell-block" : (v > 0 ? " h4-cell-tile" : "")}`;
-        return `<div class="${cls}" ${clickAttr ? `${clickAttr}="${r},${c}"` : ""} style="font-size:${C >= 5 ? 11.5 : 15}px;">${badge}<span>${label}</span></div>`;
+        const pTag = portalCells.get(key) || "";
+        const tg = telegraphCells.get(key) || null;
+        const badge = tg
+          ? `<span class="h4-ter-badge h4-tg-cell-badge" title="${esc(tg.label || "")}">${esc(tg.icon || "⚠")}</span>`
+          : (tc.type !== "normal"
+            ? `<span class="h4-ter-badge" title="${esc(tc.type)}">${tMeta.icon}${tc.dir !== undefined ? ["↑", "↓", "←", "→"][tc.dir] : (tc.ttl !== undefined ? tc.ttl : (tc.stored ? `:${tc.stored}` : ""))}</span>`
+            : (pTag ? `<span class="h4-ter-badge h4-portal-badge">🌀${esc(pTag)}</span>` : ""));
+        const label = v === -1 ? (opts.frostObstacle ? "❄" : "■") : (v === -2 ? "●" : (v === -9 ? "✕" : (v > 0 ? v : "")));
+        const valTier = v >= 4096 ? "4096" : String(v);
+        const cls = `h4-cell h4-ter-${tc.type}${v < 0 ? " h4-cell-block" : (v > 0 ? " h4-cell-tile" : "")}${tg ? ` h4-cell-telegraph h4-tg-${tg.kind || "warn"}` : ""}`;
+        const fs = C >= 5 ? (v >= 1024 ? 10 : 12) : (v >= 1024 ? 14 : (v >= 128 ? 16 : 19));
+        return `<div class="${cls}" data-v="${esc(valTier)}" ${clickAttr ? `${clickAttr}="${key}"` : ""} style="font-size:${fs}px;">${badge}<span>${label}</span></div>`;
       }).join("")).join("")}
     </div>`;
   }
@@ -442,6 +472,14 @@
               </select>
             </label>
             <label class="portal-settings-row">
+              <span>${en ? "Display Scale" : "界面缩放尺寸"}</span>
+              <select id="pSetScale" class="theme-select" style="padding:4px 8px;font-size:12px;">
+                <option value="compact" ${p.uiScale === "compact" ? "selected" : ""}>${en ? "Compact (Small Screen)" : "紧凑（小屏适配）"}</option>
+                <option value="normal" ${!p.uiScale || p.uiScale === "normal" ? "selected" : ""}>${en ? "Standard" : "标准（推荐）"}</option>
+                <option value="large" ${p.uiScale === "large" ? "selected" : ""}>${en ? "Comfortable (Large)" : "舒展（大字大屏）"}</option>
+              </select>
+            </label>
+            <label class="portal-settings-row">
               <span>${en ? "High Contrast Mode" : "高对比清晰模式"}</span>
               <input type="checkbox" id="pSetHc" ${p.highContrast ? "checked" : ""} />
             </label>
@@ -499,6 +537,7 @@
     modal.querySelector("#pSetDpad").onchange = (e) => savePrefs({ showDpad: e.target.checked });
     modal.querySelector("#pSetSwipe").onchange = (e) => savePrefs({ swipePx: Number(e.target.value) });
     modal.querySelector("#pSetTheme").onchange = (e) => setTheme(e.target.value);
+    modal.querySelector("#pSetScale").onchange = (e) => savePrefs({ uiScale: e.target.value });
     modal.querySelector("#pSetHc").onchange = (e) => savePrefs({ highContrast: e.target.checked });
     modal.querySelector("#pSetCb").onchange = (e) => savePrefs({ colorblind: e.target.checked });
     modal.querySelector("#pSetRm").onchange = (e) => savePrefs({ reducedMotion: e.target.checked });
@@ -529,6 +568,8 @@
     const dpadEl = modal.querySelector("#pSetDpad");
     const swipeEl = modal.querySelector("#pSetSwipe");
     const themeEl = modal.querySelector("#pSetTheme");
+    const scaleEl = modal.querySelector("#pSetScale");
+    if (scaleEl) scaleEl.value = p.uiScale || "normal";
     const hcEl = modal.querySelector("#pSetHc");
     const cbEl = modal.querySelector("#pSetCb");
     const rmEl = modal.querySelector("#pSetRm");

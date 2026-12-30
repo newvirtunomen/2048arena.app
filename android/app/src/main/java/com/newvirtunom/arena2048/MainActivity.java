@@ -52,6 +52,23 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void setSystemBarStyle(String bgHex, boolean isLight) {
+            runOnUiThread(() -> {
+                try {
+                    int color = Color.parseColor(bgHex != null && bgHex.startsWith("#") ? bgHex : "#181614");
+                    View contentView = findViewById(android.R.id.content);
+                    if (contentView != null) contentView.setBackgroundColor(color);
+                    WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                    if (ctrl != null) {
+                        ctrl.setAppearanceLightStatusBars(isLight);
+                        ctrl.setAppearanceLightNavigationBars(isLight);
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void signInWithGoogle(String serverClientId, String callbackId) {
             if (serverClientId == null || serverClientId.trim().isEmpty()) {
                 deliverNativeGoogleResult(callbackId, null, "Missing Google Web Client ID");
@@ -108,14 +125,16 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
 
-        // Android 15/16 (API 35/36) compliant Edge-to-Edge inset handling
+        // Android 15/16 (API 35/36) compliant Edge-to-Edge + IME keyboard inset handling
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
-            contentView.setBackgroundColor(Color.parseColor("#181614"));
+            contentView.setBackgroundColor(Color.parseColor("#f6f2ea"));
             ViewCompat.setOnApplyWindowInsetsListener(contentView, (view, windowInsets) -> {
                 Insets bars = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                    WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout()
+                    | WindowInsetsCompat.Type.ime()
                 );
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsetsCompat.CONSUMED;
@@ -125,22 +144,26 @@ public class MainActivity extends BridgeActivity {
 
         WindowInsetsControllerCompat insetsCtrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (insetsCtrl != null) {
-            insetsCtrl.setAppearanceLightStatusBars(false);
-            insetsCtrl.setAppearanceLightNavigationBars(false);
+            insetsCtrl.setAppearanceLightStatusBars(true);
+            insetsCtrl.setAppearanceLightNavigationBars(true);
         }
 
-        // Harden embedded WebView for Google Play security & offline localStorage reliability
+        // Harden embedded WebView & lock predictable 1:1 CSS viewport scaling across Android display/font sizes
         if (getBridge() != null && getBridge().getWebView() != null) {
             WebView wv = getBridge().getWebView();
             WebSettings settings = wv.getSettings();
             settings.setDomStorageEnabled(true);
             settings.setDatabaseEnabled(true);
+            settings.setUseWideViewPort(true);
+            settings.setLoadWithOverviewMode(true);
+            settings.setTextZoom(100);
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             settings.setAllowFileAccessFromFileURLs(false);
             settings.setAllowUniversalAccessFromFileURLs(false);
             settings.setBuiltInZoomControls(true);
             settings.setDisplayZoomControls(false);
             settings.setSupportZoom(true);
+            wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
             wv.addJavascriptInterface(new NativeAuthBridge(), "ArenaNativeAuth");
         }
 

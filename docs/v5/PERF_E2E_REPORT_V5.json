@@ -5,10 +5,10 @@
     "title": "2048 Arena",
     "versionPresent": true,
     "viewportHasNoScaleLock": true,
-    "dclMs": 934,
-    "loadMs": 942,
-    "fcpMs": 764,
-    "move200Ms": 6.5,
+    "dclMs": 1082,
+    "loadMs": 1097,
+    "fcpMs": 888,
+    "move200Ms": 8.1,
     "heapDeltaKB": 0,
     "scrollY": 0
   },
@@ -51,7 +51,7 @@
     "hasTabBtn": true,
     "hasStart": true,
     "trNonZero": true,
-    "trTxt": "Progress 50% · Train Avg=2329 · Max=256 · Val=pending · LR=0.1",
+    "trTxt": "Progress 50% · Train Avg=1697 · Max=256 · Val=pending · LR=0.1",
     "exOk": true,
     "scrollY": 0
   },
@@ -81,7 +81,7 @@
   },
   "expRes": {
     "padHidden": true,
-    "moved": true,
+    "hasGoalBars": true,
     "switcherOpen": true,
     "switcherCount": 9,
     "scrollY": 0

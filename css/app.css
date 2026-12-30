@@ -7456,18 +7456,71 @@ body.minimal-home #modPaneHome {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+/* Fluid App Scaling & Atmospheric Geometric Canvas */
+html[data-ui-scale="compact"] { font-size: 14px; }
+html[data-ui-scale="normal"]  { font-size: 15.5px; }
+html[data-ui-scale="large"]   { font-size: 17px; }
+
+body {
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -8%, rgba(217, 119, 6, 0.08), transparent 64%),
+    radial-gradient(rgba(119, 110, 101, 0.10) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Unlock graceful scrolling on Android split-screen, landscape, or short screens */
+@media (max-height: 620px), (max-width: 959px) and (orientation: landscape) {
+  html, body {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 100dvh;
+    overflow-y: auto !important;
+  }
+  .container,
+  .view-section.active {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
 .minimal-portal-tile {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 13px 14px;
-  border-radius: 14px;
+  padding: 14px 15px 13px;
+  border-radius: 15px;
   text-decoration: none;
   background: var(--bg-surface);
   border: 1px solid var(--border);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 4px 14px rgba(34, 26, 18, 0.05);
   color: var(--text-strong);
-  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
+.minimal-portal-tile::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--tile-accent, var(--btn-bg));
+  opacity: 0.85;
+}
+.minimal-portal-tile[data-portal-tile="play"]       { --tile-accent: linear-gradient(90deg, #d97706, #f59e0b); }
+.minimal-portal-tile[data-portal-tile="expedition"] { --tile-accent: linear-gradient(90deg, #dc2626, #f59e0b); }
+.minimal-portal-tile[data-portal-tile="puzzles"]    { --tile-accent: linear-gradient(90deg, #059669, #34d399); }
+.minimal-portal-tile[data-portal-tile="arena"]      { --tile-accent: linear-gradient(90deg, #ca8a04, #facc15); }
+.minimal-portal-tile[data-portal-tile="academy"]    { --tile-accent: linear-gradient(90deg, #2563eb, #38bdf8); }
+.minimal-portal-tile[data-portal-tile="workshop"]   { --tile-accent: linear-gradient(90deg, #ea580c, #fb923c); }
+.minimal-portal-tile[data-portal-tile="lab"]        { --tile-accent: linear-gradient(90deg, #7c3aed, #a78bfa); }
+.minimal-portal-tile[data-portal-tile="profile"]    { --tile-accent: linear-gradient(90deg, #0d9488, #2dd4bf); }
 .minimal-portal-tile:hover {
   transform: translateY(-2px);
   border-color: var(--btn-bg);

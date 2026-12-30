@@ -1196,7 +1196,7 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
     assert.equal(missM3.length, 0, `Lang ${lg} missing mastery_ui.js i18n keys: ${missM3.join(",")}`);
   }
   assert.equal(i18nMod.I18N_MAP.en.m3_btn_expedition, "Start Expedition");
-  assert.equal(i18nMod.I18N_MAP.zh.m3_btn_expedition, "开启远征 3.0");
+  assert.equal(i18nMod.I18N_MAP.zh.m3_btn_expedition, "开启远征");
   assert.equal(i18nMod.I18N_MAP.ja.m3_btn_expedition, "遠征を開始");
   assert.equal(i18nMod.I18N_MAP.ko.m3_btn_expedition, "원정 시작");
   assert.equal(i18nMod.I18N_MAP.es.m3_btn_expedition, "Iniciar Expedición");
