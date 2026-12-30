@@ -317,10 +317,55 @@
       } else if (ef.type === "set_flag") {
         runtimeState.extra.flags[String(ef.flag || "custom").slice(0, 24)] = true;
         outcome = { flag: ef.flag };
+      } else if (ef.type === "place_terrain") {
+        const b = runtimeState.boards[0];
+        if (!b.terrain) {
+          b.terrain = Array.from({ length: b.rows }, () => Array.from({ length: b.cols }, () => ({ type: "normal" })));
+        }
+        const tType = String(ef.terrain || "energy").slice(0, 20);
+        const empties = [];
+        for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
+          if (b.terrain[r][c].type === "normal") empties.push([r, c]);
+        }
+        if (empties.length) {
+          const idx = Math.floor(runtimeState.rngPool.next("event") * empties.length);
+          const [tr, tc] = empties[idx];
+          b.terrain[tr][tc] = { type: tType };
+          outcome = { placedTerrain: tType, at: [tr, tc] };
+        }
       }
       debugTrace.push({ ruleId: rule.id, matched: true, effect: ef.type, outcome });
     }
     return { steps, debugTrace };
+  }
+
+  function debugARLTurn(doc, stepMetrics = {}) {
+    const V4 = V4Ref();
+    const check = validateARL(doc);
+    if (!check.valid) return { ok: false, errors: check.errors, trace: [] };
+    const rt = V4.createUniversalState({
+      mode: "arl_debug",
+      masterSeed: "ARL-DEBUG-STEP",
+      boards: [{ id: "main", rows: doc.board?.rows || 4, cols: doc.board?.cols || 4, grid: Array.from({ length: doc.board?.rows || 4 }, () => new Array(doc.board?.cols || 4).fill(0)) }],
+      resources: doc.resources || {},
+      extra: { flags: {}, skipNextSpawn: false },
+    });
+    rt.boards[0].grid[0][0] = 2;
+    rt.boards[0].grid[0][1] = 4;
+    const metrics = Object.assign({ turn: 1, score: 120, maxTile: 64, merges: 2, empties: 8, energy: rt.resources.energy, gained: 32 }, stepMetrics);
+    const triggers = ["on_move", "on_merge", "on_turn_end", "on_tile_forged"];
+    const trace = [];
+    for (const trig of triggers) {
+      const r = executeARLTrigger(doc, trig, rt, metrics);
+      for (const entry of r.debugTrace) trace.push(Object.assign({ trigger: trig }, entry));
+    }
+    return {
+      ok: true,
+      trace,
+      finalScore: rt.boards[0].score,
+      finalEnergy: rt.resources.energy,
+      flags: rt.extra.flags,
+    };
   }
 
   // =========================================================================
@@ -353,6 +398,7 @@
     });
 
     const scores = [];
+    const moveCounts = [];
     let reachableStates = 0, wins = 0, conservationViolations = 0, totalDebugSteps = 0;
 
     for (let t = 0; t < trials; t++) {
@@ -385,6 +431,8 @@
         const metrics = { turn: rt.turn, score: rt.boards[0].score, maxTile: mx, merges: mv.merges, empties: emp, energy: rt.resources.energy, gained: mv.gained };
         totalDebugSteps += executeARLTrigger(doc, "on_move", rt, metrics).steps;
         if (mv.merges > 0) totalDebugSteps += executeARLTrigger(doc, "on_merge", rt, metrics).steps;
+        if (mx >= 64 && mv.gained >= 64) totalDebugSteps += executeARLTrigger(doc, "on_tile_forged", rt, metrics).steps;
+        totalDebugSteps += executeARLTrigger(doc, "on_turn_end", rt, metrics).steps;
 
         if (!rt.extra.skipNextSpawn) {
           const empties = [];
@@ -402,9 +450,11 @@
         if (mx >= goalTarget) { wins++; break; }
       }
       scores.push(rt.boards[0].score);
+      moveCounts.push(rt.turn);
     }
 
     const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / trials);
+    const avgMoves = Math.round(moveCounts.reduce((a, b) => a + b, 0) / trials);
     const variance = scores.reduce((acc, s) => acc + (s - avgScore) ** 2, 0) / Math.max(1, trials);
     const cv = avgScore > 0 ? Number((Math.sqrt(variance) / avgScore).toFixed(2)) : 0;
 
@@ -415,6 +465,7 @@
       resourceBalanced: conservationViolations === 0,
       trials,
       avgScore,
+      avgMoves,
       winRatePct: Math.round((wins / trials) * 100),
       randomnessCV: cv,
       reachableBranchSamples: reachableStates,
@@ -438,6 +489,7 @@
     validateARL,
     compileGraphToARL,
     executeARLTrigger,
+    debugARLTurn,
     evaluateARLPlayability,
   };
 
