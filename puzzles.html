@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Puzzles & Endgame Foundry — 2048 Arena (puzzles.2048arena.app)</title>
+  <meta name="description" content="2048 Arena Puzzles: Procedural Puzzle Foundry with Exact BFS Solvers & D4 Deduplication, 20 Verified Curated Endgames & Daily Seeded Endgame Challenge." />
+  <link rel="canonical" href="https://puzzles.2048arena.app/" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/design_system.css?v=500" />
+  <link rel="stylesheet" href="/css/app.css?v=500" />
+  <link rel="stylesheet" href="/css/portal.css?v=500" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="puzzlesPortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
+  </div>
+
+  <script src="/js/core.js?v=500"></script>
+  <script src="/js/engine.js?v=500"></script>
+  <script src="/js/engine_v4.js?v=500"></script>
+  <script src="/js/puzzle_foundry.js?v=500"></script>
+  <script src="/js/training.js?v=500"></script>
+  <script src="/js/portal_nav.js?v=500"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const Core = window.Game2048Core;
+      const Pf = window.Game2048PuzzleFoundry;
+      const Tr = window.Game2048Training;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("puzzlesPortalMain");
+
+      let tab = new URLSearchParams(location.search).get("tab") || "foundry";
+      if (!["foundry", "endgames", "daily"].includes(tab)) tab = "foundry";
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      let puzzle = Pf.generateProceduralPuzzle("unique_first_move", "PZ-INIT");
+      let playGrid = puzzle.grid.map((r) => r.slice());
+      let playMoves = 0;
+
+      let dailyPuzzle = Pf.generateProceduralPuzzle("min_moves_goal", `DAILY-PZ-${todayStr}`);
+      let dailyGrid = dailyPuzzle.grid.map((r) => r.slice());
+      let dailyMoves = 0;
+
+      let egFilter = "all";
+
+      function renderPlayable(curPuzzle, curGrid, curMoves, onMove, onReset, headerExtraHtml = "", footerExtraHtml = "") {
+        const v = curPuzzle.verification || {};
+        const maxTile = Math.max(...curGrid.flat());
+        const solved = maxTile >= curPuzzle.goalTile;
+        const badge = v.verificationStatus === "exact_proof" ? "✓ EXACT PROOF" : "≈ STATISTICAL ESTIMATE";
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel" style="align-items:center;">
+            <div class="portal-panel-head" style="width:100%;">
+              <h2>🧩 ${esc(curPuzzle.title || (en() ? "Puzzle Foundry 4.0" : "残局工坊 4.0"))}</h2>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">${headerExtraHtml}<button class="btn-sec" id="pzReset" type="button" style="padding:4px 8px;font-size:11px;">↺ ${en() ? "Reset" : "重置"}</button></div>
+            </div>
+            ${P.renderGridHtml(curGrid, { maxW: 340 })}
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🎯 ${en() ? "Goal & Proof" : "目标与求解校验"}</h2><span class="ds-badge ${solved ? "ds-badge-ok" : ""}">${solved ? "✓ SOLVED" : badge}</span></div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Goal <strong>${curPuzzle.goalTile}</strong></span>
+              <span class="portal-kpi">Moves <strong>${curMoves}</strong></span>
+              <span class="portal-kpi">Optimal <strong>${v.optimalMoves ?? v.moves ?? "?"}</strong></span>
+              <span class="portal-kpi">Tier <strong>${esc(curPuzzle.difficulty?.tier || "Balanced")}</strong></span>
+            </div>
+            ${P.renderControlHintHtml()}
+            <div class="portal-controls-pad">
+              <span></span><button class="btn" type="button" data-pz-d="0">↑</button><span></span>
+              <button class="btn" type="button" data-pz-d="2">←</button><button class="btn" type="button" data-pz-d="1">↓</button><button class="btn" type="button" data-pz-d="3">→</button>
+            </div>
+            ${footerExtraHtml}
+            <div id="pzMsg" class="ds-notice">D4 Hash: <code>${esc(curPuzzle.canonicalHashD4)}</code> · Solver: ${esc(v.solver || "bfs")} · Basis: ${esc(curPuzzle.difficulty?.difficultyBasis || "algorithm_estimated")}</div>
+          </aside>
+        </div>`;
+
+        const gridEl = main.querySelector(".h4-grid");
+        if (gridEl) P.bindBoardSwipe(gridEl, onMove);
+        document.getElementById("pzReset").onclick = onReset;
+        main.querySelectorAll("[data-pz-d]").forEach((b) => { b.onclick = () => onMove(Number(b.getAttribute("data-pz-d"))); });
+      }
+
+      function renderFoundry() {
+        const hdr = `<select id="pfArch" class="theme-select" style="font-size:11.5px;padding:4px 7px;" aria-label="Archetype">
+          ${Pf.PUZZLE_ARCHETYPES.map((a) => `<option value="${a}" ${a === puzzle.archetype ? "selected" : ""}>${esc(a)}</option>`).join("")}
+        </select>
+        <button class="btn" id="pfGen" type="button" style="padding:4px 9px;font-size:11px;">⚙ ${en() ? "Generate" : "生成新残局"}</button>`;
+        const ftr = `<button class="btn-sec" id="pfPub" type="button" style="padding:6px 10px;font-size:11.5px;">🌐 ${en() ? "Publish to Foundry (D4 Dedup)" : "发布至残局库（D4 去重）"}</button>`;
+        renderPlayable(
+          puzzle,
+          playGrid,
+          playMoves,
+          (dir) => {
+            const mv = Core.moveMatrixPure(playGrid, dir, "normal");
+            if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
+          },
+          () => { playGrid = puzzle.grid.map((r) => r.slice()); playMoves = 0; render(); },
+          hdr,
+          ftr
+        );
+        document.getElementById("pfGen").onclick = () => {
+          puzzle = Pf.generateProceduralPuzzle(document.getElementById("pfArch").value, `PF-${Date.now().toString(36)}`);
+          playGrid = puzzle.grid.map((r) => r.slice());
+          playMoves = 0;
+          render();
+        };
+        document.getElementById("pfPub").onclick = async () => {
+          const r = await P.apiFetch("/api/v4/foundry/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ puzzle }) }).then((x) => x.json()).catch(() => null);
+          document.getElementById("pzMsg").textContent = r && r.ok ? `Published #${r.id} (D4 ${r.canonicalHashD4})` : (r?.error || (en() ? "Sign in on main portal to publish." : "请先在主站登录后再发布残局。"));
+        };
+      }
+
+      function renderDaily() {
+        const bestKey = `arena2048_daily_pz_best_${todayStr}`;
+        const best = localStorage.getItem(bestKey);
+        const solved = Math.max(...dailyGrid.flat()) >= dailyPuzzle.goalTile;
+        if (solved && (!best || dailyMoves < Number(best))) {
+          try { localStorage.setItem(bestKey, String(dailyMoves)); } catch {}
+        }
+        const shownBest = localStorage.getItem(bestKey);
+        const ftr = `<div class="ds-notice">📅 <strong>${esc(todayStr)}</strong> · ${en() ? "Global Daily Seed" : "全球统一今日残局种子"} · ${en() ? "Your Best" : "今日最佳"}: <strong>${shownBest ? `${shownBest} moves` : "--"}</strong></div>`;
+        renderPlayable(
+          Object.assign({}, dailyPuzzle, { title: en() ? `Daily Endgame (${todayStr})` : `每日残局挑战（${todayStr}）` }),
+          dailyGrid,
+          dailyMoves,
+          (dir) => {
+            const mv = Core.moveMatrixPure(dailyGrid, dir, "normal");
+            if (mv.moved) { dailyGrid = mv.grid; dailyMoves++; render(); }
+          },
+          () => { dailyGrid = dailyPuzzle.grid.map((r) => r.slice()); dailyMoves = 0; render(); },
+          "",
+          ftr
+        );
+      }
+
+      function renderEndgames() {
+        const all = Tr?.TIERED_ENDGAMES || Tr?.ENDGAME_PUZZLES || [];
+        const list = egFilter === "exact" ? all.filter((x) => x.deterministic)
+          : (egFilter === "stochastic" ? all.filter((x) => !x.deterministic) : all);
+        main.innerHTML = `<section class="portal-panel" style="flex:1;">
+          <div class="portal-panel-head">
+            <h2>♟ ${en() ? `Verified Endgame Library (${list.length}/${all.length})` : `精选残局题库（${list.length}/${all.length} 题）`}</h2>
+            <div style="display:flex;gap:4px;">
+              ${[["all", en() ? "All" : "全部"], ["exact", "BFS Exact"], ["stochastic", en() ? "Stochastic" : "随机出块"]].map(([id, lbl]) =>
+                `<button type="button" class="${egFilter === id ? "btn" : "btn-sec"}" data-eg-f="${id}" style="padding:4px 8px;font-size:11px;">${esc(lbl)}</button>`
+              ).join("")}
+            </div>
+          </div>
+          <div class="portal-card-grid">
+            ${list.map((eg) => `<div class="portal-mini-card">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                  <strong style="font-size:12px;">${esc(en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id))}</strong>
+                  <span class="ds-badge">${eg.deterministic ? "BFS" : "MC"}</span>
+                </div>
+                <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">🎯 ${eg.targetTile || eg.goalTile} · ${esc(eg.tier || "Standard")}</div>
+              </div>
+              <button class="btn" type="button" data-eg-play="${esc(eg.id)}" style="padding:5px 8px;font-size:11px;">▶ ${en() ? "Solve Now" : "立即挑战"}</button>
+            </div>`).join("")}
+          </div>
+        </section>`;
+        main.querySelectorAll("[data-eg-f]").forEach((b) => { b.onclick = () => { egFilter = b.getAttribute("data-eg-f"); render(); }; });
+        main.querySelectorAll("[data-eg-play]").forEach((btn) => {
+          btn.onclick = () => {
+            const eg = all.find((x) => x.id === btn.getAttribute("data-eg-play"));
+            const mat = eg && (eg.matrix || eg.board || eg.grid);
+            if (!eg || !Array.isArray(mat)) return;
+            puzzle = {
+              id: eg.id,
+              archetype: "curated_endgame",
+              title: en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id),
+              grid: mat.map((r) => r.slice()),
+              goalTile: eg.targetTile || eg.goalTile || 64,
+              maxMoves: eg.maxMoves || 10,
+              verification: { solved: true, verificationStatus: eg.deterministic ? "exact_proof" : "statistical_estimate", solver: eg.deterministic ? "bfs" : "mc", referenceSolution: eg.referenceSolution || [] },
+              difficulty: { tier: eg.tier || "Verified", difficultyBasis: "curated" },
+              canonicalHashD4: Pf.canonicalBoardHashD4(mat),
+            };
+            playGrid = puzzle.grid.map((r) => r.slice());
+            playMoves = 0;
+            tab = "foundry";
+            subCtl?.setTab("foundry");
+          };
+        });
+      }
+
+      function render() {
+        if (tab === "endgames") renderEndgames();
+        else if (tab === "daily") renderDaily();
+        else renderFoundry();
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (tab !== "foundry" && tab !== "daily") return;
+        if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        const map = { ArrowUp: 0, w: 0, W: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowRight: 3, d: 3, D: 3 };
+        if (!(e.key in map)) return;
+        e.preventDefault();
+        if (tab === "foundry") {
+          const mv = Core.moveMatrixPure(playGrid, map[e.key], "normal");
+          if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
+        } else {
+          const mv = Core.moveMatrixPure(dailyGrid, map[e.key], "normal");
+          if (mv.moved) { dailyGrid = mv.grid; dailyMoves++; render(); }
+        }
+      });
+
+      const subCtl = P.mountPortalShell({
+        active: "puzzles",
+        activeTab: tab,
+        tabs: [
+          { id: "foundry", zh: "🧩 程序化残局工坊", en: "🧩 Puzzle Foundry" },
+          { id: "endgames", zh: "♟ 20 精选验证残局", en: "♟ 20 Verified Endgames" },
+          { id: "daily", zh: "📅 每日残局挑战", en: "📅 Daily Endgame" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

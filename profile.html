@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Profile, Growth & Replay Studio — 2048 Arena (profile.2048arena.app)</title>
+  <meta name="description" content="2048 Arena Profile & Replay Studio: Score Trends, Tile Attainment Rates, 8-Dimension Explainable Skill Profile, Replay Inspector & Offline Sync Queue." />
+  <link rel="canonical" href="https://profile.2048arena.app/" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/design_system.css?v=500" />
+  <link rel="stylesheet" href="/css/app.css?v=500" />
+  <link rel="stylesheet" href="/css/portal.css?v=500" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="profilePortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
+  </div>
+
+  <script src="/js/core.js?v=500"></script>
+  <script src="/js/engine.js?v=500"></script>
+  <script src="/js/storage_idb.js?v=500"></script>
+  <script src="/js/offline_sync.js?v=500"></script>
+  <script src="/js/analytics_charts.js?v=500"></script>
+  <script src="/js/growth_v3.js?v=500"></script>
+  <script src="/js/replay_studio.js?v=500"></script>
+  <script src="/js/portal_nav.js?v=500"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const Store = window.Game2048Storage;
+      const An = window.Game2048Analytics;
+      const Gr = window.Game2048GrowthV3;
+      const Oq = window.Game2048OfflineSync;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("profilePortalMain");
+
+      let tab = new URLSearchParams(location.search).get("tab") || "stats";
+      if (!["stats", "growth", "replays", "sync"].includes(tab)) tab = "stats";
+      let cat = "all";
+
+      async function loadRuns() {
+        try {
+          if (Store && typeof Store.queryRunHistory === "function") {
+            const res = await Store.queryRunHistory({ page: 1, pageSize: 400 });
+            return res.items || [];
+          }
+        } catch {}
+        return [];
+      }
+
+      async function renderStats() {
+        const runs = await loadRuns();
+        const d = An ? An.computeFullDigest(runs, { category: cat }) : { totalGames: runs.length, bestScore: 0, avgScore: 0, medianScore: 0, maxTile: 2, scoreSeries: [], histogram: [], tileRates: [], abilityMetrics: null };
+        const ab = d.abilityMetrics;
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>📊 ${en() ? "Personal Data Center" : "个人数据中心"}</h2>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                ${["all", "manual", "ranked", "assist", "sandbox"].map((c) => `<button type="button" class="${cat === c ? "btn" : "btn-sec"}" data-pf-cat="${c}" style="padding:3px 7px;font-size:11px;">${esc(c)}</button>`).join("")}
+                <button class="btn-sec" id="pfCsv" type="button" style="padding:3px 8px;font-size:11px;">⬇ CSV</button>
+              </div>
+            </div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Games <strong>${d.totalGames}</strong></span>
+              <span class="portal-kpi">Best <strong>${d.bestScore}</strong></span>
+              <span class="portal-kpi">Avg / Med <strong>${d.avgScore} / ${d.medianScore}</strong></span>
+              <span class="portal-kpi">Max Tile <strong>${d.maxTile}</strong></span>
+            </div>
+            ${An ? `<div><strong style="font-size:12px;">${en() ? "Score Trend" : "得分趋势"}</strong>${An.renderTimeSeriesSvg(d.scoreSeries)}</div>
+            <div><strong style="font-size:12px;">${en() ? "Score Distribution" : "得分分布"}</strong>${An.renderHistogramSvg(d.histogram)}</div>` : ""}
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🎯 ${en() ? "Tile Attainment & Strategy Metrics" : "方块达成率与策略指标"}</h2></div>
+            ${An ? An.renderTileRatesHtml(d.tileRates) : ""}
+            ${ab ? `<div class="ds-notice">
+              <strong>${en() ? "Formula-Derived Metrics" : "公式化策略指标"}</strong><br/>
+              Corner Discipline: <strong>${ab.cornerDiscipline.value ?? "--"}%</strong> · Monotonicity: <strong>${ab.structureMono.value ?? "--"}%</strong><br/>
+              Merge Efficiency: <strong>${ab.mergeEfficiency.value ?? "--"}%</strong> · Consistency: <strong>${ab.consistency.value ?? "--"}%</strong> · Endurance: <strong>${ab.endurance.value}%</strong>
+            </div>` : `<div class="ds-empty">${en() ? "Play a few Classic games to populate personal trend charts & formula-derived metrics." : "完成几局经典对局后，这里会自动呈现个人得分趋势图与策略指标。"}</div>`}
+          </aside>
+        </div>`;
+        main.querySelectorAll("[data-pf-cat]").forEach((b) => { b.onclick = () => { cat = b.getAttribute("data-pf-cat"); render(); }; });
+        document.getElementById("pfCsv").onclick = () => {
+          if (!An) return;
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([An.exportRunsCsv(runs)], { type: "text/csv" }));
+          a.download = "2048-arena-history.csv";
+          a.click();
+        };
+      }
+
+      async function renderGrowth() {
+        const runs = await loadRuns();
+        const prof = Gr && typeof Gr.computeGrowthProfile === "function" ? Gr.computeGrowthProfile(runs) : null;
+        const lv = prof?.level ?? 1;
+        const xp = prof?.xp ?? 0;
+        const badges = prof?.milestones || [];
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>📈 ${en() ? "Growth Profile & Milestones" : "成长等级与里程碑"}</h2>
+              <span class="ds-badge">Lv.${lv} · ${xp} XP</span>
+            </div>
+            <div class="ds-notice">${en() ? "Fairness Guarantee: Player Growth XP & cosmetic milestones are strictly isolated from Ranked Glicko-2 rating." : "公平原则：成长等级与外观里程碑与排位 Glicko-2 等级分完全隔离，不提供任何数值加成。"}</div>
+            <div class="portal-card-grid">
+              ${badges.length ? badges.map((m) => `<div class="portal-mini-card">
+                <strong>${m.unlocked ? "🏆" : "🔒"} ${esc(en() ? (m.titleEn || m.id) : (m.titleZh || m.titleEn || m.id))}</strong>
+                <span style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? (m.descEn || "") : (m.descZh || m.descEn || ""))}</span>
+              </div>`).join("") : `<div class="ds-empty">${en() ? "Complete Classic, Expedition or Puzzle runs to unlock milestones." : "完成经典、远征或残局对局即可解锁成长里程碑。"}</div>`}
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🧭 ${en() ? "Quick Portal Shortcuts" : "关联子门户"}</h2></div>
+            <a class="btn" href="${esc(P.portalUrl("home", "launch=normal"))}" style="text-align:center;text-decoration:none;">▶ ${en() ? "Play Classic 2048" : "开始经典 2048"}</a>
+            <a class="btn-sec" href="${esc(P.portalUrl("arena"))}" style="text-align:center;text-decoration:none;">🏆 ${en() ? "Ranked Arena & Seasons" : "竞技场与排位赛季"}</a>
+            <a class="btn-sec" href="${esc(P.portalUrl("puzzles"))}" style="text-align:center;text-decoration:none;">🧩 ${en() ? "Endgame Puzzles" : "残局解谜工坊"}</a>
+          </aside>
+        </div>`;
+      }
+
+      async function renderReplays() {
+        const runs = await loadRuns();
+        main.innerHTML = `<section class="portal-panel" style="flex:1;">
+          <div class="portal-panel-head">
+            <h2>🔬 ${en() ? `Recent Run History & Replays (${runs.length})` : `历史对局与回放记录（${runs.length} 局）`}</h2>
+            <button class="btn-sec" id="rpExpJson" type="button" style="padding:4px 9px;font-size:11px;">⬇ JSON</button>
+          </div>
+          ${runs.length ? `<table class="portal-table">
+            <thead><tr><th>Mode</th><th>Score</th><th>Max Tile</th><th>Moves</th><th>Seed</th></tr></thead>
+            <tbody>${runs.slice(0, 30).map((r) => `<tr>
+              <td><strong>${esc(r.mode || r.gameMode || "classic")}</strong></td>
+              <td>${r.score || 0}</td>
+              <td>${r.maxTile || 2}</td>
+              <td>${r.moves || 0}</td>
+              <td><code>${esc(r.seed || "-")}</code></td>
+            </tr>`).join("")}</tbody>
+          </table>` : `<div class="ds-empty">${en() ? "No local run history yet. Finish a game on Classic or any Studio to see your replay archive here." : "暂无历史对局记录，在经典模式或任意子门户完成对局后将自动归档至此。"}</div>`}
+        </section>`;
+        document.getElementById("rpExpJson").onclick = () => {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(runs, null, 2)], { type: "application/json" }));
+          a.download = "2048-arena-runs.json";
+          a.click();
+        };
+      }
+
+      async function renderSync() {
+        const items = Oq && typeof Oq.listQueue === "function" ? await Oq.listQueue() : [];
+        const who = await P.apiFetch("/api/auth/whoami").then((r) => r.json()).catch(() => null);
+        main.innerHTML = `<div class="portal-split">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>☁ ${en() ? "Account & Offline Sync Queue" : "账号状态与离线同步队列"}</h2>
+              <button class="btn" id="syFlush" type="button" style="padding:4px 10px;font-size:11px;">↻ ${en() ? "Sync Now" : "立即同步"}</button>
+            </div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">Account <strong>${who && who.signedIn ? esc(who.name) : (en() ? "Guest (Local)" : "游客（本地保存）")}</strong></span>
+              <span class="portal-kpi">Queued <strong>${items.length}</strong></span>
+            </div>
+            ${items.length ? items.map((it) => `<div class="ds-notice"><code>${esc(it.endpoint)}</code> · attempts=${it.attempts}</div>`).join("") : `<div class="ds-notice">${en() ? "All local progress and preferences are synced cleanly." : "所有本地存档与偏好均已同步完毕。"}</div>`}
+            <div id="syMsg" class="share-tip" style="text-align:left;"></div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>🔒 ${en() ? "Account Management" : "账号与隐私管理"}</h2></div>
+            <a class="btn" href="${esc(P.portalUrl("home", "login=1"))}" style="text-align:center;text-decoration:none;">👤 ${en() ? "Sign In / Switch Account" : "登录 / 切换账号"}</a>
+            <button class="btn-sec" id="sySettings" type="button">⚙ ${en() ? "Open Privacy & Display Settings" : "打开设置与隐私选项"}</button>
+          </aside>
+        </div>`;
+        document.getElementById("syFlush").onclick = async () => {
+          if (!Oq) return;
+          const r = await Oq.flushQueue((u, opt) => P.apiFetch(u, opt));
+          document.getElementById("syMsg").textContent = `Synced ${r.flushed}, remaining ${r.remaining}.`;
+          renderSync();
+        };
+        document.getElementById("sySettings").onclick = () => P.openPortalSettings();
+      }
+
+      function render() {
+        if (tab === "growth") renderGrowth();
+        else if (tab === "replays") renderReplays();
+        else if (tab === "sync") renderSync();
+        else renderStats();
+      }
+
+      P.mountPortalShell({
+        active: "profile",
+        activeTab: tab,
+        tabs: [
+          { id: "stats", zh: "📊 数据中心", en: "📊 Data Center" },
+          { id: "growth", zh: "📈 成长与里程碑", en: "📈 Growth & Milestones" },
+          { id: "replays", zh: "🔬 历史与回放", en: "🔬 History & Replays" },
+          { id: "sync", zh: "☁ 账号与同步", en: "☁ Account & Sync" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

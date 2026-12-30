@@ -7374,3 +7374,190 @@ html[data-show-dpad="1"] .classic-dpad-wrap {
   gap: 8px;
   padding-top: 8px;
 }
+
+/* =====================================================================
+ * v5.0 MINIMAL HOME — ULTRA-CLEAN FOCUSED LAUNCHER + 8 SUB-PORTALS
+ * ===================================================================== */
+body.minimal-home #homeView #homeModuleNav,
+body.minimal-home #homeView .home-module-nav.evo-nav-6 {
+  display: none !important;
+}
+body.minimal-home #homeView.active {
+  justify-content: flex-start;
+  gap: 14px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+}
+body.minimal-home #modPaneHome {
+  flex: 1 1 auto;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+.minimal-home-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  margin: auto 0;
+}
+.minimal-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.minimal-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 220px;
+  padding: 12px 26px;
+  font-size: 16px;
+  font-weight: 800;
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(122, 102, 84, 0.24);
+}
+.minimal-cta-sec {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 14px;
+}
+.minimal-portal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.minimal-portal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.minimal-portal-count {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.minimal-portal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.minimal-portal-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  text-decoration: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.minimal-portal-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--btn-bg);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.07);
+}
+.minimal-portal-tile:focus-visible {
+  outline: 2.5px solid var(--focus-ring, #d97706);
+  outline-offset: 2px;
+}
+.minimal-portal-ico {
+  font-size: 22px;
+  line-height: 1;
+}
+.minimal-portal-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.minimal-portal-copy strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.minimal-portal-copy small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.minimal-portal-host {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--arena-gold, #b45309);
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 959px) {
+  body.minimal-home #homeView.active {
+    gap: 10px !important;
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.minimal-home #modPaneHome {
+    justify-content: flex-start !important;
+    padding-top: 4px;
+  }
+  .minimal-home-shell {
+    gap: 12px;
+    margin: 0;
+  }
+  .minimal-cta-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 7px;
+  }
+  .minimal-cta-primary,
+  .minimal-cta-sec {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 10px;
+    font-size: 13.5px;
+    border-radius: 12px;
+  }
+  .minimal-portal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .minimal-portal-tile {
+    padding: 9px 10px;
+    gap: 3px;
+    border-radius: 12px;
+  }
+  .minimal-portal-ico {
+    font-size: 18px;
+  }
+  .minimal-portal-copy strong {
+    font-size: 13px;
+  }
+  .minimal-portal-copy small {
+    font-size: 10.5px;
+  }
+  .minimal-portal-host {
+    display: none;
+  }
+}

@@ -11,6 +11,16 @@
     <priority>0.95</priority>
   </url>
   <url>
+    <loc>https://expedition.2048arena.app/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://puzzles.2048arena.app/</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
     <loc>https://arena.2048arena.app/</loc>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
@@ -29,6 +39,11 @@
     <loc>https://academy.2048arena.app/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://profile.2048arena.app/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://2048arena.app/embed</loc>

@@ -77,11 +77,14 @@ APP_BUILD_LABEL = f"{APP_VERSION} (Build {APP_VERSION_CODE})"
 APP_PRIMARY_ORIGIN = f"https://{_VER.get('domain', '2048arena.app')}"
 SUBDOMAIN_PAGE_MAP = {
     "play.2048arena.app": "play.html",
+    "expedition.2048arena.app": "expedition.html",
+    "puzzles.2048arena.app": "puzzles.html",
     "arena.2048arena.app": "arena.html",
     "academy.2048arena.app": "academy.html",
     "lab.2048arena.app": "lab.html",
     "workshop.2048arena.app": "workshop.html",
     "create.2048arena.app": "workshop.html",
+    "profile.2048arena.app": "profile.html",
 }
 CLEAN_PATH_PAGE_MAP = {
     "/play": "play.html",
@@ -89,7 +92,10 @@ CLEAN_PATH_PAGE_MAP = {
     "/nexus": "play.html",
     "/tactics": "play.html",
     "/worlds": "play.html",
-    "/expedition": "play.html",
+    "/expedition": "expedition.html",
+    "/expedition.html": "expedition.html",
+    "/puzzles": "puzzles.html",
+    "/puzzles.html": "puzzles.html",
     "/arena": "arena.html",
     "/arena.html": "arena.html",
     "/academy": "academy.html",
@@ -99,17 +105,22 @@ CLEAN_PATH_PAGE_MAP = {
     "/workshop": "workshop.html",
     "/workshop.html": "workshop.html",
     "/create": "workshop.html",
+    "/profile": "profile.html",
+    "/profile.html": "profile.html",
 }
 TRUSTED_WEB_HOSTS = {
     "2048arena.app",
     "www.2048arena.app",
     "2048.terrier-adder.ts.net",
     "play.2048arena.app",
+    "expedition.2048arena.app",
+    "puzzles.2048arena.app",
     "arena.2048arena.app",
     "academy.2048arena.app",
     "lab.2048arena.app",
     "workshop.2048arena.app",
     "create.2048arena.app",
+    "profile.2048arena.app",
 }
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000

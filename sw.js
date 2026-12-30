@@ -2,10 +2,13 @@ const CACHE_NAME = "game2048-static-v5.0.0-b500";
 const STATIC_ASSETS = [
   "/",
   "/play",
+  "/expedition",
+  "/puzzles",
   "/arena",
   "/academy",
   "/lab",
   "/workshop",
+  "/profile",
   "/css/design_system.css",
   "/css/app.css",
   "/css/portal.css",

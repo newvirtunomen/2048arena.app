@@ -98,7 +98,14 @@
     homeView.insertBefore(paneAcademy, paneLab);
     homeView.insertBefore(paneWorkshop, paneMe || null);
 
-    // Replace legacy nav with clean 5-tab Architecture aligned with the 4 Pillars + Home
+    // In multi-portal mode (default), Home uses an ultra-clean minimal landing layout without duplicate nav tabs
+    const Portal = root.Game2048Portal;
+    const minimalLanding = !(Portal && typeof Portal.isSpaFallbackMode === "function" && Portal.isSpaFallbackMode());
+    if (minimalLanding && typeof document !== "undefined" && document.body) {
+      document.body.classList.add("minimal-home");
+    }
+
+    // Keep legacy nav cleanly wired for ?spa=1 fallback mode
     nav.classList.add("evo-nav-6", "evo-nav-5");
     nav.innerHTML = `
       <button class="home-mod-tab active" type="button" role="tab" aria-selected="true" data-evo-mod="home">
@@ -195,109 +202,55 @@
   async function renderHomePane() {
     const pane = document.getElementById("modPaneHome");
     if (!pane) return;
-    const hist = Store() ? (await Store().queryRunHistory({ page: 1, pageSize: 40 })).items : [];
-    const recs = Reg() ? Reg().recommendModesForPlayer(hist, Reg().getRecentModes()) : [];
-    const recentIds = Reg() ? Reg().getRecentModes().slice(0, 4) : [];
-    const campStars = root.Game2048Campaign ? root.Game2048Campaign.getTotalStars() : 0;
-    const guideSeen = localStorage.getItem(GUIDE_SEEN_KEY) === "1";
+    const Portal = root.Game2048Portal;
+    const subPortals = (Portal && Array.isArray(Portal.SUB_PORTALS)) ? Portal.SUB_PORTALS : [];
+    const lang = (Portal && typeof Portal.getLang === "function") ? Portal.getLang() : (isEn() ? "en" : "zh");
+    const enUi = isEn();
+    const hasContinue = Boolean(document.getElementById("homeContinueBtn") && getComputedStyle(document.getElementById("homeContinueBtn")).display !== "none");
 
     pane.innerHTML = `
-      <div class="evo-home-grid">
-        <div class="evo-card evo-card-hero">
-          <div class="evo-card-head">
-            <div style="min-width:0;">
-              <div class="evo-card-title" data-i18n="evo_home_quick_title">${esc(T("evo_home_quick_title", "Jump Right In"))}</div>
-              <div class="evo-card-sub evo-hide-sm" data-i18n="evo_home_quick_sub">${esc(T("evo_home_quick_sub", "Zero-lag Classic, Daily Seed, Campaign & Async Duels"))}</div>
-            </div>
-            <span class="lb-mode-tag" id="evoHomeTierPill">Glicko-2 · 8-Tier</span>
-          </div>
-          <div class="evo-quick-grid">
-            <button class="btn" id="evoHomePlayClassic" type="button">▶ <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span></button>
-            <button class="btn-sec" id="evoHomeDailyBtn" type="button">📅 <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span></button>
-            <button class="btn-sec" id="evoHomeCampaignBtn" type="button">🗺️ <span data-i18n="evo_btn_campaign">${esc(T("evo_btn_campaign", "Campaign"))}</span> (${campStars}★)</button>
-            <button class="btn-sec" id="evoHomeRushBtn" type="button">⚡ <span data-i18n="evo_btn_rush">${esc(T("evo_btn_rush", "Puzzle Rush"))}</span></button>
-          </div>
+      <div class="minimal-home-shell">
+        <div class="minimal-cta-row">
+          <button class="btn minimal-cta-primary" id="evoHomePlayClassic" type="button">
+            <span>▶</span>
+            <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
+          </button>
+          <button class="btn-sec minimal-cta-sec" id="evoHomeDailyBtn" type="button">
+            <span>📅</span>
+            <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
+          </button>
+          ${hasContinue ? `<button class="btn-sec minimal-cta-sec" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续对局"}</button>` : ""}
         </div>
 
-        <div class="evo-card evo-card-recs">
-          <div class="evo-card-head">
-            <strong class="evo-card-title" data-i18n="evo_home_recs_title">${esc(T("evo_home_recs_title", "Recommended For You"))}</strong>
-            <div style="display:flex;gap:5px;align-items:center;">
-              ${recentIds.length ? `<div class="evo-recent-inline evo-hide-sm">${recentIds.slice(0, 3).map((id) => {
-                const m = Reg() && Reg().getModeById(id);
-                return m ? `<button class="btn-sec evo-mini-chip" type="button" data-evo-launch="${esc(m.id)}">${esc(isEn() ? m.titleEn : m.titleZh)}</button>` : "";
-              }).join("")}</div>` : ""}
-              <button class="btn-sec evo-mini-chip" id="evoHomeExploreAllBtn" type="button" data-i18n="evo_btn_all_modes">${esc(T("evo_btn_all_modes", "All 30+ Modes →"))}</button>
-            </div>
+        <div class="minimal-portal-section">
+          <div class="minimal-portal-head">
+            <span>${enUi ? "Sub-Portals" : "独立子门户"}</span>
+            <span class="minimal-portal-count">${subPortals.length} ${enUi ? "Dedicated Apps" : "大专区"}</span>
           </div>
-          <div class="evo-recs-grid">
-            ${recs.slice(0, 3).map((r) => `
-              <button class="evo-rec-item" type="button" data-evo-launch="${esc(r.mode.id)}">
-                <div style="min-width:0;text-align:left;">
-                  <div class="evo-rec-title">${esc(isEn() ? r.mode.titleEn : r.mode.titleZh)}</div>
-                  <div class="evo-rec-desc evo-hide-sm">${esc(isEn() ? r.reasonEn : r.reasonZh)}</div>
-                </div>
-                <span class="evo-rec-go" aria-hidden="true">▶</span>
-              </button>
-            `).join("")}
+          <div class="minimal-portal-grid" id="minimalPortalGrid">
+            ${subPortals.map((sp) => {
+              const title = sp[lang] || (enUi ? sp.en : sp.zh);
+              const desc = enUi ? sp.subEn : sp.subZh;
+              const href = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl(sp.id) : `/${sp.id}`;
+              const hostHint = `${sp.sub}.${Portal?.PROD_ROOT || "2048arena.app"}`;
+              return `<a class="minimal-portal-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
+                <span class="minimal-portal-ico" aria-hidden="true">${sp.icon}</span>
+                <span class="minimal-portal-copy">
+                  <strong>${esc(title)}</strong>
+                  <small>${esc(desc)}</small>
+                </span>
+                <span class="minimal-portal-host" aria-hidden="true">${esc(hostHint)}</span>
+              </a>`;
+            }).join("")}
           </div>
-        </div>
-
-        <div class="evo-card evo-card-season">
-          <div class="evo-card-head">
-            <strong class="evo-card-title" data-i18n="evo_home_season_title">${esc(T("evo_home_season_title", "Season & Async Invites"))}</strong>
-            <div style="display:flex;gap:5px;align-items:center;">
-              ${!guideSeen ? `<button class="btn-sec evo-mini-chip" id="evoToggleGuideBtn" type="button">❔ <span data-i18n="evo_guide_title">${esc(T("evo_guide_title", "Quick Guide"))}</span></button>` : ""}
-              <button class="btn-sec evo-mini-chip" id="evoHomeOpenArenaBtn" type="button" data-i18n="evo_nav_arena">${esc(T("evo_nav_arena", "Arena"))}</button>
-            </div>
-          </div>
-          <div id="evoHomeAsyncSummary" class="evo-card-sub evo-clamp-1" data-i18n="evo_home_async_hint">${esc(T("evo_home_async_hint", "Play Daily Cup, challenge friends with non-spoiling Ghost Replays, or climb Bronze→Legend."))}</div>
-          ${!guideSeen ? `
-          <div class="evo-guide-drawer" id="evoOnboardingCard" style="display:none;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:11.5px;" data-i18n="evo_guide_title">${esc(T("evo_guide_title", "Quick Interactive Guide"))}</strong>
-              <button class="btn-sec" id="evoDismissGuideBtn" type="button" style="padding:1px 6px;font-size:10.5px;">×</button>
-            </div>
-            <ol style="margin:4px 0 0 16px;font-size:11px;color:var(--text-muted);line-height:1.4;">
-              <li data-i18n="evo_guide_s1">${esc(T("evo_guide_s1", "Keep your highest tile anchored in one corner and build a descending snake."))}</li>
-              <li data-i18n="evo_guide_s2">${esc(T("evo_guide_s2", "Use Academy for 12 interactive lessons, 20 verified endgames & Puzzle Rush."))}</li>
-              <li data-i18n="evo_guide_s3">${esc(T("evo_guide_s3", "Use AI Coach in Free Practice or test 120k N-Tuple & WASM solvers in Lab."))}</li>
-            </ol>
-          </div>` : ""}
         </div>
       </div>
     `;
 
     document.getElementById("evoHomePlayClassic").onclick = () => launchModeById("normal");
     document.getElementById("evoHomeDailyBtn").onclick = () => launchModeById("daily");
-    document.getElementById("evoHomeCampaignBtn").onclick = () => {
-      const Portal = root.Game2048Portal;
-      if (Portal && !Portal.isSpaFallbackMode()) Portal.navigatePortal("academy", "tab=campaign");
-      else openCampaignModal();
-    };
-    document.getElementById("evoHomeRushBtn").onclick = () => openPuzzleRushModal();
-    document.getElementById("evoHomeExploreAllBtn").onclick = () => {
-      const Portal = root.Game2048Portal;
-      if (Portal && !Portal.isSpaFallbackMode()) Portal.navigatePortal("play", "studio=catalog");
-      else root.Game2048EvolutionSwitch?.("play");
-    };
-    document.getElementById("evoHomeOpenArenaBtn").onclick = () => {
-      const Portal = root.Game2048Portal;
-      if (Portal && !Portal.isSpaFallbackMode()) Portal.navigatePortal("arena");
-      else root.Game2048EvolutionSwitch?.("arena");
-    };
-    const togGuide = document.getElementById("evoToggleGuideBtn");
-    if (togGuide) {
-      togGuide.onclick = () => {
-        const box = document.getElementById("evoOnboardingCard");
-        if (box) box.style.display = box.style.display === "none" ? "block" : "none";
-      };
-    }
-    const dis = document.getElementById("evoDismissGuideBtn");
-    if (dis) dis.onclick = () => { localStorage.setItem(GUIDE_SEEN_KEY, "1"); document.getElementById("evoOnboardingCard")?.remove(); document.getElementById("evoToggleGuideBtn")?.remove(); };
-    pane.querySelectorAll("[data-evo-launch]").forEach((btn) => {
-      btn.onclick = () => launchModeById(btn.getAttribute("data-evo-launch"));
-    });
+    const resBtn = document.getElementById("evoHomeResumeBtn");
+    if (resBtn) resBtn.onclick = () => document.getElementById("homeContinueBtn")?.click();
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
       try { window.dispatchEvent(new CustomEvent("arena:moduleRendered", { detail: { modId: "home" } })); } catch {}
     }

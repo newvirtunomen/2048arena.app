@@ -139,30 +139,48 @@ async function main() {
     assert.equal(homeMetrics.viewportHasNoScaleLock, true, "Home must not block pinch zoom!");
     await snap("v500_home_desktop.png");
 
-    // 1b. Consolidated Home Topbar + Unified Settings Menu + Swipe Default / Optional D-Pad on Classic!
+    // 1b. Ultra-Clean Minimal Home + 8 Sub-Portal Tiles + Unified Settings Menu + Swipe Default / Optional D-Pad on Classic!
     const homeUx = await evalJs(`(() => {
       const topBtns = document.querySelectorAll("#homeView .home-account-bar > div > button, #homeView .home-account-bar > div > select").length;
       const noHeroQuick = !document.getElementById("ecoHomeQuickBar");
       const noDupM3 = !document.getElementById("m3HomeFlagshipCard");
-      const navCount = document.querySelectorAll("#homeModuleNav .home-mod-tab").length;
+      const noH4Card = !document.getElementById("h4HomeCard");
+      const navHidden = getComputedStyle(document.getElementById("homeModuleNav")).display === "none";
+      const portalTiles = document.querySelectorAll("#minimalPortalGrid .minimal-portal-tile").length;
       // Open Unified Settings Modal from Home topbar
       document.getElementById("homeSettingsBtn")?.click();
       const modalOpen = document.getElementById("skinModal")?.classList.contains("open");
       const defaultDpadOff = document.documentElement.dataset.showDpad === "0" && !document.getElementById("classicDpadToggle")?.checked;
       const hasLangInSettings = !!document.querySelector("#skinModal #langToggleBtn");
       const hasThemeInSettings = !!document.querySelector("#skinModal #themeSelect");
-      return { topBtns, noHeroQuick, noDupM3, navCount, modalOpen, defaultDpadOff, hasLangInSettings, hasThemeInSettings };
+      return { topBtns, noHeroQuick, noDupM3, noH4Card, navHidden, portalTiles, modalOpen, defaultDpadOff, hasLangInSettings, hasThemeInSettings };
     })()`);
     assert.equal(homeUx.topBtns, 2, `Home topbar right should be consolidated to 2 buttons, got ${homeUx.topBtns}`);
     assert.equal(homeUx.noHeroQuick, true, "Duplicate hero shortcut bar must be merged away");
     assert.equal(homeUx.noDupM3, true, "Duplicate Expedition 3.0 card on Home must be merged away");
-    assert.equal(homeUx.navCount, 5, `Home nav should be consolidated to 5 tabs, got ${homeUx.navCount}`);
+    assert.equal(homeUx.noH4Card, true, "Stacked Strategic Horizons card must not clutter minimal Home");
+    assert.equal(homeUx.navHidden, true, "Duplicate Home nav bar must be hidden on minimal Home");
+    assert.equal(homeUx.portalTiles, 8, `Minimal Home should display 8 sub-portal tiles, got ${homeUx.portalTiles}`);
     assert.equal(homeUx.modalOpen, true, "Home Settings button must open Unified Settings Modal");
     assert.equal(homeUx.defaultDpadOff, true, "On-screen D-Pad must be OFF by default");
     assert.equal(homeUx.hasLangInSettings && homeUx.hasThemeInSettings, true, "Language & Theme must be inside Unified Settings Modal");
     await snap("v501_settings_modal.png");
 
-    // Enter Classic Game View and verify Swipe Default vs Optional D-Pad Toggle
+    // 1c. Minimal Home Mobile (390x844) — Verify Zero Scroll & Clean 2x4 Sub-Portal Grid!
+    await goto("/", 390, 844, true);
+    const homeMob = await evalJs(`(() => ({
+      portalTiles: document.querySelectorAll("#minimalPortalGrid .minimal-portal-tile").length,
+      navHidden: getComputedStyle(document.getElementById("homeModuleNav")).display === "none",
+      scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      scrollX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+    }))()`);
+    assert.equal(homeMob.portalTiles, 8);
+    assert.equal(homeMob.navHidden, true);
+    assert.equal(homeMob.scrollX, 0);
+    await snap("v502_home_minimal_mobile.png");
+
+    // Return to Desktop Home -> Classic Game View to verify Swipe Default vs Optional D-Pad Toggle
+    await goto("/", 1280, 720, false);
     const gameUx = await evalJs(`(() => {
       document.getElementById("skinModal")?.classList.remove("open");
       document.getElementById("evoHomePlayClassic")?.click();
@@ -295,7 +313,7 @@ async function main() {
       };
     })()`);
     assert.equal(mobRes.pillars, 4);
-    assert.equal(mobRes.topRightCount, 2, "Portal topbar right should have only Account + Settings");
+    assert.equal(mobRes.topRightCount, 3, "Portal topbar right should have Portals Switcher + Account + Settings");
     assert.equal(mobRes.dpadHiddenByDefault, true, "Portal D-Pad must be hidden by default");
     assert.equal(mobRes.hintVisibleByDefault, true, "Swipe hint must show when D-Pad is off");
     assert.equal(mobRes.noPanelOverlap, true, "Mobile panels must NOT overlap!");
@@ -328,6 +346,55 @@ async function main() {
     // Restore swipe default before finishing
     await evalJs(`window.Game2048Portal?.savePrefs({ showDpad: false });`);
 
+    // 7. NEW SUB-PORTALS: /expedition, /puzzles, /profile + Portal Switcher!
+    await goto("/expedition", 1280, 720, false);
+    const expRes = await evalJs(`(() => {
+      document.querySelector("[data-e4-n]")?.click();
+      const padHidden = getComputedStyle(document.querySelector(".portal-controls-pad")).display === "none";
+      const grid = document.querySelector(".h4-grid");
+      grid?.dispatchEvent(new PointerEvent("pointerdown", { clientX: 220, clientY: 220, button: 0, pointerType: "mouse", bubbles: true }));
+      grid?.dispatchEvent(new PointerEvent("pointerup", { clientX: 110, clientY: 220, button: 0, pointerType: "mouse", bubbles: true }));
+      document.getElementById("portalSwitcherBtn")?.click();
+      const switcherOpen = document.getElementById("portalSwitcherPop")?.classList.contains("open");
+      const switcherCount = document.querySelectorAll(".portal-sw-item").length;
+      document.getElementById("portalSwitcherBtn")?.click();
+      return { padHidden, moved: document.body.innerText.includes("Moves 1/"), switcherOpen, switcherCount, scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight) };
+    })()`);
+    assert.equal(expRes.padHidden, true, "Expedition D-Pad must be hidden by default");
+    assert.equal(expRes.switcherOpen, true, "Portal switcher popover must open");
+    assert.equal(expRes.switcherCount, 9, `Portal switcher must list all 9 portals, got ${expRes.switcherCount}`);
+    await snap("v502_expedition_desktop.png");
+
+    await goto("/puzzles", 1280, 720, false);
+    const pzRes = await evalJs(`(() => {
+      const padHidden = getComputedStyle(document.querySelector(".portal-controls-pad")).display === "none";
+      document.querySelector('[data-sub-tab="endgames"]')?.click();
+      const egCount = document.querySelectorAll("[data-eg-play]").length;
+      document.querySelector('[data-sub-tab="daily"]')?.click();
+      const hasDailyBoard = !!document.querySelector(".h4-grid");
+      return { padHidden, egCount, hasDailyBoard, scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight) };
+    })()`);
+    assert.equal(pzRes.padHidden, true);
+    assert.ok(pzRes.egCount >= 10, `Expected >=10 endgames on /puzzles, got ${pzRes.egCount}`);
+    assert.equal(pzRes.hasDailyBoard, true);
+    await snap("v502_puzzles_desktop.png");
+
+    await goto("/profile", 1280, 720, false);
+    const profRes = await evalJs(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(120);
+      const hasStats = document.body.innerText.includes("Best") || document.body.innerText.includes("个人数据中心");
+      document.querySelector('[data-sub-tab="growth"]')?.click();
+      await wait(120);
+      const hasGrowth = document.body.innerText.includes("Lv.");
+      document.querySelector('[data-sub-tab="replays"]')?.click();
+      await wait(120);
+      const hasReplays = document.body.innerText.includes("JSON");
+      return { hasStats, hasGrowth, hasReplays, scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight) };
+    })()`);
+    assert.equal(profRes.hasStats && profRes.hasGrowth && profRes.hasReplays, true, `Profile sub-portal tabs must render cleanly: ${JSON.stringify(profRes)}`);
+    await snap("v502_profile_desktop.png");
+
     assert.equal(jsErrors.length, 0, `JS runtime errors encountered: ${JSON.stringify(jsErrors)}`);
     assert.equal(netErrors.length, 0, `Network errors encountered: ${JSON.stringify(netErrors)}`);
 
@@ -336,6 +403,7 @@ async function main() {
       browser: "Headless Chrome (Windows loopback)",
       homeMetrics,
       homeUx,
+      homeMob,
       gameUx,
       createRes,
       labRes,
@@ -343,6 +411,9 @@ async function main() {
       arenaRes,
       mobRes,
       mobSwipeRes,
+      expRes,
+      pzRes,
+      profRes,
       jsErrors: jsErrors.length,
       netErrors: netErrors.length,
     };

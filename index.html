@@ -1205,7 +1205,10 @@
         <div class="uset-section">
           <div class="uset-section-title">🧭 快捷功能菜单</div>
           <div class="uset-btn-grid">
+            <a class="btn-sec" id="usetExpeditionLink" href="/expedition" style="text-decoration:none;text-align:center;">🧭 肉鸽远征</a>
+            <a class="btn-sec" id="usetPuzzlesLink" href="/puzzles" style="text-decoration:none;text-align:center;">🧩 残局解谜</a>
             <a class="btn-sec" id="usetAcademyLink" href="/academy" style="text-decoration:none;text-align:center;">🎓 策略学院</a>
+            <a class="btn-sec" id="usetProfileLink" href="/profile" style="text-decoration:none;text-align:center;">📈 档案回放</a>
             <button class="btn-sec" id="homeStatsBtn" type="button">📊 <span data-i18n="dockStats">统计</span></button>
             <button class="btn-sec" id="homeSaveBtn" type="button">💾 <span data-i18n="dockSave">存档</span></button>
             <button class="btn-sec" id="homeReplayBtn" type="button">🎬 回放库</button>
@@ -3038,11 +3041,21 @@
           const dpadEl = document.getElementById("classicDpadToggle");
           const rmEl = document.getElementById("reducedMotionToggle");
           const aoEl = document.getElementById("homeAnalyticsOptOutToggle");
-          const acLink = document.getElementById("usetAcademyLink");
           if (dpadEl) dpadEl.checked = Boolean(pr.showDpad);
           if (rmEl) rmEl.checked = Boolean(pr.reducedMotion);
           if (aoEl) aoEl.checked = Boolean(pr.analyticsOptOut);
-          if (acLink && typeof P.portalUrl === "function") acLink.href = P.portalUrl("academy");
+          if (typeof P.portalUrl === "function") {
+            const portalLinks = {
+              usetExpeditionLink: "expedition",
+              usetPuzzlesLink: "puzzles",
+              usetAcademyLink: "academy",
+              usetProfileLink: "profile",
+            };
+            Object.entries(portalLinks).forEach(([elId, pid]) => {
+              const lk = document.getElementById(elId);
+              if (lk) lk.href = P.portalUrl(pid);
+            });
+          }
         }
         elSkinModal.classList.add("open");
       }

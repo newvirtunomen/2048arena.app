@@ -483,10 +483,12 @@
           <div class="portal-card-grid">
             ${modes.map((m) => {
               const targetUrl = m.launch === "horizons:foundry" || m.launch === "horizons:puzzle_foundry"
-                ? P.portalUrl("academy")
-                : (m.launch && m.launch.startsWith("horizons:")
-                  ? P.portalUrl("play", `studio=${m.launch.split(":")[1] === "dynamic_worlds" ? "worlds" : (m.launch.split(":")[1] === "expedition_v4" ? "expedition" : m.launch.split(":")[1])}`)
-                  : P.portalUrl("home", `launch=${encodeURIComponent(m.id)}`));
+                ? P.portalUrl("puzzles")
+                : (m.launch === "horizons:expedition_v4" || m.id === "expedition"
+                  ? P.portalUrl("expedition")
+                  : (m.launch && m.launch.startsWith("horizons:")
+                    ? P.portalUrl("play", `studio=${m.launch.split(":")[1] === "dynamic_worlds" ? "worlds" : m.launch.split(":")[1]}`)
+                    : P.portalUrl("home", `launch=${encodeURIComponent(m.id)}`)));
               return `<div class="portal-mini-card" style="${hidden.has(m.id) ? "opacity:0.55;" : ""}">
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;">

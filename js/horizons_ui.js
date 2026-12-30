@@ -713,13 +713,14 @@
   }
 
   // =========================================================================
-  // 8. ZERO-CLUTTER MODULE ENHANCEMENT INSIDE EXISTING 6 TABS (Sec 12)
+  // 8. ZERO-CLUTTER MODULE ENHANCEMENT (Skip injecting onto minimal Home landing!)
   // =========================================================================
   function enhanceModulesWithV4() {
-    // 1. Home: Compact Strategic Horizons v4.0 Strip (never bloats Hero or Classic 1-click!)
+    // Minimal Home already links directly to dedicated sub-portals (play/expedition/puzzles/lab);
+    // only inject the inline Strategic Horizons card in legacy ?spa=1 single-page fallback mode.
     const paneHome = document.getElementById("modPaneHome");
-    if (paneHome && !document.getElementById("h4HomeCard")) {
-      const grid = paneHome.querySelector(".evo-home-grid") || paneHome;
+    const grid = paneHome ? paneHome.querySelector(".evo-home-grid") : null;
+    if (paneHome && grid && !document.getElementById("h4HomeCard")) {
       const card = document.createElement("div");
       card.id = "h4HomeCard";
       card.className = "evo-card evo-card-h4";

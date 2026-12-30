@@ -26,13 +26,17 @@
   ]);
 
   const PORTALS = Object.freeze([
-    { id: "home",     sub: "",         path: "/",         file: "index.html",    icon: "🏠", navPillar: false, en: "Home",    zh: "首页",     "zh-TW": "首頁",     ja: "ホーム",     ko: "홈",       es: "Inicio" },
-    { id: "play",     sub: "play",     path: "/play",     file: "play.html",     icon: "🎮", navPillar: true,  en: "Play",    zh: "游戏",     "zh-TW": "遊戲",     ja: "プレイ",     ko: "플레이",   es: "Jugar" },
-    { id: "arena",    sub: "arena",    path: "/arena",    file: "arena.html",    icon: "🏆", navPillar: true,  en: "Arena",   zh: "竞技场",   "zh-TW": "競技場",   ja: "アリーナ",   ko: "아레나",   es: "Arena" },
-    { id: "workshop", sub: "workshop", path: "/workshop", file: "workshop.html", icon: "🛠️", navPillar: true,  en: "Create",  zh: "创作",     "zh-TW": "創作",     ja: "クリエイト", ko: "창작",     es: "Crear" },
-    { id: "lab",      sub: "lab",      path: "/lab",      file: "lab.html",      icon: "🧪", navPillar: true,  en: "AI Lab",  zh: "AI 实验室", "zh-TW": "AI 實驗室", ja: "AIラボ",     ko: "AI 연구소", es: "Lab IA" },
-    { id: "academy",  sub: "academy",  path: "/academy",  file: "academy.html",  icon: "🎓", navPillar: false, en: "Academy", zh: "学院",     "zh-TW": "學院",     ja: "アカデミー", ko: "아카데미", es: "Academia" },
+    { id: "home",       sub: "",           path: "/",           file: "index.html",      icon: "🏠", navPillar: false, subZh: "极简大厅与经典 2048",     subEn: "Minimal Lobby & Classic",       en: "Home",       zh: "首页",      "zh-TW": "首頁",      ja: "ホーム",     ko: "홈",       es: "Inicio" },
+    { id: "play",       sub: "play",       path: "/play",       file: "play.html",       icon: "🎮", navPillar: true,  subZh: "枢纽 · 战术 · 动态世界 · 38 玩法", subEn: "Nexus · Tactics · Worlds · 38 Modes", en: "Play",       zh: "策略模式",  "zh-TW": "策略模式",  ja: "プレイ",     ko: "플레이",   es: "Jugar" },
+    { id: "expedition", sub: "expedition", path: "/expedition", file: "expedition.html", icon: "🧭", navPillar: false, subZh: "6 职业 · 44 遗物 · 无尽远征",  subEn: "6 Roles · 44 Relics · Endless", en: "Expedition", zh: "肉鸽远征",  "zh-TW": "肉鴿遠征",  ja: "遠征",       ko: "원정",     es: "Expedición" },
+    { id: "puzzles",    sub: "puzzles",    path: "/puzzles",    file: "puzzles.html",    icon: "🧩", navPillar: false, subZh: "精确求解 · 20 题库 · 每日残局", subEn: "Exact Solvers · 20 Endgames",   en: "Puzzles",    zh: "残局解谜",  "zh-TW": "殘局解謎",  ja: "パズル",     ko: "퍼즐",     es: "Puzles" },
+    { id: "arena",      sub: "arena",      path: "/arena",      file: "arena.html",      icon: "🏆", navPillar: true,  subZh: "8 赛制锦标赛 · 全服排行榜",    subEn: "Tournaments · Leaderboards",    en: "Arena",      zh: "竞技场",    "zh-TW": "競技場",    ja: "アリーナ",   ko: "아레나",   es: "Arena" },
+    { id: "academy",    sub: "academy",    path: "/academy",    file: "academy.html",    icon: "🎓", navPillar: false, subZh: "6 区域战役 · 12 节策略课",     subEn: "24-Stage Campaign · 12 Lessons", en: "Academy",    zh: "策略学院",  "zh-TW": "策略學院",  ja: "アカデミー", ko: "아카데미", es: "Academia" },
+    { id: "workshop",   sub: "workshop",   path: "/workshop",   file: "workshop.html",   icon: "🛠️", navPillar: true,  subZh: "关卡编辑 · ARL 规则 · 社区",   subEn: "Level & ARL Rule Studio",       en: "Create",     zh: "创意工坊",  "zh-TW": "創意工坊",  ja: "クリエイト", ko: "창작",     es: "Crear" },
+    { id: "lab",        sub: "lab",        path: "/lab",        file: "lab.html",        icon: "🧪", navPillar: true,  subZh: "11 算法评测 · RL 训练 · SDK",  subEn: "11 AI Agents · RL · SDK",       en: "AI Lab",     zh: "AI 实验室", "zh-TW": "AI 實驗室", ja: "AIラボ",     ko: "AI 연구소", es: "Lab IA" },
+    { id: "profile",    sub: "profile",    path: "/profile",    file: "profile.html",    icon: "📈", navPillar: false, subZh: "个人数据 · 成长里程碑 · 回放", subEn: "Data Center · Growth · Replays", en: "Profile",    zh: "档案回放",  "zh-TW": "檔案重播",  ja: "プロフィール", ko: "프로필",  es: "Perfil" },
   ]);
+  const SUB_PORTALS = Object.freeze(PORTALS.filter((p) => p.id !== "home"));
   const NAV_PILLARS = Object.freeze(PORTALS.filter((p) => p.navPillar));
 
   const DEFAULT_PREFS = Object.freeze({
@@ -468,12 +472,11 @@
           </div>
 
           <div class="portal-settings-group">
-            <div class="portal-settings-group-title">🧭 ${en ? "Quick Menu & Legal" : "快捷菜单与条款"}</div>
+            <div class="portal-settings-group-title">🧭 ${en ? "All Sub-Portals & Legal" : "全部子门户与条款"}</div>
             <div class="portal-settings-links">
-              <a class="btn-sec" href="${esc(portalUrl("home"))}">🏠 ${en ? "Home" : "返回大厅"}</a>
+              <a class="btn-sec" href="${esc(portalUrl("home"))}">🏠 ${en ? "Home" : "极简首页"}</a>
               <a class="btn-sec" href="${esc(portalUrl("home", "launch=normal"))}">▶ ${en ? "Classic 2048" : "经典 2048"}</a>
-              <a class="btn-sec" href="${esc(portalUrl("academy"))}">🎓 ${en ? "Academy & Puzzles" : "策略学院与残局"}</a>
-              <a class="btn-sec" href="${esc(portalUrl("home", "login=1"))}">👤 ${en ? "Account / Login" : "账号与同步"}</a>
+              ${SUB_PORTALS.map((sp) => `<a class="btn-sec" href="${esc(portalUrl(sp.id))}">${sp.icon} ${esc(sp[lang] || sp.en)}</a>`).join("")}
             </div>
             <div class="portal-settings-legal">
               <a href="/privacy" target="_blank" rel="noopener noreferrer">${en ? "Privacy" : "隐私政策"}</a>
@@ -549,7 +552,9 @@
     applySharedTheme();
     applyPrefs();
     const active = opts.active || "home";
-    const activePillar = active === "academy" ? "play" : (active === "create" ? "workshop" : active);
+    const activePillar = (active === "academy" || active === "expedition" || active === "puzzles")
+      ? "play"
+      : (active === "create" ? "workshop" : active);
     const lang = getLang();
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
@@ -580,6 +585,13 @@
             }).join("")}
           </nav>
           <div class="portal-right">
+            <div class="portal-switcher-wrap">
+              <button class="portal-settings-btn" id="portalSwitcherBtn" type="button" aria-expanded="false" aria-controls="portalSwitcherPop">⊞ <span>${isEn() ? "Portals" : "门户"}</span></button>
+              <div class="portal-switcher-pop" id="portalSwitcherPop" role="menu" aria-label="${isEn() ? "All Sub-Portals" : "全部子门户"}">
+                <a class="portal-sw-item ${active === "home" ? "active" : ""}" href="${esc(portalUrl("home"))}" role="menuitem"><span>🏠</span><span><strong>${isEn() ? "Home" : "极简首页"}</strong><small>${isEn() ? "Classic 2048" : "经典模式与入口"}</small></span></a>
+                ${SUB_PORTALS.map((sp) => `<a class="portal-sw-item ${sp.id === active ? "active" : ""}" href="${esc(portalUrl(sp.id))}" role="menuitem"><span>${sp.icon}</span><span><strong>${esc(sp[lang] || sp.en)}</strong><small>${esc(isEn() ? sp.subEn : sp.subZh)}</small></span></a>`).join("")}
+              </div>
+            </div>
             <a class="portal-auth-pill" id="portalAuthPill" href="${esc(portalUrl("home", "login=1"))}">👤 ${isEn() ? "Guest" : "游客"}</a>
             <button class="portal-settings-btn" id="portalSettingsBtn" type="button" aria-label="${isEn() ? "Settings" : "设置"}">⚙ <span>${isEn() ? "Settings" : "设置"}</span></button>
           </div>
@@ -589,6 +601,21 @@
       ensurePortalSettingsModal();
       const setBtn = document.getElementById("portalSettingsBtn");
       if (setBtn) setBtn.onclick = () => openPortalSettings();
+      const swBtn = document.getElementById("portalSwitcherBtn");
+      const swPop = document.getElementById("portalSwitcherPop");
+      if (swBtn && swPop) {
+        const closeSw = () => { swPop.classList.remove("open"); swBtn.setAttribute("aria-expanded", "false"); };
+        swBtn.onclick = (e) => {
+          e.stopPropagation();
+          const open = !swPop.classList.contains("open");
+          swPop.classList.toggle("open", open);
+          swBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        };
+        document.addEventListener("click", (e) => {
+          if (swPop.classList.contains("open") && !swPop.contains(e.target) && e.target !== swBtn) closeSw();
+        });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSw(); });
+      }
 
       // Delegated click handler for inline "⚙ Show Buttons" swipe hint buttons
       if (!document.__portalSettingsDelegated) {
@@ -662,6 +689,7 @@
 
   root.Game2048Portal = {
     PORTALS,
+    SUB_PORTALS,
     THEMES,
     PROD_ROOT,
     isProdSubdomainEnv,
