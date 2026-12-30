@@ -43,8 +43,8 @@
 
       const qs = new URLSearchParams(location.search);
       const pathMap = { "/nexus": "nexus", "/tactics": "tactics", "/worlds": "worlds", "/expedition": "expedition" };
-      let currentTab = qs.get("studio") || pathMap[location.pathname] || "nexus";
-      if (!["nexus", "tactics", "worlds", "expedition", "catalog"].includes(currentTab)) currentTab = "nexus";
+      let currentTab = qs.get("studio") || pathMap[location.pathname] || "catalog";
+      if (!["catalog", "nexus", "tactics", "worlds", "expedition"].includes(currentTab)) currentTab = "catalog";
 
       let nexusState = Nx.createNexusState({ presetId: "dual_conduit" });
       let worldState = Dw.createDynamicWorldState({ presetId: "frost_glacier" });
@@ -547,11 +547,11 @@
         active: "play",
         activeTab: currentTab,
         tabs: [
+          { id: "catalog", zh: `🎮 全部 ${Reg.MODES.length} 玩法`, en: `🎮 All ${Reg.MODES.length} Modes` },
           { id: "nexus", zh: "🔗 枢纽多棋盘", en: "🔗 Nexus Multi-Board" },
           { id: "tactics", zh: "⚔ 战术对抗 24 技", en: "⚔ Tactics 24-Skill" },
           { id: "worlds", zh: "🌍 动态世界", en: "🌍 Dynamic Worlds" },
           { id: "expedition", zh: "🧭 肉鸽远征", en: "🧭 Expedition" },
-          { id: "catalog", zh: "🎮 全部 38 玩法", en: "🎮 All 38 Modes" },
         ],
         onTabChange: (t) => { currentTab = t; render(); },
       });
