@@ -20,7 +20,7 @@
   const MAX_STEPS_PER_TURN = 48;
   const MAX_EXEC_MS = 25;
 
-  const NODE_TYPES = Object.freeze(["condition", "event", "effect", "resource", "goal", "state"]);
+  const NODE_TYPES = Object.freeze(["condition", "event", "trigger", "effect", "resource", "goal", "state"]);
   const ALLOWED_OPS = Object.freeze(["eq", "neq", "gt", "gte", "lt", "lte", "mod_eq"]);
   const ALLOWED_EFFECTS = Object.freeze([
     "gain_energy",
@@ -195,7 +195,12 @@
   // =========================================================================
   // 2. VISUAL LOGIC NODE GRAPH <-> DECLARATIVE ARL COMPILER
   // =========================================================================
-  function compileGraphToARL(graph, baseMeta = {}) {
+  function compileGraphToARL(graphOrNodes, edgesOrMeta = {}, optMeta = {}) {
+    const isArrayCall = Array.isArray(graphOrNodes);
+    const graph = isArrayCall
+      ? { nodes: graphOrNodes, edges: Array.isArray(edgesOrMeta) ? edgesOrMeta : [] }
+      : (graphOrNodes || {});
+    const baseMeta = isArrayCall ? (optMeta?.meta || optMeta || {}) : (edgesOrMeta || {});
     const doc = defaultARLDocument(baseMeta);
     doc.graph = {
       nodes: Array.isArray(graph?.nodes) ? JSON.parse(JSON.stringify(graph.nodes)) : [],
@@ -214,7 +219,7 @@
         doc.goals = [{ type: nd.config.goalType || "tile", target: Number(nd.config.target || 2048) }];
       } else if (nd.type === "resource" && nd.config) {
         doc.resources = Object.assign(doc.resources, nd.config);
-      } else if (nd.type === "event") {
+      } else if (nd.type === "event" || nd.type === "trigger") {
         // Walk event -> (optional condition) -> effect
         const nextIds = outEdges.get(nd.id) || [];
         for (const nid of nextIds) {

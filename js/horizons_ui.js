@@ -726,7 +726,7 @@
       card.innerHTML = `
         <div class="evo-card-head">
           <strong class="evo-card-title" data-i18n="h4_home_title">${esc(T("h4_home_title", "Strategic Horizons 4.0"))}</strong>
-          <span class="lb-mode-tag">v4.0 · b400</span>
+          <span class="lb-mode-tag">v5.0 · b500</span>
         </div>
         <div class="evo-h4-btns">
           <button class="btn" id="h4OpenNexusBtn" type="button">🔗 <span data-i18n="h4_btn_nexus">${esc(T("h4_btn_nexus", "Nexus Multi-Board"))}</span></button>

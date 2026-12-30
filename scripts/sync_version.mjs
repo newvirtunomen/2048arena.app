@@ -93,8 +93,9 @@ for (const htmlFile of ["embed.html", "play.html", "arena.html", "academy.html",
   patchFile(htmlFile, (s) => s.replace(/\?v=\d{3}/g, `?v=${v.assetRev}`));
 }
 
-// 7. js/ai_worker.js
+// 7. js/ai_worker.js & js/horizons_ui.js
 patchFile("js/ai_worker.js", (s) => s.replace(/\?v=\d{3}/g, `?v=${v.assetRev}`));
+patchFile("js/horizons_ui.js", (s) => s.replace(/v\d+\.\d+\s*·\s*b\d+/g, `v${v.version.split(".").slice(0, 2).join(".")} · b${v.build}`));
 
 // 8. js/engine.js & js/engine_v5.js ENGINE_VERSION & RULES_VERSION
 patchFile("js/engine.js", (s) =>

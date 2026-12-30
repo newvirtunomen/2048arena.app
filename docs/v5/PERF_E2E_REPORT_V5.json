@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "browser": "Headless Chrome (Windows loopback)",
+  "homeMetrics": {
+    "title": "2048 Arena",
+    "versionPresent": true,
+    "viewportHasNoScaleLock": true,
+    "dclMs": 521,
+    "loadMs": 532,
+    "fcpMs": 372,
+    "move200Ms": 8.3,
+    "heapDeltaKB": 0,
+    "scrollY": 0
+  },
+  "createRes": {
+    "pillars": 4,
+    "hasSkip": true,
+    "lvlScoreOk": true,
+    "evalHasAvgMoves": true,
+    "dbgOk": true,
+    "dbgTxt": "Step Debug OK (2 rules evaluated, score=0, energy=6): [{\"trigger\":\"on_merge\",\"ruleId\":\"r_t1_e1\",\"matched\":true,\"effect\":\"gain_energy\",\"outcome\":{\"energyAdded\":2}},{\"trigger\":\"on_merge\",\"ruleId\":\"r_t1_e2\",\"matched\":true,\"effect\":\"place_terrain\",\"outcome\":{\"placedTerrain\":\"energy\",\"at\":[0,0]}}]",
+    "scrollY": 0
+  },
+  "labRes": {
+    "bmOk": true,
+    "hasTabBtn": true,
+    "hasStart": true,
+    "trNonZero": true,
+    "trTxt": "Progress 50% · Train Avg=4329 · Max=512 · Val=pending · LR=0.1",
+    "exOk": true,
+    "scrollY": 0
+  },
+  "acadRes": {
+    "lBtns": 0,
+    "eBtns": 20,
+    "launched": true
+  },
+  "arenaRes": {
+    "settled": true,
+    "scrollY": 0
+  },
+  "mobRes": {
+    "pillars": 4,
+    "noPanelOverlap": true,
+    "scrollY": 0,
+    "scrollX": 0
+  },
+  "jsErrors": 0,
+  "netErrors": 0
+}

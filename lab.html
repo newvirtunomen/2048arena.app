@@ -116,7 +116,7 @@
       }
 
       function renderTraining() {
-        const models = reg.list();
+        const models = reg.listModels();
         const lastPt = trSession && trSession.history.length ? trSession.history[trSession.history.length - 1] : null;
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
@@ -170,7 +170,8 @@
         document.getElementById("tReg").onclick = () => {
           if (!trSession || !trSession.net) { trMsg = "Train a model first."; render(); return; }
           const r = reg.registerFromSession(trSession, `NTuple ${trSession.config.arch} (${trSession.config.algorithm})`);
-          trMsg = r.ok ? `Registered ${r.entry.name} (hash ${r.entry.modelHash})` : r.error;
+          const mdl = r.model || r.entry;
+          trMsg = r.ok && mdl ? `Registered ${mdl.name} (hash ${mdl.modelHash})` : (r.error || "Register failed");
           render();
         };
       }
