@@ -121,8 +121,19 @@ def verify_and_restore(archive_path, root_dir=ROOT, backup_dir=BACKUP_DIR, dry_r
                 with zf.open(rel, "r") as src, open(out_p, "wb") as dst:
                     shutil.copyfileobj(src, dst)
                 actual_sha = sha256_file(out_p)
-                if info.get("sha256") and actual_sha != info["sha256"]:
-                    raise ValueError(f"Checksum mismatch for {rel}: expected {info['sha256']}, got {actual_sha}")
+                expected_sha = str(info.get("sha256") or "").strip().lower()
+                if len(expected_sha) != 64 or any(c not in "0123456789abcdef" for c in expected_sha):
+                    raise ValueError(f"Missing or malformed SHA-256 checksum in manifest for {rel}")
+                if actual_sha != expected_sha:
+                    raise ValueError(f"Checksum mismatch for {rel}: expected {expected_sha}, got {actual_sha}")
+                if rel == DB_FILE:
+                    chk_conn = sqlite3.connect(out_p)
+                    try:
+                        chk_row = chk_conn.execute("PRAGMA integrity_check").fetchone()
+                        if not chk_row or str(chk_row[0]).lower() != "ok":
+                            raise ValueError(f"SQLite integrity_check failed for {rel}: {chk_row}")
+                    finally:
+                        chk_conn.close()
                 verified.append((out_p, rel))
 
         if dry_run:

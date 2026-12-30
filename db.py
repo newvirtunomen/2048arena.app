@@ -968,7 +968,7 @@ class GameDatabase:
                     pass
         return deleted
 
-    def record_telemetry(self, event_type, category="", label="", value_num=0.0, session_id="", env="prod"):
+    def record_telemetry(self, event_type, category="", label="", value_num=0.0, session_id="", env="prod", is_bot=False):
         now = int(time.time())
         et = str(event_type or "").strip()[:32]
         if not et:
@@ -986,8 +986,8 @@ class GameDatabase:
         with DB_LOCK:
             with self._connect() as conn:
                 conn.execute(
-                    "INSERT INTO telemetry_events (event_type, category, label, value_num, session_id, created_at, env) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (et, cat, lbl, vnum, sid, now, env_s),
+                    "INSERT INTO telemetry_events (event_type, category, label, value_num, session_id, created_at, env, is_bot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (et, cat, lbl, vnum, sid, now, env_s, 1 if is_bot else 0),
                 )
         return True
 
@@ -3045,6 +3045,9 @@ class GameDatabase:
         mode = str(desc.get("mode") or "normal").strip().lower()[:24]
         board_size = max(3, min(6, int(desc.get("boardSize") or 4)))
         seed = str(desc.get("seed") or "").strip()[:120]
+        is_competitive = bool(desc.get("competitive")) or mode in ("daily", "weekly", "blitz", "ranked")
+        if is_competitive and (desc.get("customStart") or not seed):
+            return False, "Competitive replay requires a non-empty seed and forbids customStart", {}
         events = desc.get("events")
         if not isinstance(events, list) or len(events) > 25000:
             return False, "Missing or oversized events list (max 25,000)", {}
@@ -3052,7 +3055,9 @@ class GameDatabase:
         rng = self._make_mulberry32(seed) if seed else None
 
         init_board = desc.get("initialBoard")
-        if isinstance(init_board, list) and len(init_board) == board_size and all(isinstance(r, list) and len(r) == board_size for r in init_board):
+        if is_competitive and isinstance(init_board, list) and not rng:
+            return False, "Competitive replay cannot rely on arbitrary initialBoard without seed", {}
+        if (not is_competitive) and isinstance(init_board, list) and len(init_board) == board_size and all(isinstance(r, list) and len(r) == board_size for r in init_board):
             grid = [[int(cell) for cell in r] for r in init_board]
             # Advance PRNG cursor if requested
             skip = max(0, min(50000, int(desc.get("rngCursorStart") or 0)))
@@ -4508,24 +4513,34 @@ class GameDatabase:
                     (kb, rs, str(name_b or kb)[:24], nb_r, nb_rd, nb_v, peak_b, opp_sum_b, mpb, cb[6] + (1 if sb == 1 else 0), cb[7] + (1 if sb == 0 else 0), cb[8] + (1 if sb == 0.5 else 0), 1 if mpb >= 5 else 0, season_id, now, now),
                 )
                 conn.execute(
-                    "INSERT INTO glicko_history (user_key, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                    (ka, na_r, na_rd, round(na_r - ca[0], 1), f"{str(name_b or kb)[:18]} ({rs})", "win" if sa == 1 else ("loss" if sa == 0 else "draw"), season_id, now),
+                    "INSERT INTO glicko_history (user_key, ruleset, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (ka, rs, na_r, na_rd, round(na_r - ca[0], 1), f"{str(name_b or kb)[:18]} ({rs})", "win" if sa == 1 else ("loss" if sa == 0 else "draw"), season_id, now),
                 )
                 conn.execute(
-                    "INSERT INTO glicko_history (user_key, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                    (kb, nb_r, nb_rd, round(nb_r - cb[0], 1), f"{str(name_a or ka)[:18]} ({rs})", "win" if sb == 1 else ("loss" if sb == 0 else "draw"), season_id, now),
+                    "INSERT INTO glicko_history (user_key, ruleset, rating, rd, delta, opponent_name, result, season_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (kb, rs, nb_r, nb_rd, round(nb_r - cb[0], 1), f"{str(name_a or ka)[:18]} ({rs})", "win" if sb == 1 else ("loss" if sb == 0 else "draw"), season_id, now),
                 )
                 if mid:
                     conn.execute(
                         "INSERT INTO settled_matches (match_id, ruleset, player_a, player_b, score_a, settled_at) VALUES (?,?,?,?,?,?)",
                         (mid, rs, ka, kb, sa, now),
                     )
+        exp_a = round(1.0 / (1.0 + 10.0 ** ((cb[0] - ca[0]) / 400.0)), 3)
+        exp_b = round(1.0 - exp_a, 3)
         return {
             "ok": True,
             "ruleset": rs,
             "matchId": mid,
-            "playerA": {"rating": na_r, "rd": na_rd, "delta": round(na_r - ca[0], 1), "peakRating": peak_a, "opponentAvgRating": round(opp_sum_a / mpa, 1), "tier": self.get_rank_tier(na_r, mpa >= 5)},
-            "playerB": {"rating": nb_r, "rd": nb_rd, "delta": round(nb_r - cb[0], 1), "peakRating": peak_b, "opponentAvgRating": round(opp_sum_b / mpb, 1), "tier": self.get_rank_tier(nb_r, mpb >= 5)},
+            "playerA": {
+                "rating": na_r, "rd": na_rd, "delta": round(na_r - ca[0], 1), "rdDelta": round(na_rd - ca[1], 1),
+                "expectedScore": exp_a, "opponentRating": round(cb[0], 1), "opponentRd": round(cb[1], 1),
+                "peakRating": peak_a, "opponentAvgRating": round(opp_sum_a / mpa, 1), "tier": self.get_rank_tier(na_r, mpa >= 5),
+            },
+            "playerB": {
+                "rating": nb_r, "rd": nb_rd, "delta": round(nb_r - cb[0], 1), "rdDelta": round(nb_rd - cb[1], 1),
+                "expectedScore": exp_b, "opponentRating": round(ca[0], 1), "opponentRd": round(ca[1], 1),
+                "peakRating": peak_b, "opponentAvgRating": round(opp_sum_b / mpb, 1), "tier": self.get_rank_tier(nb_r, mpb >= 5),
+            },
         }
 
     def get_glicko_profile_full(self, user_key, ruleset="classic_4x4", now_override=None):
@@ -4784,7 +4799,7 @@ class GameDatabase:
         return {"ok": True, "subscribers": int(cnt)}
 
     def delete_user_all_v2_v3_data(self, user_key):
-        """Complete GDPR / Play Store permanent account deletion cascade across all SQLite tables."""
+        """Complete GDPR / Play Store permanent account deletion cascade across ALL SQLite user tables."""
         uk = str(user_key or "").strip().lower()[:32]
         if not uk:
             return False
@@ -4799,9 +4814,12 @@ class GameDatabase:
             ("workshop_rules_v3", "author_key"),
             ("workshop_ratings_v3", "user_key"),
             ("workshop_subscriptions_v3", "user_key"),
+            ("workshop_reviews", "user_key"),
+            ("workshop_bookmarks", "user_key"),
             ("club_members", "user_key"),
+            ("club_applications", "user_key"),
             ("user_follows", "follower_key"),
-            ("user_follows", "followee_key"),
+            ("user_follows", "target_key"),
             ("appeals", "user_key"),
             ("verified_replays", "user_key"),
             ("puzzle_rush_scores", "player_key"),
@@ -4809,6 +4827,10 @@ class GameDatabase:
             ("puzzle_foundry_v4", "author_key"),
             ("arl_rules_v4", "author_key"),
             ("ai_models_v4", "owner_key"),
+            ("tournaments_v4", "creator_key"),
+            ("tournament_registrations", "user_key"),
+            ("migrated_profiles", "user_key"),
+            ("match_tokens", "user_key"),
         ]
         with DB_LOCK:
             with self._connect() as conn:
@@ -4817,7 +4839,110 @@ class GameDatabase:
                         conn.execute(f"DELETE FROM {tbl} WHERE {col}=?", (uk,))
                     except sqlite3.OperationalError:
                         pass
+                for tbl, col in (("workshop_levels", "author"), ("mode_leaderboards", "player_name"), ("seed_leaderboard", "player_name"), ("tournament_entries", "player_name"), ("migrated_leaderboard_entries", "player_name")):
+                    try:
+                        conn.execute(f"DELETE FROM {tbl} WHERE LOWER({col})=?", (uk,))
+                    except sqlite3.OperationalError:
+                        pass
         return True
+
+    def rename_user_all_tables(self, old_key, new_key, new_name=""):
+        """Atomically migrate old_key -> new_key across all v2/v3/v4 SQLite tables to prevent key-reuse hijack."""
+        ok_k = str(old_key or "").strip().lower()[:32]
+        nk_k = str(new_key or "").strip().lower()[:32]
+        nn = str(new_name or new_key)[:24]
+        if not ok_k or not nk_k or ok_k == nk_k:
+            return False
+        key_cols = [
+            ("glicko_ratings", "user_key"),
+            ("glicko_ruleset_ratings", "user_key"),
+            ("glicko_history", "user_key"),
+            ("player_growth_v3", "user_key"),
+            ("notifications", "user_key"),
+            ("user_privacy", "user_key"),
+            ("expedition_runs", "user_key"),
+            ("workshop_rules_v3", "author_key"),
+            ("workshop_ratings_v3", "user_key"),
+            ("workshop_subscriptions_v3", "user_key"),
+            ("workshop_reviews", "user_key"),
+            ("workshop_bookmarks", "user_key"),
+            ("club_members", "user_key"),
+            ("club_applications", "user_key"),
+            ("user_follows", "follower_key"),
+            ("user_follows", "target_key"),
+            ("appeals", "user_key"),
+            ("verified_replays", "user_key"),
+            ("puzzle_rush_scores", "player_key"),
+            ("nexus_runs_v4", "user_key"),
+            ("puzzle_foundry_v4", "author_key"),
+            ("arl_rules_v4", "author_key"),
+            ("ai_models_v4", "owner_key"),
+            ("tournaments_v4", "creator_key"),
+            ("tactics_matches_v4", "p1_key"),
+            ("tactics_matches_v4", "p2_key"),
+        ]
+        with DB_LOCK:
+            with self._connect() as conn:
+                for tbl, col in key_cols:
+                    try:
+                        conn.execute(f"UPDATE OR IGNORE {tbl} SET {col}=? WHERE {col}=?", (nk_k, ok_k))
+                    except sqlite3.OperationalError:
+                        pass
+                for tbl, col in (("player_growth_v3", "user_name"), ("glicko_ruleset_ratings", "user_name")):
+                    try:
+                        conn.execute(f"UPDATE {tbl} SET {col}=? WHERE user_key=?", (nn, nk_k))
+                    except sqlite3.OperationalError:
+                        pass
+        return True
+
+    def list_season_archives(self, limit=12):
+        with DB_LOCK:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT * FROM season_archives WHERE status != 'active' ORDER BY end_at DESC LIMIT ?", (max(1, min(24, int(limit or 12))),)).fetchall()
+        out = []
+        for r in rows:
+            top = json.loads(r["standings_json"] or "[]") if "standings_json" in r.keys() else []
+            out.append({
+                "id": str(r["season_id"]),
+                "title": str(r["title"] or r["season_id"]),
+                "champion": str(top[0].get("name", "")) if top and isinstance(top[0], dict) else "",
+                "topElo": int(top[0].get("rating", 1500)) if top and isinstance(top[0], dict) else 0,
+                "participants": len(top),
+                "archivedAt": int(r["end_at"] or 0),
+            })
+        return out
+
+    def get_ops_overview_v5(self, days=30, min_sample=20):
+        """Real privacy-respecting ops & product analytics (returns insufficient_data when n < min_sample)."""
+        since = int(time.time()) - max(1, min(365, int(days or 30))) * 86400
+        with DB_LOCK:
+            with self._connect() as conn:
+                ev_total = int(conn.execute("SELECT COUNT(*) AS c FROM telemetry_events WHERE created_at>=? AND COALESCE(is_bot,0)=0", (since,)).fetchone()["c"] or 0)
+                sessions = int(conn.execute("SELECT COUNT(DISTINCT session_id) AS c FROM telemetry_events WHERE created_at>=? AND COALESCE(is_bot,0)=0 AND session_id!=''", (since,)).fetchone()["c"] or 0)
+                starts = int(conn.execute("SELECT COUNT(*) AS c FROM telemetry_events WHERE created_at>=? AND COALESCE(is_bot,0)=0 AND event_type='game_start'", (since,)).fetchone()["c"] or 0)
+                completes = int(conn.execute("SELECT COUNT(*) AS c FROM telemetry_events WHERE created_at>=? AND COALESCE(is_bot,0)=0 AND event_type='game_end'", (since,)).fetchone()["c"] or 0)
+                daily_plays = int(conn.execute("SELECT COUNT(*) AS c FROM telemetry_events WHERE created_at>=? AND COALESCE(is_bot,0)=0 AND label='daily'", (since,)).fetchone()["c"] or 0)
+                err_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM client_errors WHERE created_at>=?", (since,)).fetchone()["c"] or 0)
+                mode_rows = conn.execute("SELECT label, COUNT(*) AS c FROM telemetry_events WHERE created_at>=? AND COALESCE(is_bot,0)=0 AND event_type='game_start' GROUP BY label ORDER BY c DESC LIMIT 12", (since,)).fetchall()
+                ws_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM arl_rules_v4").fetchone()["c"] or 0)
+                mdl_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM ai_models_v4").fetchone()["c"] or 0)
+        sufficient = sessions >= int(min_sample)
+        return {
+            "windowDays": int(days or 30),
+            "status": "ready" if sufficient else "insufficient_data",
+            "minSampleRequired": int(min_sample),
+            "realSessions": sessions,
+            "realEvents": ev_total,
+            "gameStarts": starts,
+            "gameCompletes": completes,
+            "completionRatePct": round(completes / starts * 100, 1) if starts >= int(min_sample) else None,
+            "dailyParticipation": daily_plays,
+            "clientErrors": err_cnt,
+            "modeUsage": [{"mode": str(r["label"]), "starts": int(r["c"])} for r in mode_rows],
+            "workshopRulesPublished": ws_cnt,
+            "aiModelsRegistered": mdl_cnt,
+            "retentionNote": "Insufficient real multi-day cohort sample for D1/D7/D30 percentages." if not sufficient else "Computed strictly from non-bot consented sessions.",
+        }
 
     def save_ai_tournament_record(self, title, fmt="round_robin", budget_group="balanced", ruleset="classic_4x4", seeds=None, standings=None, report=None):
         tid = f"ait_{secrets.token_hex(5)}"
@@ -4884,7 +5009,11 @@ class GameDatabase:
     # =========================================================================
     # STRATEGIC HORIZONS v4.0 PERSISTENCE (Migrations v9–v11)
     # =========================================================================
-    FORBIDDEN_V4_TOKENS = ("<script", "javascript:", "eval(", "new function", "function(", "__proto__", "constructor", "prototype", "import(", "require(", "child_process")
+    FORBIDDEN_V4_TOKENS = (
+        "<script", "javascript:", "eval(", "new function", "function(", "__proto__",
+        "constructor", "prototype", "import(", "require(", "child_process",
+        "=>", "fetch(", "xmlhttprequest", "document.", "window.", "globalthis", "process.",
+    )
 
     def _has_forbidden_code_token(self, text):
         low = str(text or "").lower()
@@ -4982,6 +5111,9 @@ class GameDatabase:
                 new_seq = int(r["turn_seq"]) + 1
                 new_status = status if status in ("active", "won", "draw") else "active"
                 new_winner = int(winner) if new_status != "active" else -1
+                # Authoritative anti-cheat guard: forbid turn-0 instant-win forgery without an actual multi-turn match
+                if new_status == "won" and int(r["turn_seq"]) == 0:
+                    return {"ok": False, "error": "Authoritative check rejected turn-0 instant win claim"}
                 conn.execute(
                     "UPDATE tactics_matches_v4 SET state_json=?, turn_seq=?, active_player=?, status=?, winner=?, last_move_at=?, updated_at=? WHERE id=?",
                     (raw_st, new_seq, int(next_active_player) & 1, new_status, new_winner, now, now, mid),
@@ -5011,21 +5143,25 @@ class GameDatabase:
             "timeoutSec": int(r["timeout_sec"]), "lastMoveAt": int(r["last_move_at"]), "updatedAt": int(r["updated_at"]),
         }
 
-    # --- Recoverable Tournaments v4 ---
+    # --- Recoverable Tournaments v4 (Strict Ownership Enforcement) ---
     def save_tournament_v4(self, creator_key, tourn_state):
         if not isinstance(tourn_state, dict):
             return {"ok": False, "error": "Invalid tournament object"}
         tid = str(tourn_state.get("id") or f"t4_{secrets.token_hex(4)}")[:32]
+        ck = str(creator_key or "").strip().lower()[:32]
         raw = json.dumps(tourn_state, ensure_ascii=False)
         if len(raw) > 131072:
             return {"ok": False, "error": "Tournament state too large"}
         now = int(time.time())
         with DB_LOCK:
             with self._connect() as conn:
+                ex = conn.execute("SELECT creator_key FROM tournaments_v4 WHERE id=?", (tid,)).fetchone()
+                if ex and str(ex["creator_key"]).lower() != ck:
+                    return {"ok": False, "forbidden": True, "error": "Only the tournament creator may modify this tournament"}
                 conn.execute(
                     "INSERT INTO tournaments_v4 (id, creator_key, title, format, ruleset, status, state_json, audit_digest, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) "
                     "ON CONFLICT(id) DO UPDATE SET status=excluded.status, state_json=excluded.state_json, audit_digest=excluded.audit_digest, updated_at=excluded.updated_at",
-                    (tid, str(creator_key or "")[:32], str(tourn_state.get("title") or "Tournament")[:64], str(tourn_state.get("format") or "swiss")[:24], str(tourn_state.get("ruleset") or "classic_4x4")[:32], str(tourn_state.get("status") or "registration")[:24], raw, str(tourn_state.get("auditDigest") or "")[:32], now, now),
+                    (tid, ck, str(tourn_state.get("title") or "Tournament")[:64], str(tourn_state.get("format") or "swiss")[:24], str(tourn_state.get("ruleset") or "classic_4x4")[:32], str(tourn_state.get("status") or "registration")[:24], raw, str(tourn_state.get("auditDigest") or "")[:32], now, now),
                 )
         return {"ok": True, "id": tid, "status": str(tourn_state.get("status") or "registration"), "auditDigest": str(tourn_state.get("auditDigest") or "")}
 
@@ -5038,24 +5174,29 @@ class GameDatabase:
             for r in rows
         ]
 
-    # --- Delayed Non-Spoiling Spectator Feed v4 ---
-    def push_spectator_frame_v4(self, match_id, frame, delay_sec=15):
+    # --- Delayed Non-Spoiling Spectator Feed v4 (Owner-Bound) ---
+    def push_spectator_frame_v4(self, match_id, frame, delay_sec=15, owner_key=""):
         mid = str(match_id or "").strip()[:48]
+        ok_owner = str(owner_key or "").strip().lower()[:32]
         if not mid or not isinstance(frame, dict):
             return {"ok": False, "error": "Invalid spectator frame"}
-        # Strip any sensitive RNG / AI hint fields strictly server-side too!
         clean = {
             "ts": int(frame.get("ts") or int(time.time() * 1000)),
             "turn": int(frame.get("turn") or 0),
             "boards": frame.get("boards") if isinstance(frame.get("boards"), list) else [],
             "telegraphedPublic": frame.get("telegraphedPublic") if isinstance(frame.get("telegraphedPublic"), list) else [],
             "note": str(frame.get("note") or "")[:120],
+            "_owner": ok_owner,
         }
         now = int(time.time())
         with DB_LOCK:
             with self._connect() as conn:
                 r = conn.execute("SELECT frames_json, delay_sec FROM spectator_feeds_v4 WHERE match_id=?", (mid,)).fetchone()
                 frames = json.loads(r["frames_json"] or "[]") if r else []
+                if frames and ok_owner:
+                    existing_owner = str(frames[0].get("_owner") or "").strip().lower()
+                    if existing_owner and existing_owner != ok_owner:
+                        return {"ok": False, "forbidden": True, "error": "Only the match broadcaster may push spectator frames"}
                 d_sec = int(r["delay_sec"]) if r else max(0, min(120, int(delay_sec or 15)))
                 frames.append(clean)
                 frames = frames[-80:]
@@ -5084,17 +5225,24 @@ class GameDatabase:
             "eligibleCount": len(eligible), "totalBuffered": len(frames),
         }
 
-    # --- Club Internal Challenges & Clashes v4 ---
-    def create_club_challenge_v4(self, club_id, title, kind="internal", opponent_club_id="", seed="", target_score=2048):
+    # --- Club Internal Challenges & Clashes v4 (Membership RBAC) ---
+    def create_club_challenge_v4(self, club_id, title, kind="internal", opponent_club_id="", seed="", target_score=2048, actor_key=""):
         cid = f"cc4_{secrets.token_hex(5)}"
+        cb_id = str(club_id or "").strip()[:32]
+        ak = str(actor_key or "").strip().lower()[:32]
         now = int(time.time())
         with DB_LOCK:
             with self._connect() as conn:
+                club_row = conn.execute("SELECT id, owner_key FROM clubs WHERE id=?", (cb_id,)).fetchone()
+                if club_row and ak:
+                    mem = conn.execute("SELECT role FROM club_members WHERE club_id=? AND user_key=?", (cb_id, ak)).fetchone()
+                    if str(club_row["owner_key"] or "").lower() != ak and (not mem or str(mem["role"] or "") not in ("owner", "officer")):
+                        return {"ok": False, "forbidden": True, "error": "Only club owners or officers can create club challenges"}
                 conn.execute(
                     "INSERT INTO club_challenges_v4 (id, club_id, opponent_club_id, kind, title, seed, target_score, status, scores_json, created_at) VALUES (?,?,?,?,?,?,?,'active','{}',?)",
-                    (cid, str(club_id)[:32], str(opponent_club_id or "")[:32], str(kind if kind in ("internal", "club_clash", "team_quest") else "internal"), str(title or "Club Challenge")[:64], str(seed or f"CC-{cid[-4:].upper()}")[:64], max(128, int(target_score or 2048)), now),
+                    (cid, cb_id, str(opponent_club_id or "")[:32], str(kind if kind in ("internal", "club_clash", "team_quest") else "internal"), str(title or "Club Challenge")[:64], str(seed or f"CC-{cid[-4:].upper()}")[:64], max(128, int(target_score or 2048)), now),
                 )
-        return {"ok": True, "id": cid, "clubId": str(club_id)[:32], "kind": kind}
+        return {"ok": True, "id": cid, "clubId": cb_id, "kind": kind}
 
     def list_club_challenges_v4(self, club_id=""):
         with DB_LOCK:
@@ -5145,11 +5293,23 @@ class GameDatabase:
             for r in rows
         ]
 
-    # --- Arena Rule Language (ARL 4.0) Sandboxed Storage ---
+    # --- Arena Rule Language (ARL 4.0/5.0) Sandboxed Storage & Strict Schema Check ---
     def publish_arl_rule_v4(self, author_key, author_name, title, arl_doc, playtest=None, parent_id="", rule_id=""):
-        raw = json.dumps(arl_doc if isinstance(arl_doc, dict) else {}, ensure_ascii=False)
-        if len(raw) > 24576 or self._has_forbidden_code_token(raw) or self._has_forbidden_code_token(title):
+        if not isinstance(arl_doc, dict):
+            return {"ok": False, "error": "ARL document must be a JSON object"}
+        raw = json.dumps(arl_doc, ensure_ascii=False)
+        raw_pt = json.dumps(playtest if isinstance(playtest, dict) else {}, ensure_ascii=False)
+        if len(raw) > 24576 or len(raw_pt) > 8192 or self._has_forbidden_code_token(raw) or self._has_forbidden_code_token(raw_pt) or self._has_forbidden_code_token(title):
             return {"ok": False, "error": "ARL document rejected by server security sandbox"}
+        rules_list = arl_doc.get("rules")
+        if rules_list is not None and (not isinstance(rules_list, list) or len(rules_list) > 24):
+            return {"ok": False, "error": "ARL rules must be an array of at most 24 rules"}
+        board_cfg = arl_doc.get("board")
+        if isinstance(board_cfg, dict):
+            rr = int(board_cfg.get("rows", 4) or 4)
+            cc = int(board_cfg.get("cols", 4) or 4)
+            if not (2 <= rr <= 8 and 2 <= cc <= 8):
+                return {"ok": False, "error": "Board dimensions must be between 2 and 8"}
         now = int(time.time())
         rid = str(rule_id or "").strip()[:32]
         with DB_LOCK:
@@ -5158,12 +5318,14 @@ class GameDatabase:
                     ex = conn.execute("SELECT author_key, version FROM arl_rules_v4 WHERE id=?", (rid,)).fetchone()
                     if ex and str(ex["author_key"]) == str(author_key):
                         ver = int(ex["version"]) + 1
-                        conn.execute("UPDATE arl_rules_v4 SET title=?, version=?, arl_json=?, playtest_json=?, updated_at=? WHERE id=?", (str(title)[:64], ver, raw, json.dumps(playtest or {}), now, rid))
+                        conn.execute("UPDATE arl_rules_v4 SET title=?, version=?, arl_json=?, playtest_json=?, updated_at=? WHERE id=?", (str(title)[:64], ver, raw, raw_pt, now, rid))
                         return {"ok": True, "id": rid, "version": ver}
+                    elif ex:
+                        return {"ok": False, "forbidden": True, "error": "Only the rule author may update this ARL rule"}
                 rid = f"arl4_{secrets.token_hex(5)}"
                 conn.execute(
                     "INSERT INTO arl_rules_v4 (id, author_key, author_name, title, version, parent_id, arl_json, playtest_json, created_at, updated_at) VALUES (?,?,?, ?,1,?,?,?,?,?)",
-                    (rid, str(author_key)[:32], str(author_name)[:24], str(title)[:64], str(parent_id or "")[:32], raw, json.dumps(playtest or {}), now, now),
+                    (rid, str(author_key)[:32], str(author_name)[:24], str(title)[:64], str(parent_id or "")[:32], raw, raw_pt, now, now),
                 )
         return {"ok": True, "id": rid, "version": 1}
 
@@ -5176,7 +5338,7 @@ class GameDatabase:
             for r in rows
         ]
 
-    # --- Safe AI Model Registry v4 ---
+    # --- Safe AI Model Registry v4/v5 (Strict Ownership & Allowlist Validation) ---
     def register_ai_model_v4(self, owner_key, owner_name, model_meta):
         if not isinstance(model_meta, dict):
             return {"ok": False, "error": "Invalid model metadata"}
@@ -5186,13 +5348,23 @@ class GameDatabase:
         mh = str(model_meta.get("modelHash") or "").strip()[:64]
         if not mh:
             return {"ok": False, "error": "Missing modelHash integrity digest"}
+        arch = str(model_meta.get("arch") or "light_4x4")[:24]
+        algo = str(model_meta.get("algorithm") or "tc")[:24]
+        if arch not in ("light_4x4", "standard_6x4", "pro_5tuple", "custom_lut"):
+            return {"ok": False, "error": "Unsupported model architecture"}
+        if algo not in ("td0", "td_lambda", "tc", "hybrid", "expectimax"):
+            return {"ok": False, "error": "Unsupported model algorithm"}
         mid = str(model_meta.get("id") or f"mdl4_{secrets.token_hex(5)}")[:48]
+        ok_k = str(owner_key or "").strip().lower()[:32]
         now = int(time.time())
         with DB_LOCK:
             with self._connect() as conn:
+                ex = conn.execute("SELECT owner_key FROM ai_models_v4 WHERE id=?", (mid,)).fetchone()
+                if ex and str(ex["owner_key"]).lower() != ok_k:
+                    return {"ok": False, "forbidden": True, "error": "Only the model owner may overwrite this model ID"}
                 conn.execute(
                     "INSERT OR REPLACE INTO ai_models_v4 (id, owner_key, owner_name, name, version, arch, algorithm, episodes, model_hash, meta_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                    (mid, str(owner_key or "")[:32], str(owner_name or "Researcher")[:24], str(model_meta.get("name") or "Model")[:48], max(1, int(model_meta.get("version") or 1)), str(model_meta.get("arch") or "light_4x4")[:24], str(model_meta.get("algorithm") or "tc")[:24], max(0, int(model_meta.get("episodes") or 0)), mh, raw, now),
+                    (mid, ok_k, str(owner_name or "Researcher")[:24], str(model_meta.get("name") or "Model")[:48], max(1, int(model_meta.get("version") or 1)), arch, algo, max(0, int(model_meta.get("episodes") or 0)), mh, raw, now),
                 )
         return {"ok": True, "id": mid, "modelHash": mh}
 

@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import os
+import posixpath
 import re
 import secrets
 import smtplib
@@ -20,7 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from db import CloudSaveConflictError, GameDatabase
 import moderation
@@ -80,6 +81,7 @@ SUBDOMAIN_PAGE_MAP = {
     "academy.2048arena.app": "academy.html",
     "lab.2048arena.app": "lab.html",
     "workshop.2048arena.app": "workshop.html",
+    "create.2048arena.app": "workshop.html",
 }
 CLEAN_PATH_PAGE_MAP = {
     "/play": "play.html",
@@ -96,6 +98,7 @@ CLEAN_PATH_PAGE_MAP = {
     "/lab.html": "lab.html",
     "/workshop": "workshop.html",
     "/workshop.html": "workshop.html",
+    "/create": "workshop.html",
 }
 TRUSTED_WEB_HOSTS = {
     "2048arena.app",
@@ -106,6 +109,7 @@ TRUSTED_WEB_HOSTS = {
     "academy.2048arena.app",
     "lab.2048arena.app",
     "workshop.2048arena.app",
+    "create.2048arena.app",
 }
 LIKE_DEDUPE = {}
 LIKE_DEDUPE_MAX = 8000
@@ -1070,7 +1074,7 @@ def hash_pin_legacy(pin, salt):
     return hashlib.sha256(f"{salt}:{pin}".encode("utf-8")).hexdigest()
 
 
-def hash_pin(pin, salt, iterations=120000):
+def hash_pin(pin, salt, iterations=600000):
     dk = hashlib.pbkdf2_hmac("sha256", str(pin).encode("utf-8"), str(salt).encode("utf-8"), iterations)
     return f"pbkdf2${iterations}${dk.hex()}"
 
@@ -1633,15 +1637,17 @@ class GameHandler(SimpleHTTPRequestHandler):
 
     def _get_trusted_cors_origin(self):
         origin = (self.headers.get("Origin") or "").strip()
-        if not origin:
+        if not origin or origin.lower() == "null":
             return ""
         low = origin.lower()
-        if low in ("https://localhost", "http://localhost", "capacitor://localhost", "ionic://localhost"):
+        if low in ("https://localhost", "capacitor://localhost", "ionic://localhost"):
             return origin
+        req_host = (self.headers.get("Host") or "").split(":")[0].lower()
+        is_local_srv = req_host in ("localhost", "127.0.0.1", "") or os.environ.get("DEV_MODE") == "1"
         try:
             u = urlparse(origin)
             host = (u.hostname or "").lower()
-            if host in ("localhost", "127.0.0.1") and u.scheme in ("http", "https", "capacitor"):
+            if is_local_srv and host in ("localhost", "127.0.0.1") and u.scheme in ("http", "https", "capacitor"):
                 return origin
             if host in TRUSTED_WEB_HOSTS and u.scheme == "https":
                 return origin
@@ -1664,7 +1670,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             "img-src 'self' data: blob: https://lh3.googleusercontent.com; worker-src 'self'; "
             "frame-src 'self' https://accounts.google.com/gsi/; "
             "connect-src 'self' https://2048arena.app https://www.2048arena.app https://*.2048arena.app https://2048.terrier-adder.ts.net https://accounts.google.com/gsi/; "
-            f"{fa_rule}; object-src 'none'; base-uri 'self'",
+            f"{fa_rule}; object-src 'none'; base-uri 'self'; form-action 'self'",
         )
         if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or (self.headers.get("CF-Visitor") or ""):
             self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -1710,19 +1716,22 @@ class GameHandler(SimpleHTTPRequestHandler):
 
     def is_csrf_origin_valid(self):
         origin = (self.headers.get("Origin") or "").strip()
-        if not origin or origin == "null":
+        if origin.lower() == "null":
+            return False
+        if not origin:
+            sfs = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if sfs == "cross-site":
+                return False
             return True
         try:
             o_host = (urlparse(origin).netloc or "").lower()
             req_host = (self.headers.get("Host") or "").lower()
             if not o_host or not req_host:
-                return True
+                return False
             if o_host == req_host:
                 return True
-            # Allow Capacitor/Android WebView native shell trusted origins
             if self._get_trusted_cors_origin():
                 return True
-            # Allow localhost/127.0.0.1 equivalence in local development
             o_name = o_host.split(":")[0]
             r_name = req_host.split(":")[0]
             if o_name in ("127.0.0.1", "localhost") and r_name in ("127.0.0.1", "localhost"):
@@ -1749,7 +1758,12 @@ class GameHandler(SimpleHTTPRequestHandler):
             if code == 200 and isinstance(payload, dict):
                 req_host = (self.headers.get("Host") or "").split(":")[0].lower()
                 is_prod_dom = req_host == "2048arena.app" or req_host.endswith(".2048arena.app")
-                dom_attr = "; Domain=.2048arena.app; Secure" if is_prod_dom else ""
+                is_https = (
+                    is_prod_dom
+                    or (self.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+                    or "https" in (self.headers.get("CF-Visitor") or "").lower()
+                )
+                dom_attr = "; Domain=.2048arena.app; Secure" if is_prod_dom else ("; Secure" if is_https else "")
                 st_tok = str(payload.get("sessionToken") or "").strip()
                 req_path = self.path.split("?", 1)[0]
                 if st_tok and "\r" not in st_tok and "\n" not in st_tok and ";" not in st_tok:
@@ -1830,30 +1844,22 @@ class GameHandler(SimpleHTTPRequestHandler):
         return data
 
     def _is_blocked_http_path(self, parsed_path):
-        clean_path = parsed_path.lstrip("/")
-        basename = os.path.basename(parsed_path.rstrip("/"))
+        decoded = unquote(str(parsed_path or "")).replace("\\", "/")
+        norm = posixpath.normpath(decoded)
+        clean_path = norm.lstrip("/").lower()
+        basename = posixpath.basename(norm.rstrip("/")).lower()
+        blocked_lower = {f.lower() for f in BLOCKED_HTTP_FILES}
+        if ".." in decoded or "/." in decoded or norm.startswith("/."):
+            return True
         return (
-            basename in BLOCKED_HTTP_FILES
-            or basename in ("package.json", "package-lock.json", "capacitor.config.json", "keystore.properties")
+            basename in blocked_lower
+            or basename in ("package.json", "package-lock.json", "capacitor.config.json", "keystore.properties", ".env")
             or basename.startswith(".")
-            or basename.endswith(".tmp")
-            or basename.endswith(".py")
-            or basename.endswith(".pyw")
-            or basename.endswith(".db")
-            or basename.endswith(".keystore")
-            or basename.endswith(".jks")
-            or basename.endswith(".aab")
-            or basename.endswith(".apk")
-            or clean_path.startswith("tests/")
-            or clean_path.startswith("android/")
-            or clean_path.startswith("dist/")
-            or clean_path.startswith("node_modules/")
-            or clean_path.startswith("scripts/")
-            or clean_path.startswith("downloads/")
-            or clean_path.startswith("backups/")
-            or clean_path.startswith("docs/")
-            or clean_path.startswith("store_assets/")
-            or clean_path.startswith("__pycache__/")
+            or basename.endswith((".tmp", ".py", ".pyw", ".db", ".db-wal", ".db-shm", ".keystore", ".jks", ".aab", ".apk", ".zip", ".log", ".bat", ".sh"))
+            or clean_path.startswith((
+                "tests/", "android/", "dist/", "node_modules/", "scripts/", "downloads/",
+                "backups/", "docs/", "store_assets/", "__pycache__/", "sdk/", ".git/", ".github/",
+            ))
         )
 
     def _get_cookie(self, cookie_name):
@@ -2050,6 +2056,26 @@ class GameHandler(SimpleHTTPRequestHandler):
             if os.path.isfile(qr_path):
                 self.send_gzip_static(qr_path, "image/jpeg", "public, max-age=86400", head_only=head_only)
                 return True
+        if parsed.path.startswith("/wasm/") and parsed.path.endswith(".wasm"):
+            w_name = os.path.basename(unquote(parsed.path))
+            w_path = os.path.realpath(os.path.join(BASE_DIR, "wasm", w_name))
+            w_root = os.path.realpath(os.path.join(BASE_DIR, "wasm"))
+            if w_path.startswith(w_root + os.sep) and os.path.isfile(w_path) and parsed.path == f"/wasm/{w_name}":
+                self.send_gzip_static(w_path, "application/wasm", "public, max-age=86400", head_only=head_only)
+                return True
+        if parsed.path.startswith("/models/") and (parsed.path.endswith(".ntbin.gz") or parsed.path.endswith(".json") or parsed.path.endswith(".bin")):
+            m_name = os.path.basename(unquote(parsed.path))
+            m_path = os.path.realpath(os.path.join(BASE_DIR, "models", m_name))
+            m_root = os.path.realpath(os.path.join(BASE_DIR, "models"))
+            if m_path.startswith(m_root + os.sep) and os.path.isfile(m_path) and parsed.path == f"/models/{m_name}":
+                ctype = "application/json; charset=utf-8" if m_name.endswith(".json") else "application/octet-stream"
+                self.send_gzip_static(m_path, ctype, "public, max-age=86400", head_only=head_only)
+                return True
+        if parsed.path == "/version.json":
+            v_path = os.path.join(BASE_DIR, "version.json")
+            if os.path.isfile(v_path):
+                self.send_gzip_static(v_path, "application/json; charset=utf-8", "no-cache", head_only=head_only)
+                return True
         if parsed.path == "/icon.svg":
             ic_path = os.path.join(BASE_DIR, "icon.svg")
             if os.path.isfile(ic_path):
@@ -2058,7 +2084,13 @@ class GameHandler(SimpleHTTPRequestHandler):
         if self._is_blocked_http_path(parsed.path):
             self.send_error(403, "Forbidden")
             return True
-        return False
+        # Strict allowlist: reject directory browsing & unknown static paths instead of falling back to SimpleHTTPRequestHandler!
+        decoded_p = unquote(parsed.path or "")
+        if decoded_p.endswith("/"):
+            self.send_error(403, "Directory listing disabled")
+            return True
+        self.send_error(404, "Not Found")
+        return True
 
     @staticmethod
     def _normalize_api_path(raw_path):
@@ -2092,10 +2124,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             return
         if self._serve_static_or_guard(parsed, head_only=True):
             return
-        try:
-            super().do_HEAD()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout, OSError):
-            pass
+        self.send_error(404, "Not Found")
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -2133,7 +2162,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                             "signedIn": True,
                             "userKey": tok_user,
                             "name": prof.get("name") or tok_user,
-                            "avatarId": prof.get("avatarId") or "cat",
+                            "avatarId": prof.get("avatar") or prof.get("avatarId") or "tile2048",
                         })
                         return
             self.send_json(200, {"ok": True, "signedIn": False, "userKey": "", "name": "", "avatarId": ""})
@@ -2572,7 +2601,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "puzzles": DB.list_foundry_puzzles_v4(archetype=arch)})
             return
 
-        if parsed.path == "/api/v4/arl/rules":
+        if parsed.path in ("/api/v4/arl/rules", "/api/v4/arl/list"):
             self.send_json(200, {"ok": True, "rules": DB.list_arl_rules_v4()})
             return
 
@@ -2660,12 +2689,21 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "metrics": DB.compute_retention_and_ops_metrics(days=days, env=env)})
             return
 
+        if parsed.path == "/api/v5/admin/ops_overview":
+            if not self._is_admin_authed(parsed):
+                self.send_json(401, {"ok": False, "error": "Unauthorized"})
+                return
+            qs = parse_qs(parsed.query)
+            try:
+                days = int((qs.get("days", ["30"])[0] or "30"))
+            except ValueError:
+                days = 30
+            self.send_json(200, {"ok": True, "ops": DB.get_ops_overview_v5(days=days), "uptimeSec": int(time.time() - STARTED_AT)})
+            return
+
         if self._serve_static_or_guard(parsed, head_only=False):
             return
-        try:
-            super().do_GET()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout, OSError):
-            pass
+        self.send_error(404, "Not Found")
 
     def do_POST(self):
         if not self.is_csrf_origin_valid():
@@ -3608,6 +3646,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                 DB.rename_cloud_saves(old_key, new_key)
                 DB.rename_user_blocks(old_key, new_key)
                 DB.rename_identity_user(old_key, new_key)
+                DB.rename_user_all_tables(old_key, new_key, new_name)
 
             # Migrate friend chat threads & sender names
             all_threads = load_json(FRIEND_MSG_FILE, {})
@@ -3686,7 +3725,13 @@ class GameHandler(SimpleHTTPRequestHandler):
                 if len(kept_threads) != len(all_threads):
                     save_json(FRIEND_MSG_FILE, kept_threads)
 
-        self.send_json(200, {"ok": True, "deletedName": deleted_name})
+            plaza = load_json(PLAZA_FILE, [])
+            if isinstance(plaza, list):
+                kept_plaza = [m for m in plaza if not (isinstance(m, dict) and str(m.get("name", "")).lower() == key)]
+                if len(kept_plaza) != len(plaza):
+                    save_json(PLAZA_FILE, kept_plaza)
+
+        self.send_json(200, {"ok": True, "deletedName": deleted_name, "loggedOut": True})
 
     def handle_profile_export_post(self):
         try:
@@ -3920,21 +3965,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             profiles = load_json(PROFILE_FILE, {})
             if not isinstance(profiles, dict):
                 profiles = {}
-            key = None
-            if raw_tok:
-                tok_user = DB.lookup_session(hash_session_token(raw_tok))
-                if tok_user and tok_user in profiles:
-                    key = tok_user
-            if not key and raw_name and pin:
-                cand_k = raw_name.lower()
-                prof_c = profiles.get(cand_k)
-                ok_v, _ = verify_profile_pin(prof_c, pin)
-                if ok_v:
-                    key = cand_k
-            if not key or key not in profiles:
-                self.send_json(401, {"ok": False, "error": "身份校验失败，请重新登录"})
+            ok_a, code_a, err_a, key, prof = self._authenticate_account_locked(profiles, payload, "name")
+            if not ok_a:
+                self.send_json(code_a, {"ok": False, "error": err_a})
                 return
-            prof = profiles[key]
             code = set_profile_recovery_code(prof)
             profiles[key] = prof
             save_json(PROFILE_FILE, profiles)
@@ -5265,7 +5299,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             return
         if get_support_upstream_url() and not get_telegram_poll_enabled():
             try:
-                st, data = proxy_support_upstream("GET", f"/api/support/messages?sessionId={urllib.request.quote(session_id)}")
+                st, data = proxy_support_upstream("GET", f"/api/support/messages?sessionId={quote(session_id)}")
                 self.send_json(st, data)
                 return
             except Exception as exc:
@@ -5360,6 +5394,13 @@ class GameHandler(SimpleHTTPRequestHandler):
         self.send_json(200, {"ok": True, "sessionId": session_id, "messages": msgs_out})
 
     def handle_telemetry_event_post(self):
+        if (self.headers.get("DNT") or "").strip() == "1" or (self.headers.get("Sec-GPC") or "").strip() == "1":
+            self.send_json(200, {"ok": True, "optedOut": True})
+            return
+        uk = self._require_authed_user_key()
+        if uk and DB.get_user_privacy(uk).get("analyticsOptOut"):
+            self.send_json(200, {"ok": True, "optedOut": True})
+            return
         try:
             payload = self.read_json_body()
             if not isinstance(payload, dict):
@@ -5368,8 +5409,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
         host_hdr = (self.headers.get("Host") or "").lower()
-        raw_env = str(payload.get("env", "")).strip().lower()
-        inferred_env = raw_env if raw_env in ("prod", "dev", "test") else ("dev" if ("127.0.0.1" in host_hdr or "localhost" in host_hdr) else "prod")
+        # Derive env strictly from server host (never trust client-supplied env)
+        inferred_env = "dev" if ("127.0.0.1" in host_hdr or "localhost" in host_hdr) else "prod"
+        ua_low = (self.headers.get("User-Agent") or "").lower()
+        is_bot = any(tok in ua_low for tok in ("bot", "crawler", "spider", "headless", "curl/", "wget/"))
         ok = DB.record_telemetry(
             payload.get("eventType", ""),
             payload.get("category", ""),
@@ -5377,6 +5420,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             payload.get("value", 0),
             payload.get("sessionId", ""),
             env=inferred_env,
+            is_bot=is_bot,
         )
         self.send_json(200 if ok else 400, {"ok": ok})
 
@@ -5567,9 +5611,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                 ],
                 "standings": rows[:30],
             },
-            "pastSeasons": [
-                {"id": "S2026Q3", "title": "2026 Q3 先锋试炼赛季", "champion": rows[0]["name"] if rows else "ArenaBot-Master", "topElo": rows[0]["elo"] if rows else 1680, "participants": max(12, len(rows))}
-            ],
+            "pastSeasons": DB.list_season_archives(),
         })
 
     def handle_tournament_create_post(self):
@@ -6200,9 +6242,9 @@ class GameHandler(SimpleHTTPRequestHandler):
     def handle_admin_analytics_get(self, parsed):
         expected = get_or_init_admin_token()
         qs = parse_qs(parsed.query)
-        provided = (self.headers.get("X-Admin-Token") or (qs.get("token", [""])[0] or "")).strip()
+        provided = (self.headers.get("X-Admin-Token") or "").strip()
         if not provided or not hmac.compare_digest(provided, expected):
-            self.send_json(401, {"ok": False, "error": "Unauthorized: invalid admin token"})
+            self.send_json(401, {"ok": False, "error": "Unauthorized: X-Admin-Token header required"})
             return
         try:
             days = max(1, min(365, int((qs.get("days", ["30"])[0] or "30"))))
@@ -6237,8 +6279,7 @@ class GameHandler(SimpleHTTPRequestHandler):
 
     def _is_admin_authed(self, parsed=None):
         expected = get_or_init_admin_token()
-        qs = parse_qs(parsed.query) if parsed is not None else {}
-        provided = (self.headers.get("X-Admin-Token") or (qs.get("token", [""])[0] or "")).strip()
+        provided = (self.headers.get("X-Admin-Token") or "").strip()
         return bool(provided and hmac.compare_digest(provided, expected))
 
     def _read_custom_words_locked(self):
@@ -6855,6 +6896,13 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
         sid = str(payload.get("seriesId", "")).strip()[:32]
+        cur_ser = DB.get_series_match(sid) if hasattr(DB, "get_series_match") else None
+        if cur_ser:
+            pa_k = str(cur_ser.get("playerA", "")).strip().lower()
+            pb_k = str(cur_ser.get("playerB", "")).strip().lower()
+            if uk not in (pa_k, pb_k):
+                self.send_json(403, {"ok": False, "error": "Only series participants may record games"})
+                return
         ok, err, ser = DB.record_series_game(
             sid,
             payload.get("scoreA", 0),
@@ -7315,7 +7363,13 @@ class GameHandler(SimpleHTTPRequestHandler):
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
-        priv = DB.set_user_privacy(uk, payload.get("profileVisibility", "public"), payload.get("showOnline", True), payload.get("allowChallenges", True))
+        priv = DB.set_user_privacy(
+            uk,
+            payload.get("profileVisibility", "public"),
+            payload.get("showOnline", True),
+            payload.get("allowChallenges", True),
+            analytics_opt_out=bool(payload.get("analyticsOptOut", False)),
+        )
         self.send_json(200, {"ok": True, "privacy": priv})
 
     def handle_profile_migrate_guest_post(self):
@@ -7660,19 +7714,23 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
         res = DB.save_tournament_v4(uk, p.get("tournament") if isinstance(p.get("tournament"), dict) else p)
-        self.send_json(200 if res.get("ok") else 400, res)
+        self.send_json(200 if res.get("ok") else (403 if res.get("forbidden") else 400), res)
 
     def handle_v4_spectator_push_post(self):
         if not self.check_rate_limit("v4_spec", 60):
             self.send_json(429, {"ok": False, "error": "Too many requests"})
+            return
+        uk = self._require_authed_user_key()
+        if not uk:
+            self.send_json(401, {"ok": False, "error": "Sign in required to broadcast spectator frames"})
             return
         try:
             p = self.read_json_dict(max_bytes=32768)
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
-        res = DB.push_spectator_frame_v4(p.get("matchId", ""), p.get("frame", {}), p.get("delaySec", 15))
-        self.send_json(200 if res.get("ok") else 400, res)
+        res = DB.push_spectator_frame_v4(p.get("matchId", ""), p.get("frame", {}), p.get("delaySec", 15), owner_key=uk)
+        self.send_json(200 if res.get("ok") else (403 if res.get("forbidden") else 400), res)
 
     def handle_v4_club_challenge_post(self):
         if not self.check_rate_limit("v4_club_ch", 15):
@@ -7687,8 +7745,8 @@ class GameHandler(SimpleHTTPRequestHandler):
         except Exception:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
-        res = DB.create_club_challenge_v4(p.get("clubId", ""), p.get("title", "Club Challenge"), p.get("kind", "internal"), p.get("opponentClubId", ""), p.get("seed", ""), p.get("targetScore", 2048))
-        self.send_json(200, res)
+        res = DB.create_club_challenge_v4(p.get("clubId", ""), p.get("title", "Club Challenge"), p.get("kind", "internal"), p.get("opponentClubId", ""), p.get("seed", ""), p.get("targetScore", 2048), actor_key=uk)
+        self.send_json(200 if res.get("ok") else (403 if res.get("forbidden") else 400), res)
 
     def handle_v4_foundry_publish_post(self):
         if not self.check_rate_limit("v4_foundry", 20):
@@ -7723,7 +7781,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "Title too short"})
             return
         res = DB.publish_arl_rule_v4(uk, self._get_profile_display_name(uk), title, p.get("arl", {}), p.get("playtest", {}), p.get("parentId", ""), p.get("id", ""))
-        self.send_json(200 if res.get("ok") else 400, res)
+        self.send_json(200 if res.get("ok") else (403 if res.get("forbidden") else 400), res)
 
     def handle_v4_model_register_post(self):
         if not self.check_rate_limit("v4_models", 15):
@@ -7739,13 +7797,14 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
         res = DB.register_ai_model_v4(uk, self._get_profile_display_name(uk), p.get("model") if isinstance(p.get("model"), dict) else p)
-        self.send_json(200 if res.get("ok") else 400, res)
+        self.send_json(200 if res.get("ok") else (403 if res.get("forbidden") else 400), res)
 
     def log_message(self, fmt, *args):
         p = getattr(self, "path", "")
         if "/api/health" in p or "/api/live/" in p or "/api/support/messages" in p or "/api/telemetry/" in p or "/api/pvp/sync" in p:
             return
-        write_log(f"[{self.log_date_time_string()}] {fmt % args}")
+        line = re.sub(r"(?i)(token|pin|secret|password)=[^&\s]+", r"\1=REDACTED", fmt % args)
+        write_log(f"[{self.log_date_time_string()}] {line}")
 
 
 class RobustThreadingHTTPServer(ThreadingHTTPServer):

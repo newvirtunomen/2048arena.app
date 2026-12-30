@@ -1653,7 +1653,9 @@ def run_tests():
                     assert c_tr4 == 200
                     c_trl4, _, b_trl4 = req("/api/v4/tournaments")
                     assert c_trl4 == 200 and any(x["id"] == "t4_test_cup" for x in json.loads(b_trl4)["tournaments"])
-                    c_sp4, _, _ = req("/api/v4/spectator/push", method="POST", body={"matchId": t4_id, "delaySec": 15, "frame": {"ts": 1000000, "turn": 1, "boards": [], "rng": {"secret": 1}}})
+                    c_sp4_unauth, _, _ = req("/api/v4/spectator/push", method="POST", body={"matchId": t4_id, "delaySec": 15, "frame": {"ts": 1000000, "turn": 1, "boards": []}})
+                    assert c_sp4_unauth == 401
+                    c_sp4, _, _ = req("/api/v4/spectator/push", method="POST", body={"matchId": t4_id, "delaySec": 15, "frame": {"ts": 1000000, "turn": 1, "boards": [], "rng": {"secret": 1}}}, headers={"X-Session-Token": etok1})
                     assert c_sp4 == 200
                     c_sv_early, _, b_sv_early = req(f"/api/v4/spectator/view?matchId={t4_id}&nowMs=1005000")
                     assert c_sv_early == 200 and json.loads(b_sv_early)["available"] is False
