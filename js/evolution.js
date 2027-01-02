@@ -199,6 +199,18 @@
   // =========================================================================
   // 2. HOME MODULE — Clean, Personalized, Non-Cluttered Dashboard (Sec 2.1)
   // =========================================================================
+  const PORTAL_SVG_ICONS = {
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg>',
+    expedition: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+    puzzles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><circle cx="12" cy="12" r="4"/></svg>',
+    arena: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+    academy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>',
+    workshop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+    lab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>',
+    profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>',
+    developer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+  };
+
   async function renderHomePane() {
     const pane = document.getElementById("modPaneHome");
     if (!pane) return;
@@ -210,22 +222,29 @@
 
     pane.innerHTML = `
       <div class="minimal-home-shell">
-        <div class="minimal-cta-row">
-          <button class="btn minimal-cta-primary" id="evoHomePlayClassic" type="button">
-            <span>▶</span>
-            <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
-          </button>
-          <button class="btn-sec minimal-cta-sec" id="evoHomeDailyBtn" type="button">
-            <span>📅</span>
-            <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
-          </button>
-          ${hasContinue ? `<button class="btn-sec minimal-cta-sec" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续对局"}</button>` : ""}
+        <div class="minimal-hero-stage">
+          <div class="minimal-hero-copy">
+            <span class="minimal-hero-kicker">${enUi ? "BEYOND THE GRID · FREE & OPEN STRATEGY PLATFORM" : "BEYOND THE GRID · 免费无广告策略平台"}</span>
+            <h2 class="minimal-hero-heading">${enUi ? "Master the Grid. Compete Worldwide." : "纯粹数字策略 · 40 种玩法与 AI 竞技"}</h2>
+            <p class="minimal-hero-desc">${enUi ? "Play classic 2048 instantly as a guest, challenge deterministic daily seeds, or explore roguelike expeditions & neural AI." : "无需注册即可畅玩经典 2048、全球同种子竞技、肉鸽远征与神经网络 AI 实验室。"}</p>
+          </div>
+          <div class="minimal-cta-row">
+            <button class="btn minimal-cta-primary" id="evoHomePlayClassic" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
+            </button>
+            <button class="btn-sec minimal-cta-sec" id="evoHomeDailyBtn" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+              <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
+            </button>
+            ${hasContinue ? `<button class="btn-sec minimal-cta-sec" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续对局"}</button>` : ""}
+          </div>
         </div>
 
         <div class="minimal-portal-section">
           <div class="minimal-portal-head">
-            <span>${enUi ? "Sub-Portals" : "独立子门户"}</span>
-            <span class="minimal-portal-count">${subPortals.length} ${enUi ? "Dedicated Apps" : "大专区"}</span>
+            <span>${enUi ? "Explore Dedicated Studios" : "探索独立专区"}</span>
+            <span class="minimal-portal-count">${subPortals.length} ${enUi ? "Studios" : "大专区"}</span>
           </div>
           <div class="minimal-portal-grid" id="minimalPortalGrid">
             ${subPortals.map((sp) => {
@@ -233,8 +252,12 @@
               const desc = enUi ? sp.subEn : sp.subZh;
               const href = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl(sp.id) : `/${sp.id}`;
               const hostHint = `${sp.sub}.${Portal?.PROD_ROOT || "2048arena.app"}`;
+              const svgIco = PORTAL_SVG_ICONS[sp.id] || PORTAL_SVG_ICONS.play;
               return `<a class="minimal-portal-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
-                <span class="minimal-portal-ico" aria-hidden="true">${sp.icon}</span>
+                <div class="minimal-portal-top">
+                  <span class="minimal-portal-ico-badge" aria-hidden="true">${svgIco}</span>
+                  <span class="minimal-portal-arrow" aria-hidden="true">→</span>
+                </div>
                 <span class="minimal-portal-copy">
                   <strong>${esc(title)}</strong>
                   <small>${esc(desc)}</small>

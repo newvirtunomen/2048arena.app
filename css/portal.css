@@ -858,3 +858,276 @@ body[data-exp-act="4"] .exp-chronicle-banner {
   font-weight: 900;
   color: #ffffff;
 }
+
+/* =====================================================================
+ * STUDIO ARCHITECTURAL SHELL UPGRADE — CRISP PALETTE, TOPBAR & TACTILE BOARD
+ * ===================================================================== */
+:root[data-theme="classic"],
+:root:not([data-theme]) {
+  --bg-page: #f4f3ef;
+  --bg-surface: #ffffff;
+  --bg-subtle: rgba(24, 24, 27, 0.045);
+  --text-strong: #18181b;
+  --text-main: #3f3f46;
+  --text-muted: #71717a;
+  --border: rgba(24, 24, 27, 0.09);
+  --btn-bg: #18181b;
+  --btn-fg: #ffffff;
+  --arena-gold: #d97706;
+}
+
+:root[data-theme="classic"] body,
+:root:not([data-theme]) body {
+  background-color: #f4f3ef;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(234, 88, 12, 0.07), transparent 60%),
+    linear-gradient(180deg, rgba(244, 243, 239, 0.90), rgba(244, 243, 239, 0.96)),
+    url("/assets/art/wallpaper_warm_paper.jpg");
+  background-size: 100% 100%, 100% 100%, cover;
+  background-position: center;
+}
+
+.portal-shell {
+  width: min(1320px, 98vw);
+  gap: 10px;
+}
+
+.portal-topbar {
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
+}
+[data-theme="dark"] .portal-topbar,
+[data-theme="obsidian"] .portal-topbar,
+[data-theme="midnight"] .portal-topbar,
+[data-theme="cyber"] .portal-topbar,
+[data-theme="oled"] .portal-topbar {
+  background: rgba(20, 20, 24, 0.88);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.portal-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #18181b;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.22);
+}
+
+.portal-nav {
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  max-width: 460px;
+}
+.portal-nav-link {
+  min-height: 34px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.portal-nav-link:hover {
+  background: rgba(24, 24, 27, 0.04);
+  border-color: transparent;
+  color: var(--text-strong);
+}
+.portal-nav-link.active {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.18);
+}
+
+/* Segmented-Control Sub-Bar */
+.portal-subbar {
+  padding: 5px 8px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+.portal-subtabs {
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+.portal-subtab {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.portal-subtab:hover {
+  color: var(--text-strong);
+}
+.portal-subtab.active {
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  border-color: var(--border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+[data-theme="dark"] .portal-subtab.active,
+[data-theme="obsidian"] .portal-subtab.active,
+[data-theme="oled"] .portal-subtab.active {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+
+/* Elevated Panel Craft */
+.portal-split {
+  gap: 12px;
+  align-items: stretch;
+}
+.portal-panel {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -8px rgba(15, 23, 42, 0.07);
+  gap: 12px;
+}
+.portal-panel-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.portal-panel-head h2 {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Architectural KPI Stat Pills */
+.portal-kpi-row {
+  gap: 8px;
+}
+.portal-kpi {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+.portal-kpi strong {
+  color: var(--text-strong);
+  font-weight: 800;
+}
+
+/* Refined Table Rows */
+.portal-table th {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 10px;
+  background: var(--bg-subtle);
+}
+.portal-table td {
+  padding: 9px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.portal-table tbody tr:hover {
+  background: var(--bg-subtle);
+}
+
+/* Modern Studio Catalog Card Grid */
+.portal-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.portal-mini-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease, border-color 160ms ease;
+}
+.portal-mini-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(217, 119, 6, 0.38);
+  box-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.12);
+}
+
+/* Tactile Precision-Milled 2048 Board & Luminous Tiles */
+.h4-grid {
+  gap: 8px;
+  padding: 10px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #2b2724 0%, #1c1917 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 14px 34px -8px rgba(24, 24, 27, 0.32),
+    0 2px 6px rgba(24, 24, 27, 0.16),
+    inset 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.h4-cell {
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  color: #a8a29e;
+  font-size: clamp(16px, 2.4vw, 26px);
+}
+.h4-cell-tile {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
+    0 4px 10px rgba(0, 0, 0, 0.26);
+}
+.h4-cell[data-v="2"]    { background: linear-gradient(165deg, #faf8f5, #ede7de); color: #292524; }
+.h4-cell[data-v="4"]    { background: linear-gradient(165deg, #f7ebd5, #ebd3ae); color: #292524; }
+.h4-cell[data-v="8"]    { background: linear-gradient(165deg, #fb923c, #ea580c); color: #ffffff; }
+.h4-cell[data-v="16"]   { background: linear-gradient(165deg, #f97316, #dc2626); color: #ffffff; }
+.h4-cell[data-v="32"]   { background: linear-gradient(165deg, #ef4444, #b91c1c); color: #ffffff; }
+.h4-cell[data-v="64"]   { background: linear-gradient(165deg, #e11d48, #9f1239); color: #ffffff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 14px rgba(225, 29, 72, 0.42); }
+.h4-cell[data-v="128"]  { background: linear-gradient(165deg, #fde047, #eab308); color: #422006; box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 4px 16px rgba(234, 179, 8, 0.45); }
+.h4-cell[data-v="256"]  { background: linear-gradient(165deg, #facc15, #d97706); color: #ffffff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 5px 18px rgba(217, 119, 6, 0.5); }
+.h4-cell[data-v="512"]  { background: linear-gradient(165deg, #f59e0b, #b45309); color: #ffffff; box-shadow: 0 0 0 1.5px rgba(254, 240, 138, 0.65) inset, 0 6px 20px rgba(245, 158, 11, 0.55); }
+.h4-cell[data-v="1024"] { background: linear-gradient(165deg, #6366f1, #4338ca); color: #ffffff; box-shadow: 0 0 0 1.5px rgba(199, 210, 254, 0.6) inset, 0 6px 22px rgba(79, 70, 229, 0.55); }
+.h4-cell[data-v="2048"] { background: linear-gradient(135deg, #fde047 0%, #f97316 48%, #a855f7 100%); color: #ffffff; box-shadow: 0 0 0 2px rgba(254, 249, 195, 0.8) inset, 0 8px 26px rgba(249, 115, 22, 0.6); }
+
+/* Mode Stage Framing (eliminates awkward blank bottom void on desktop) */
+.mode-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  padding: 14px 12px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  gap: 14px;
+}
+
+@media (max-width: 959px) {
+  .portal-nav {
+    padding: 4px 6px max(4px, env(safe-area-inset-bottom, 0px));
+    border-radius: 16px 16px 0 0;
+    background: rgba(255, 255, 255, 0.98);
+  }
+  [data-theme="dark"] .portal-nav,
+  [data-theme="obsidian"] .portal-nav,
+  [data-theme="oled"] .portal-nav {
+    background: rgba(18, 18, 22, 0.94);
+  }
+  .portal-panel {
+    padding: 12px;
+    border-radius: 14px;
+  }
+}
