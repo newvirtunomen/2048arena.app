@@ -44,7 +44,7 @@
       const en = () => P.isEn();
       const main = document.getElementById("labPortalMain");
 
-      let tab = new URLSearchParams(location.search).get("tab") || "training";
+      let tab = new URLSearchParams(location.search).get("tab") || "studio";
       let trSession = null;
       let trMsg = "";
       let trArch = "light_4x4";
@@ -55,6 +55,316 @@
       let trDemoGrid = null;
       let trDemoScore = 0;
       let trDemoMoves = 0;
+
+      // =========================================================================
+      // PLAYER AI STUDIO: CREATE, UPGRADE, DISPATCH SCORE-FARMING & AI LEADERBOARD
+      // =========================================================================
+      const MY_AIS_KEY = "arena2048_my_ais_v1";
+      const AI_LEAGUE_KEY = "arena2048_ai_league_v1";
+      const AI_EMBLEMS = ["🤖", "⚡", "🐉", "👑", "🧠", "🔥", "🦊", "🌌"];
+      const AI_ENGINES = [
+        { id: "expectimax", zh: "Expectimax 算力派", en: "Expectimax Search" },
+        { id: "ntuple",     zh: "N-Tuple 神经网络派", en: "N-Tuple Neural" },
+        { id: "minimax_ab", zh: "Minimax 剪枝派",     en: "Minimax Alpha-Beta" },
+        { id: "mcts",       zh: "MCTS 蒙特卡洛派",    en: "Monte Carlo Tree" },
+      ];
+      const OFFICIAL_AI_BENCHMARKS = [
+        { id: "off_exp", name: "Expectimax Master (官方)", emblem: "👑", engine: "expectimax", level: 9, bestScore: 28460, bestTile: 2048, owner: "Official", official: true },
+        { id: "off_ntu", name: "N-Tuple Pretrained (官方)", emblem: "🧠", engine: "ntuple", level: 8, bestScore: 21840, bestTile: 2048, owner: "Official", official: true },
+        { id: "off_mmx", name: "Minimax AB Pro (官方)", emblem: "⚡", engine: "minimax_ab", level: 6, bestScore: 12680, bestTile: 1024, owner: "Official", official: true },
+        { id: "off_mct", name: "MCTS Scout (官方)", emblem: "🔥", engine: "mcts", level: 4, bestScore: 6420, bestTile: 512, owner: "Official", official: true },
+        { id: "off_grd", name: "Greedy Baseline (官方)", emblem: "🤖", engine: "greedy", level: 1, bestScore: 2840, bestTile: 256, owner: "Official", official: true },
+      ];
+
+      function loadMyAis() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(MY_AIS_KEY) || "[]");
+          if (Array.isArray(raw) && raw.length) return raw;
+        } catch {}
+        const starter = [{
+          id: "ai_starter_1",
+          name: en() ? "Alpha-Zero Mk.I" : "星穹初号机",
+          emblem: "🤖",
+          engine: "expectimax",
+          level: 1,
+          xp: 120,
+          chips: { depth: 1, corner: 1, mono: 1, space: 1 },
+          runs: 0,
+          bestScore: 0,
+          bestTile: 0,
+        }];
+        try { localStorage.setItem(MY_AIS_KEY, JSON.stringify(starter)); } catch {}
+        return starter;
+      }
+      function saveMyAis(list) {
+        try { localStorage.setItem(MY_AIS_KEY, JSON.stringify(list.slice(0, 12))); } catch {}
+        syncAiLeague(list);
+      }
+      function syncAiLeague(myList) {
+        const user = P.getLocalUser ? P.getLocalUser() : { name: "Player" };
+        const entries = [
+          ...OFFICIAL_AI_BENCHMARKS,
+          ...myList.filter((a) => a.bestScore > 0).map((a) => ({
+            id: a.id, name: a.name, emblem: a.emblem, engine: a.engine,
+            level: a.level, bestScore: a.bestScore, bestTile: a.bestTile,
+            owner: user.name || "You", official: false,
+          })),
+        ].sort((a, b) => b.bestScore - a.bestScore);
+        try { localStorage.setItem(AI_LEAGUE_KEY, JSON.stringify(entries)); } catch {}
+        return entries;
+      }
+
+      let myAis = loadMyAis();
+      let activeAiId = myAis[0]?.id || "";
+      let showCreateAi = false;
+      let farmSess = null;
+      let farmTimer = null;
+      let farmStatusMsg = "";
+      let farmSpeedMs = 95;
+
+      function stopFarmTimer() {
+        if (farmTimer) { clearInterval(farmTimer); farmTimer = null; }
+      }
+      function getActiveAi() {
+        return myAis.find((a) => a.id === activeAiId) || myAis[0];
+      }
+      function chooseCustomAiMove(ai, session) {
+        const legal = E5.getLegalDirectionsForGrid(session.grid, session.rules);
+        if (!legal.length) return -1;
+        const c = ai.chips || { depth: 1, corner: 1, mono: 1, space: 1 };
+        const nodeBudget = 280 + c.depth * 320 + ai.level * 120;
+        const searchDepth = c.depth >= 4 ? 3 : 2;
+        try {
+          const ag = AG5.createAgent(ai.engine || "expectimax", { seed: `AI-${ai.id}` });
+          const obs = {
+            modeId: "normal", topology: "rect", mergeRule: "standard",
+            rows: 4, cols: 4, grid: session.grid, legalDirections: legal,
+          };
+          const ex = ag.explain(obs, { depth: searchDepth, maxNodes: nodeBudget });
+          if (ex && Array.isArray(ex.branches) && ex.branches.length) {
+            // Blend real search valuation with player's upgraded heuristic chips
+            let bestDir = ex.branches[0].dir;
+            let bestScore = -Infinity;
+            for (const br of ex.branches) {
+              const mv = E5.applyBoardMove(session.grid, br.dir, session.rules);
+              if (!mv.changed) continue;
+              const flat = mv.grid.flat();
+              const maxV = Math.max(...flat);
+              const empty = flat.filter((v) => v === 0).length;
+              const inCorner = (mv.grid[0][0] === maxV || mv.grid[0][3] === maxV || mv.grid[3][0] === maxV || mv.grid[3][3] === maxV) ? 1 : 0;
+              const topMono = (mv.grid[0][0] >= mv.grid[0][1] && mv.grid[0][1] >= mv.grid[0][2] && mv.grid[0][2] >= mv.grid[0][3]) ? 1 : 0;
+              const blended = Number(br.valuation || 0)
+                + inCorner * c.corner * 85
+                + topMono * c.mono * 55
+                + empty * c.space * 16;
+              if (blended > bestScore) { bestScore = blended; bestDir = br.dir; }
+            }
+            return bestDir;
+          }
+        } catch {}
+        return legal[0];
+      }
+      function finalizeFarmRun(ai, s) {
+        const earnedXp = Math.max(15, Math.round(s.score / 55) + (s.maxTile >= 1024 ? 120 : (s.maxTile >= 512 ? 50 : 15)));
+        ai.runs = (ai.runs || 0) + 1;
+        ai.xp = (ai.xp || 0) + earnedXp;
+        const isRecord = s.score > (ai.bestScore || 0);
+        if (isRecord) ai.bestScore = s.score;
+        if (s.maxTile > (ai.bestTile || 0)) ai.bestTile = s.maxTile;
+        saveMyAis(myAis);
+        farmStatusMsg = en()
+          ? `Run finished! Score ${s.score.toLocaleString()} (Max ${s.maxTile}) · +${earnedXp} XP${isRecord ? " · 🏆 NEW AI RECORD!" : ""}`
+          : `刷分完成！得分 ${s.score.toLocaleString()}（最高块 ${s.maxTile}）· 获得 +${earnedXp} ⚡算力点${isRecord ? " · 🏆 刷新 AI 最高纪录并入榜！" : ""}`;
+      }
+
+      function renderStudio() {
+        const ai = getActiveAi();
+        const league = syncAiLeague(myAis);
+        const myRank = league.findIndex((x) => x.id === ai.id) + 1;
+        const chips = [
+          { key: "depth",  icon: "🧠", zh: "算力深度", en: "Search Depth", descZh: "提升搜索节点上限", descEn: "Higher node budget" },
+          { key: "corner", icon: "📐", zh: "角位锁定", en: "Corner Lock",  descZh: "大块稳锁角落",   descEn: "Stronger corner anchor" },
+          { key: "mono",   icon: "🐍", zh: "蛇形平滑", en: "Snake Chain",  descZh: "优化单调连锁",   descEn: "Better monotonicity" },
+          { key: "space",  icon: "🛡️", zh: "空格生存", en: "Space Rescue", descZh: "降低死局风险",   descEn: "Deadlock survival" },
+        ];
+        main.innerHTML = `<div class="portal-split" style="max-width:1060px;width:100%;margin:0 auto;align-items:start;">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🤖 ${en() ? "My AI Roster & Upgrade Lab" : "我的 AI 战队 · 创建与升级"}</h2>
+              <button class="btn" id="aiToggleCreate" type="button" style="padding:5px 11px;font-size:11.5px;">+ ${en() ? "Create AI" : "新建 AI"}</button>
+            </div>
+            ${showCreateAi ? `<div class="portal-mini-card" style="gap:8px;border-color:rgba(251,191,36,0.45)!important;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <input id="newAiName" class="lb-input" placeholder="${en() ? "AI Name (e.g. Nova-X)" : "输入 AI 名称（如：星穹猎手）"}" style="flex:1;min-width:140px;padding:6px 10px;font-size:12px;" />
+                <select id="newAiEmb" class="theme-select" style="padding:6px 8px;font-size:13px;">${AI_EMBLEMS.map((em) => `<option value="${em}">${em}</option>`).join("")}</select>
+                <select id="newAiEng" class="theme-select" style="padding:6px 8px;font-size:12px;">${AI_ENGINES.map((eg) => `<option value="${eg.id}">${esc(en() ? eg.en : eg.zh)}</option>`).join("")}</select>
+              </div>
+              <div style="display:flex;gap:6px;justify-content:flex-end;">
+                <button class="btn-sec" id="newAiCancel" type="button" style="padding:5px 10px;font-size:11.5px;">${en() ? "Cancel" : "取消"}</button>
+                <button class="btn" id="newAiConfirm" type="button" style="padding:5px 12px;font-size:11.5px;">✓ ${en() ? "Create" : "确认创建"}</button>
+              </div>
+            </div>` : ""}
+            <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;">
+              ${myAis.map((a) => `<button type="button" data-pick-ai="${esc(a.id)}" class="${a.id === ai.id ? "btn" : "btn-sec"}" style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-size:12px;">
+                ${esc(a.emblem)} ${esc(a.name)} · Lv.${a.level}
+              </button>`).join("")}
+            </div>
+            <div class="portal-mini-card" style="gap:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#fbbf24,#ea580c);display:grid;place-items:center;font-size:22px;">${esc(ai.emblem)}</span>
+                  <div>
+                    <div style="font-size:16px;font-weight:900;color:#ffffff;">${esc(ai.name)} <span class="ds-badge" style="margin-left:4px;">Lv.${ai.level}</span></div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">${esc(AI_ENGINES.find((x) => x.id === ai.engine)?.[en() ? "en" : "zh"] || ai.engine)} · ${myRank > 0 ? (en() ? `Rank #${myRank}` : `榜第 #${myRank} 名`) : (en() ? "Unranked yet" : "暂未入榜")}</div>
+                  </div>
+                </div>
+                <span class="portal-kpi" style="border-color:rgba(251,191,36,0.4);">⚡ ${en() ? "XP" : "算力点"} <strong style="color:#fde68a;">${ai.xp || 0}</strong></span>
+              </div>
+              <div class="portal-kpi-row">
+                <span class="portal-kpi">${en() ? "Best Score" : "最高分"} <strong>${(ai.bestScore || 0).toLocaleString()}</strong></span>
+                <span class="portal-kpi">${en() ? "Best Tile" : "最高块"} <strong>${ai.bestTile || "—"}</strong></span>
+                <span class="portal-kpi">${en() ? "Runs" : "出战"} <strong>${ai.runs || 0}</strong></span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+                ${chips.map((ch) => {
+                  const lv = (ai.chips && ai.chips[ch.key]) || 1;
+                  const cost = lv * 60;
+                  const maxed = lv >= 5;
+                  return `<div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid var(--border);display:flex;flex-direction:column;gap:5px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong style="font-size:12px;">${ch.icon} ${esc(en() ? ch.en : ch.zh)}</strong>
+                      <span style="font-size:11px;font-weight:800;color:#fbbf24;">Lv.${lv}/5</span>
+                    </div>
+                    <small style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? ch.descEn : ch.descZh)}</small>
+                    <button type="button" class="${!maxed && (ai.xp || 0) >= cost ? "btn" : "btn-sec"}" data-upg-chip="${ch.key}" ${maxed || (ai.xp || 0) < cost ? "disabled" : ""} style="padding:4px 8px;font-size:11px;margin-top:2px;">
+                      ${maxed ? (en() ? "MAX" : "已满级") : `⬆ ${en() ? "Upgrade" : "升级"} (${cost} ⚡)`}
+                    </button>
+                  </div>`;
+                }).join("")}
+              </div>
+            </div>
+            <div class="portal-mini-card" style="align-items:center;gap:10px;">
+              <div style="width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                <strong style="font-size:13.5px;">🚀 ${en() ? "Dispatch AI Score Farming" : "派 AI 上场刷分冲榜"}</strong>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  <button class="btn" id="aiFarmWatch" type="button" style="padding:6px 12px;font-size:12px;">${farmTimer ? (en() ? "⏹ Stop" : "⏹ 停止") : (en() ? "▶ Live Watch" : "▶ 实时观战刷分")}</button>
+                  <button class="btn-sec" id="aiFarmFast1" type="button" style="padding:6px 10px;font-size:11.5px;">⚡ ${en() ? "Instant 1 Run" : "极速 1 局"}</button>
+                  <button class="btn-sec" id="aiFarmFast5" type="button" style="padding:6px 10px;font-size:11.5px;">🔥 ${en() ? "5-Run Sprint" : "5 局连刷冲榜"}</button>
+                </div>
+              </div>
+              ${farmSess ? `<div class="portal-kpi-row">
+                <span class="portal-kpi">${en() ? "Live Score" : "当前分"} <strong>${farmSess.score.toLocaleString()}</strong></span>
+                <span class="portal-kpi">${en() ? "Max" : "最大块"} <strong>${farmSess.maxTile}</strong></span>
+                <span class="portal-kpi">${en() ? "Moves" : "步数"} <strong>${farmSess.moves}</strong></span>
+              </div>${P.renderGridHtml(farmSess.grid, { maxW: 270 })}` : `<div style="font-size:12px;color:var(--text-muted);padding:12px 6px;text-align:center;">${en() ? "Click Live Watch or 5-Run Sprint to send your AI into real 2048 games, earn XP, upgrade chips, and climb the AI Leaderboard!" : "点击「实时观战刷分」或「5 局连刷冲榜」，派你的 AI 实战刷分赚算力点、升级芯片、冲击排行榜！"}</div>`}
+              ${farmStatusMsg ? `<div class="ds-notice" style="width:100%;font-size:11.5px;">${esc(farmStatusMsg)}</div>` : ""}
+            </div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>🏆 ${en() ? "AI Score-Farming Leaderboard" : "AI 刷分总排行榜"}</h2>
+              <span class="ds-badge">LIVE</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              ${league.slice(0, 10).map((row, idx) => {
+                const medal = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : `#${idx + 1}`));
+                const isMine = !row.official;
+                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:12px;background:${isMine ? "rgba(245,158,11,0.14)" : "rgba(255,255,255,0.04)"};border:1px solid ${isMine ? "rgba(251,191,36,0.42)" : "var(--border)"};">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <span style="font-size:15px;font-weight:900;min-width:24px;text-align:center;">${medal}</span>
+                    <div style="min-width:0;">
+                      <div style="font-size:12.5px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(row.emblem || "🤖")} ${esc(row.name)} <span style="font-size:10px;color:#fbbf24;">Lv.${row.level || 1}</span></div>
+                      <div style="font-size:10.5px;color:var(--text-muted);">${esc(row.owner)} · Max ${row.bestTile || 0}</div>
+                    </div>
+                  </div>
+                  <strong style="font-size:14px;color:#fde68a;font-variant-numeric:tabular-nums;">${Number(row.bestScore || 0).toLocaleString()}</strong>
+                </div>`;
+              }).join("")}
+            </div>
+          </aside>
+        </div>`;
+
+        document.getElementById("aiToggleCreate").onclick = () => { showCreateAi = !showCreateAi; render(); };
+        if (showCreateAi) {
+          document.getElementById("newAiCancel").onclick = () => { showCreateAi = false; render(); };
+          document.getElementById("newAiConfirm").onclick = () => {
+            const nm = (document.getElementById("newAiName").value || "").trim() || (en() ? `Bot-${myAis.length + 1}` : `战神 AI-${myAis.length + 1}`);
+            const emb = document.getElementById("newAiEmb").value || "🤖";
+            const eng = document.getElementById("newAiEng").value || "expectimax";
+            const created = { id: `ai_${Date.now().toString(36)}`, name: nm, emblem: emb, engine: eng, level: 1, xp: 100, chips: { depth: 1, corner: 1, mono: 1, space: 1 }, runs: 0, bestScore: 0, bestTile: 0 };
+            myAis.unshift(created);
+            activeAiId = created.id;
+            saveMyAis(myAis);
+            showCreateAi = false;
+            farmStatusMsg = en() ? `Created "${nm}" with 100 starter XP!` : `已创建专属 AI「${nm}」，附赠 100 初始算力点！`;
+            render();
+          };
+        }
+        main.querySelectorAll("[data-pick-ai]").forEach((b) => {
+          b.onclick = () => { stopFarmTimer(); activeAiId = b.getAttribute("data-pick-ai"); farmSess = null; farmStatusMsg = ""; render(); };
+        });
+        main.querySelectorAll("[data-upg-chip]").forEach((b) => {
+          b.onclick = () => {
+            const k = b.getAttribute("data-upg-chip");
+            const cur = (ai.chips && ai.chips[k]) || 1;
+            const cost = cur * 60;
+            if (cur >= 5 || (ai.xp || 0) < cost) return;
+            ai.xp -= cost;
+            ai.chips[k] = cur + 1;
+            const totalChips = Object.values(ai.chips).reduce((a, v) => a + v, 0);
+            ai.level = Math.min(10, 1 + Math.floor((totalChips - 4) / 2));
+            saveMyAis(myAis);
+            farmStatusMsg = en() ? `Upgraded ${k} to Lv.${cur + 1}! AI is now Lv.${ai.level}.` : `芯片升级成功（Lv.${cur + 1}）！当前 AI 综合等级 Lv.${ai.level}。`;
+            render();
+          };
+        });
+        document.getElementById("aiFarmWatch").onclick = () => {
+          if (farmTimer) { stopFarmTimer(); render(); return; }
+          farmSess = E5.createSession({ seed: `FARM-${Date.now().toString(36)}`, rules: { rows: 4, cols: 4 } });
+          farmStatusMsg = en() ? `${ai.name} is farming live...` : `${ai.name} 正在实时刷分冲榜中…`;
+          farmTimer = setInterval(() => {
+            if (!farmSess || farmSess.status !== "active" || farmSess.moves >= 240) {
+              stopFarmTimer();
+              if (farmSess) finalizeFarmRun(ai, farmSess);
+              if (tab === "studio") render();
+              return;
+            }
+            const d = chooseCustomAiMove(ai, farmSess);
+            if (d < 0) { stopFarmTimer(); finalizeFarmRun(ai, farmSess); if (tab === "studio") render(); return; }
+            E5.applyAction(farmSess, { type: "move", dir: d });
+            if (tab === "studio") render();
+          }, farmSpeedMs);
+          render();
+        };
+        const runInstantBatch = (count) => {
+          stopFarmTimer();
+          let bestRun = null;
+          let totalXp = 0;
+          for (let g = 0; g < count; g++) {
+            const s = E5.createSession({ seed: `SPRINT-${Date.now().toString(36)}-${g}`, rules: { rows: 4, cols: 4 } });
+            for (let m = 0; m < 180 && s.status === "active"; m++) {
+              const d = chooseCustomAiMove(ai, s);
+              if (d < 0) break;
+              E5.applyAction(s, { type: "move", dir: d });
+            }
+            if (!bestRun || s.score > bestRun.score) bestRun = s;
+            const xp = Math.max(15, Math.round(s.score / 55) + (s.maxTile >= 1024 ? 120 : (s.maxTile >= 512 ? 50 : 15)));
+            totalXp += xp;
+            ai.runs = (ai.runs || 0) + 1;
+            if (s.score > (ai.bestScore || 0)) ai.bestScore = s.score;
+            if (s.maxTile > (ai.bestTile || 0)) ai.bestTile = s.maxTile;
+          }
+          ai.xp = (ai.xp || 0) + totalXp;
+          saveMyAis(myAis);
+          farmSess = bestRun;
+          farmStatusMsg = en()
+            ? `${count}-Run Sprint done! Best ${bestRun.score.toLocaleString()} (Max ${bestRun.maxTile}) · +${totalXp} XP`
+            : `${count} 局连刷完成！最佳 ${bestRun.score.toLocaleString()} 分（最高块 ${bestRun.maxTile}）· 累计获得 +${totalXp} ⚡算力点，已更新 AI 排行榜！`;
+          render();
+        };
+        document.getElementById("aiFarmFast1").onclick = () => runInstantBatch(1);
+        document.getElementById("aiFarmFast5").onclick = () => runInstantBatch(5);
+      }
       let bmAlgoId = "expectimax";
       let bmModeId = "normal";
       let bmGamesCnt = 4;
@@ -454,21 +764,22 @@ obs, info = env.reset(seed="BENCH-1")</pre>
 
       function render() {
         if (tab === "benchmark") renderBenchmark();
+        else if (tab === "training") renderTraining();
         else if (tab === "explorer") renderExplorer();
         else if (tab === "analytics") renderAnalytics();
-        else renderTraining();
+        else renderStudio();
       }
 
       P.mountPortalShell({
         active: "lab",
         activeTab: tab,
         tabs: [
-          { id: "benchmark", zh: "⚡ 基准评测", en: "⚡ Benchmark" },
-          { id: "training", zh: "🧠 训练台 & 模型库", en: "🧠 Training & Models" },
-          { id: "explorer", zh: "🔎 策略透视器", en: "🔎 Strategy Explorer" },
-          { id: "analytics", zh: "📈 分析 & SDK", en: "📈 Analytics & SDK" },
+          { id: "studio", zh: "🤖 我的 AI 刷分", en: "🤖 My AI Squad" },
+          { id: "training", zh: "🧠 神经网络训练", en: "🧠 Neural Train" },
+          { id: "benchmark", zh: "⚡ 算法评测", en: "⚡ Benchmark" },
+          { id: "explorer", zh: "🔎 决策透视", en: "🔎 Explorer" },
         ],
-        onTabChange: (t) => { tab = t; render(); },
+        onTabChange: (t) => { stopFarmTimer(); tab = t; render(); },
       });
       render();
     })();

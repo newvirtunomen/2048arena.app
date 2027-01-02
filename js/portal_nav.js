@@ -274,15 +274,16 @@
     try {
       if (!root.ArenaNativeAuth || typeof root.ArenaNativeAuth.setSystemBarStyle !== "function") return;
       const darkMap = {
+        classic: "#0b0f1c", system: "#0b0f1c",
         dark: "#18181b", oled: "#000000", cyber: "#070b18", aurora: "#06131a", sunset: "#1c1022",
         obsidian: "#0c0c0e", ocean: "#06131f", amber: "#1c140e", nord: "#2e3440",
       };
       const lightMap = {
-        classic: "#f6f2ea", minimal: "#f8fafc", sage: "#eff4ef", sakura: "#fff5f7",
+        minimal: "#f8fafc", sage: "#eff4ef", sakura: "#fff5f7",
         matcha: "#f3f6ef", lavender: "#f5f3ff", espresso: "#f7f2ec",
       };
-      if (darkMap[theme]) root.ArenaNativeAuth.setSystemBarStyle(darkMap[theme], false);
-      else root.ArenaNativeAuth.setSystemBarStyle(lightMap[theme] || "#f6f2ea", true);
+      if (lightMap[theme]) root.ArenaNativeAuth.setSystemBarStyle(lightMap[theme], true);
+      else root.ArenaNativeAuth.setSystemBarStyle(darkMap[theme] || "#0b0f1c", false);
     } catch {}
   }
 

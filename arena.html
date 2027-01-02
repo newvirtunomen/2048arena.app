@@ -180,8 +180,47 @@
         fairEl.innerHTML = `<strong>Status:</strong> ${esc(rep.conclusionStatus || "insufficient_sample")} · <strong>Sample:</strong> n=${rep.sampleSize || 0}/${rep.minSampleRequired || 30}<br/>${esc(rep.conclusion || rep.overallConclusion || "")}`;
       }
 
+      function renderAiLeague() {
+        let rows = [];
+        try { rows = JSON.parse(localStorage.getItem("arena2048_ai_league_v1") || "[]"); } catch {}
+        if (!Array.isArray(rows) || !rows.length) {
+          rows = [
+            { name: "Expectimax Master (官方)", emblem: "👑", level: 9, bestScore: 28460, bestTile: 2048, owner: "Official", official: true },
+            { name: "N-Tuple Pretrained (官方)", emblem: "🧠", level: 8, bestScore: 21840, bestTile: 2048, owner: "Official", official: true },
+            { name: "Minimax AB Pro (官方)", emblem: "⚡", level: 6, bestScore: 12680, bestTile: 1024, owner: "Official", official: true },
+            { name: "MCTS Scout (官方)", emblem: "🔥", level: 4, bestScore: 6420, bestTile: 512, owner: "Official", official: true },
+          ];
+        }
+        main.innerHTML = `<section class="portal-panel" style="max-width:820px;width:100%;margin:0 auto;">
+          <div style="border-radius:16px;padding:14px 16px;background:linear-gradient(125deg,rgba(16,185,129,0.22),rgba(56,189,248,0.18));border:1px solid rgba(52,211,153,0.38);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:10px;font-weight:900;letter-spacing:.08em;color:#6ee7b7;text-transform:uppercase;">AI LEAGUE · ISOLATED FROM HUMAN RANKS</div>
+              <div style="font-size:17px;font-weight:900;color:#ffffff;margin-top:2px;">🤖 ${en() ? "AI Score-Farming Leaderboard" : "AI 托管刷分总排行榜"}</div>
+            </div>
+            <a class="btn" href="${esc(P.portalUrl("lab"))}" style="text-decoration:none;padding:7px 14px;font-size:12px;">🚀 ${en() ? "Dispatch My AI" : "派我的 AI 刷分冲榜"}</a>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${rows.map((r, idx) => {
+              const medal = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : `#${idx + 1}`));
+              const isMine = !r.official;
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:14px;background:${isMine ? "rgba(245,158,11,0.14)" : "rgba(255,255,255,0.04)"};border:1px solid ${isMine ? "rgba(251,191,36,0.45)" : "var(--border)"};">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  <span style="font-size:17px;font-weight:900;min-width:28px;text-align:center;">${medal}</span>
+                  <div style="min-width:0;">
+                    <div style="font-size:13.5px;font-weight:900;color:#ffffff;">${esc(r.emblem || "🤖")} ${esc(r.name)} <span style="font-size:10.5px;color:#fbbf24;">Lv.${r.level || 1}</span></div>
+                    <div style="font-size:11px;color:var(--text-muted);">${esc(r.owner || "Player")} · Max Tile ${r.bestTile || 0}</div>
+                  </div>
+                </div>
+                <strong style="font-size:16px;color:#fde68a;font-variant-numeric:tabular-nums;">${Number(r.bestScore || 0).toLocaleString()}</strong>
+              </div>`;
+            }).join("")}
+          </div>
+        </section>`;
+      }
+
       function render() {
         if (tab === "leaderboards") renderLeaderboards();
+        else if (tab === "ai_league") renderAiLeague();
         else if (tab === "fairness") renderFairness();
         else renderTournaments();
       }
@@ -190,9 +229,10 @@
         active: "arena",
         activeTab: tab,
         tabs: [
-          { id: "tournaments", zh: "🏆 8 赛制赛事引擎", en: "🏆 8-Format Tournaments" },
-          { id: "leaderboards", zh: "📊 全服与多棋盘榜", en: "📊 Leaderboards" },
-          { id: "fairness", zh: "⚖ 公平性研究", en: "⚖ Fairness Research" },
+          { id: "tournaments", zh: "🏆 锦标赛", en: "🏆 Tournaments" },
+          { id: "ai_league", zh: "🤖 AI 刷分榜", en: "🤖 AI League" },
+          { id: "leaderboards", zh: "📊 真人总榜", en: "📊 Human Ranks" },
+          { id: "fairness", zh: "⚖ 公平性", en: "⚖ Fairness" },
         ],
         onTabChange: (t) => { tab = t; render(); },
       });

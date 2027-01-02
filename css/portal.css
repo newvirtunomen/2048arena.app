@@ -1242,6 +1242,121 @@ body[data-exp-act="4"] .exp-chronicle-banner {
 .h4-cell[data-v="1024"] { background: linear-gradient(165deg, #6366f1, #4338ca); color: #ffffff; box-shadow: 0 0 0 1.5px rgba(199, 210, 254, 0.6) inset, 0 6px 22px rgba(79, 70, 229, 0.55); }
 .h4-cell[data-v="2048"] { background: linear-gradient(135deg, #fde047 0%, #f97316 48%, #a855f7 100%); color: #ffffff; box-shadow: 0 0 0 2px rgba(254, 249, 195, 0.8) inset, 0 8px 26px rgba(249, 115, 22, 0.6); }
 
+/* =====================================================================
+ * UNIFIED DARK OBSIDIAN-GOLD MOBILE GAME PORTAL THEME
+ * Matches the flagship Home Lobby seamlessly across Play, Spire, Arena, AI Lab & Me
+ * (Preserves OLED #000000 and all 16 explicit user themes!)
+ * ===================================================================== */
+:root:not([data-theme]),
+:root[data-theme="classic"],
+:root[data-theme="system"] {
+  --bg-page: #0b0f1c;
+  --bg-surface: rgba(17, 23, 39, 0.92);
+  --bg-subtle: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.11);
+  --text-main: #cbd5e1;
+  --text-strong: #f8fafc;
+  --text-muted: #94a3b8;
+  --btn-bg: linear-gradient(180deg, #fbbf24 0%, #f59e0b 55%, #ea580c 100%);
+  --btn-fg: #ffffff;
+  --btn-sec-bg: rgba(255, 255, 255, 0.09);
+  --btn-sec-fg: #f1f5f9;
+  --arena-gold: #fbbf24;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]),
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) body {
+  background-color: #0b0f1c !important;
+  background-image:
+    radial-gradient(ellipse 95% 42% at 50% 0%, rgba(245, 158, 11, 0.16), transparent 62%),
+    radial-gradient(ellipse 80% 45% at 50% 100%, rgba(59, 130, 246, 0.12), transparent 70%),
+    linear-gradient(180deg, #101627 0%, #090c16 100%) !important;
+  color: #cbd5e1 !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .portal-panel {
+  background: rgba(17, 23, 39, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .portal-mini-card {
+  background: rgba(23, 31, 52, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.45) !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .portal-mini-card:hover {
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .portal-subbar {
+  background: rgba(17, 23, 39, 0.86) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .portal-subtab.active {
+  background: linear-gradient(180deg, #fbbf24, #ea580c) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .portal-user-pill {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: #fef08a !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .btn {
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 55%, #ea580c 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(254, 240, 138, 0.45) !important;
+  font-weight: 800 !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .btn-sec,
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .theme-select,
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .lb-input {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #f1f5f9 !important;
+}
+:is(html:not([data-theme]), html[data-theme="classic"], html[data-theme="system"]) .theme-select option {
+  background: #111727;
+  color: #f8fafc;
+}
+
+/* Single-Row Scrollable Filter Pill Rail */
+.play-cat-rail {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.play-cat-rail::-webkit-scrollbar { display: none; }
+.play-cat-rail button { flex: 0 0 auto; }
+
+/* Featured AI Farming Mode Banner in Play Hub */
+.ai-farm-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-decoration: none;
+  background: linear-gradient(125deg, rgba(16, 185, 129, 0.22) 0%, rgba(56, 189, 248, 0.18) 52%, rgba(99, 102, 241, 0.22) 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.38);
+  box-shadow: 0 12px 28px -10px rgba(14, 165, 233, 0.35);
+  color: #f8fafc;
+}
+.ai-farm-banner-cta {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #34d399, #059669);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.42);
+}
+
 /* Mode Stage Framing (eliminates awkward blank bottom void on desktop) */
 .mode-stage-wrap {
   display: flex;
