@@ -186,11 +186,11 @@
         dynamic_worlds: "worlds",
       };
       if (BESPOKE_REDIRECTS[rawId]) {
-        P.navigatePortal(BESPOKE_REDIRECTS[rawId]);
+        location.replace(P.portalUrl(BESPOKE_REDIRECTS[rawId]));
         return;
       }
       if (PLAY_STUDIO_REDIRECTS[rawId]) {
-        P.navigatePortal("play", `tab=${PLAY_STUDIO_REDIRECTS[rawId]}`);
+        location.replace(P.portalUrl("play", `studio=${PLAY_STUDIO_REDIRECTS[rawId]}`));
         return;
       }
 

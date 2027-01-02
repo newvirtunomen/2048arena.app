@@ -334,8 +334,13 @@
   }
 
   function portalUrl(portalId, query = "") {
-    const p = PORTALS.find((x) => x.id === portalId) || PORTALS[0];
     const qStr = query ? (query.startsWith("?") ? query : `?${query}`) : "";
+    if (portalId === "explore") {
+      if (isProdSubdomainEnv()) return `https://${PROD_ROOT}/explore${qStr}`;
+      if (isStaticHtmlOrigin()) return `./explore.html${qStr}`;
+      return `/explore${qStr}`;
+    }
+    const p = PORTALS.find((x) => x.id === portalId) || PORTALS[0];
     if (isProdSubdomainEnv()) {
       const host = p.sub ? `${p.sub}.${PROD_ROOT}` : PROD_ROOT;
       return `https://${host}/${qStr}`;
@@ -346,9 +351,17 @@
     return `${p.path}${qStr}`;
   }
 
+  function legalUrl(page) {
+    const clean = String(page || "privacy").replace(/^\/|\.html$/gi, "");
+    if (isProdSubdomainEnv()) return `https://${PROD_ROOT}/${clean}`;
+    if (isStaticHtmlOrigin()) return `./${clean}.html`;
+    return `/${clean}`;
+  }
+
   const BESPOKE_MODE_PORTALS = Object.freeze({
     roguelike: "expedition",
     expedition: "expedition",
+    expedition_v4: "expedition",
     puzzle_foundry: "puzzles",
     endgames: "puzzles",
     puzzlerush: "puzzles",
@@ -628,11 +641,11 @@
               ${SUB_PORTALS.map((sp) => `<a class="btn-sec" href="${esc(portalUrl(sp.id))}">${sp.icon} ${esc(sp[lang] || sp.en)}</a>`).join("")}
             </div>
             <div class="portal-settings-legal">
-              <a href="/privacy" target="_blank" rel="noopener noreferrer">${en ? "Privacy" : "隐私政策"}</a>
+              <a href="${esc(legalUrl("privacy"))}" ${isStaticHtmlOrigin() ? "" : 'target="_blank" rel="noopener noreferrer"'}>${en ? "Privacy" : "隐私政策"}</a>
               <span>·</span>
-              <a href="/terms" target="_blank" rel="noopener noreferrer">${en ? "Terms" : "服务条款"}</a>
+              <a href="${esc(legalUrl("terms"))}" ${isStaticHtmlOrigin() ? "" : 'target="_blank" rel="noopener noreferrer"'}>${en ? "Terms" : "服务条款"}</a>
               <span>·</span>
-              <a href="/license" target="_blank" rel="noopener noreferrer">${en ? "License" : "开源许可"}</a>
+              <a href="${esc(legalUrl("license"))}" ${isStaticHtmlOrigin() ? "" : 'target="_blank" rel="noopener noreferrer"'}>${en ? "License" : "开源许可"}</a>
             </div>
           </div>
         </div>
@@ -1000,6 +1013,15 @@
         });
       }
       installEdgeSwipeBack();
+      if (isStaticHtmlOrigin()) {
+        document.querySelectorAll('a[href="/privacy"], a[href="/terms"], a[href="/license"]').forEach((a) => {
+          const href = a.getAttribute("href");
+          if (href) {
+            a.setAttribute("href", legalUrl(href));
+            a.removeAttribute("target");
+          }
+        });
+      }
     });
     if (document.readyState !== "loading") installEdgeSwipeBack();
   }
@@ -1164,7 +1186,10 @@
     renderErrorState,
     openCommandPalette,
     isProdSubdomainEnv,
+    isCapacitorApp,
+    isStaticHtmlOrigin,
     isSpaFallbackMode,
+    legalUrl,
     getCookie,
     setSharedCookie,
     getLang,

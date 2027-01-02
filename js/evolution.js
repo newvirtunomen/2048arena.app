@@ -223,7 +223,7 @@
     const playHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("play") : "/play";
     const expHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("expedition") : "/expedition";
     const arenaHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("arena") : "/arena";
-    const exploreHref = (Portal && typeof Portal.isStaticHtmlOrigin === "function" && Portal.isStaticHtmlOrigin()) ? "explore.html" : "/explore";
+    const exploreHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("explore") : "/explore";
 
     pane.innerHTML = `
       <div class="zen-home-shell">
