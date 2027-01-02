@@ -667,10 +667,22 @@
         main.querySelectorAll("[data-e4-d]").forEach((b) => {
           b.onclick = () => handleCombatMove(r, Number(b.getAttribute("data-e4-d")));
         });
+        const fmtExpErr = (code) => {
+          const map = {
+            NOT_IN_ENCOUNTER: en() ? "Only available during an active battle." : "仅可在战斗对局中使用。",
+            INSUFFICIENT_ENERGY: en() ? "Not enough Energy yet — merge tiles to charge." : "能量不足，先合并方块积攒能量。",
+            COOLDOWN_ACTIVE: en() ? "Skill is still on cooldown." : "技能正在冷却中，请稍后再试。",
+            INSUFFICIENT_GOLD: en() ? "Not enough Gold." : "金币不足。",
+            NO_ELIGIBLE_RELIC: en() ? "No upgradable Lv.1 relic owned." : "当前没有可升级的 Lv.1 遗物。",
+            REROLL_USED: en() ? "Free reroll already used for this draft." : "本轮选秀已使用过免费刷新。",
+            OUT_OF_CONSUMABLE: en() ? "No consumable left." : "该消耗品已用完。",
+          };
+          return map[code] || (en() ? "Action unavailable right now." : "当前状态下无法执行该操作。");
+        };
         const draftReroll = document.getElementById("e4DraftReroll");
         if (draftReroll) draftReroll.onclick = () => {
           const res = Exp4.rerollPendingDraft(r);
-          statusFlash = res.ok ? (en() ? "Draft rerolled!" : "已免费刷新本轮遗物选秀！") : res.error;
+          statusFlash = res.ok ? (en() ? "Draft rerolled!" : "已免费刷新本轮遗物选秀！") : fmtExpErr(res.error);
           render();
         };
         main.querySelectorAll("[data-e4-pick]").forEach((b) => {
@@ -693,7 +705,7 @@
             const rid = b.getAttribute("data-shop-buy");
             const res = Exp3.resolveShopAction(r, "buy_relic", { relicId: rid });
             if (res.ok && r.relicLevels) r.relicLevels[rid] = 1;
-            statusFlash = res.ok ? (en() ? `Purchased ${Exp3.RELIC_BY_ID[rid]?.nameEn}!` : `已购入「${Exp3.RELIC_BY_ID[rid]?.nameZh}」！`) : res.error;
+            statusFlash = res.ok ? (en() ? `Purchased ${Exp3.RELIC_BY_ID[rid]?.nameEn}!` : `已购入「${Exp3.RELIC_BY_ID[rid]?.nameZh}」！`) : fmtExpErr(res.error);
             render();
           };
         });
@@ -701,7 +713,7 @@
           b.onclick = () => {
             const act = b.getAttribute("data-shop-act");
             const res = Exp3.resolveShopAction(r, act);
-            statusFlash = res.ok ? "" : res.error;
+            statusFlash = res.ok ? "" : fmtExpErr(res.error);
             render();
           };
         });
@@ -722,7 +734,7 @@
         main.querySelectorAll("[data-e4-ev]").forEach((b) => {
           b.onclick = () => {
             const res = Exp3.resolveEventChoice(r, b.getAttribute("data-e4-ev"));
-            statusFlash = res.ok ? "" : res.error;
+            statusFlash = res.ok ? "" : fmtExpErr(res.error);
             render();
           };
         });
@@ -730,7 +742,7 @@
         if (upg) upg.onclick = () => {
           const target = r.relics.find((rid) => (r.relicLevels?.[rid] || 1) < 2 && Exp3.RELIC_BY_ID[rid]?.rarity !== "curse");
           const res = target ? Exp4.upgradeOwnedRelic(r, target) : { ok: false, error: "NO_ELIGIBLE_RELIC" };
-          statusFlash = res.ok ? (en() ? `Forged ${Exp3.RELIC_BY_ID[target]?.nameEn} to Lv.2!` : `已将「${Exp3.RELIC_BY_ID[target]?.nameZh}」锻造升级至 Lv.2！`) : res.error;
+          statusFlash = res.ok ? (en() ? `Forged ${Exp3.RELIC_BY_ID[target]?.nameEn} to Lv.2!` : `已将「${Exp3.RELIC_BY_ID[target]?.nameZh}」锻造升级至 Lv.2！`) : fmtExpErr(res.error);
           render();
         };
         const retryBtn = document.getElementById("e4Retry");
@@ -742,7 +754,7 @@
         const cb = document.getElementById("e4Cast");
         if (cb) cb.onclick = () => {
           const res = Exp4.castRoleActiveSkill(r);
-          statusFlash = res.ok ? (en() ? `Cast ${r.role.activeSkill.nameEn}!` : `已释放「${r.role.activeSkill.nameZh}」！`) : res.error;
+          statusFlash = res.ok ? (en() ? `Cast ${r.role.activeSkill.nameEn}!` : `已释放「${r.role.activeSkill.nameZh}」！`) : fmtExpErr(res.error);
           render();
         };
         const aiH = document.getElementById("e4AiHint");
@@ -761,7 +773,7 @@
             const cid = b.getAttribute("data-e4-c");
             const cm = CONSUMABLE_BY_ID[cid];
             const res = Exp4.useConsumable(r, cid);
-            statusFlash = res.ok ? (en() ? `Used ${cm?.nameEn || cid}!` : `已使用「${cm?.nameZh || cid}」！`) : res.error;
+            statusFlash = res.ok ? (en() ? `Used ${cm?.nameEn || cid}!` : `已使用「${cm?.nameZh || cid}」！`) : fmtExpErr(res.error);
             render();
           };
         });
