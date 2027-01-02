@@ -119,6 +119,8 @@ CLEAN_PATH_PAGE_MAP = {
     "/developer.html": "developer.html",
     "/explore": "explore.html",
     "/explore.html": "explore.html",
+    "/community": "community.html",
+    "/community.html": "community.html",
     "/mode": "mode.html",
     "/mode.html": "mode.html",
 }

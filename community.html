@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Community & Friends — 2048 Arena</title>
+  <meta name="description" content="2048 Arena Community Hub: Player Plaza, Friends & Seed Challenges, and Featured Workshop Levels." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/css/design_system.css?v=601" />
+  <link rel="stylesheet" href="/css/app.css?v=601" />
+  <link rel="stylesheet" href="/css/portal.css?v=601" />
+</head>
+<body>
+  <div class="portal-shell">
+    <div id="portalTopbarHost"></div>
+    <div id="portalSubbarHost"></div>
+    <main class="portal-main" id="communityPortalMain" tabindex="-1"><span id="mainPortalLandmark"></span></main>
+  </div>
+
+  <script src="/js/i18n.js?v=601"></script>
+  <script src="/js/portal_nav.js?v=601"></script>
+  <script>
+    (() => {
+      "use strict";
+      const P = window.Game2048Portal;
+      const esc = P.esc;
+      const en = () => P.isEn();
+      const main = document.getElementById("communityPortalMain");
+
+      let tab = new URLSearchParams(location.search).get("tab") || "plaza";
+      if (!["plaza", "friends", "levels"].includes(tab)) tab = "plaza";
+
+      function getCreds() {
+        try { return JSON.parse(localStorage.getItem("game2048_sync_creds_v1") || "null"); } catch { return null; }
+      }
+
+      async function renderPlaza() {
+        const creds = getCreds();
+        main.innerHTML = `<div class="portal-split" style="max-width:980px;width:100%;margin:0 auto;align-items:start;">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>💬 ${en() ? "Player Plaza" : "玩家社区广场"}</h2>
+              <a class="btn-sec" href="${esc(P.portalUrl("arena"))}" style="padding:4px 10px;font-size:11.5px;text-decoration:none;">🏆 ${en() ? "Arena" : "前往竞技场"}</a>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <input id="plazaText" class="lb-input" maxlength="200" placeholder="${en() ? "Share a high score, strategy tip, or seed..." : "分享高分战绩、棋局心得或今日种子…"}" style="flex:1;min-width:160px;padding:7px 10px;font-size:12.5px;" />
+              <button class="btn" id="plazaSend" type="button" style="padding:7px 14px;font-size:12px;">${en() ? "Post" : "发布动态"}</button>
+            </div>
+            <div id="plazaStatus" style="font-size:11.5px;color:var(--text-muted);">${creds && creds.name ? "" : (en() ? "Sign in to post or like community updates." : "登录后即可发帖、点赞和加好友。")}</div>
+            <div id="plazaList" style="display:flex;flex-direction:column;gap:8px;">${P.renderSkeleton(3)}</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>✨ ${en() ? "Quick Social Actions" : "社区快捷入口"}</h2></div>
+            <a class="portal-mini-card" href="${esc(P.portalUrl("arena"))}" style="text-decoration:none;border-color:rgba(251,191,36,0.38)!important;">
+              <strong style="font-size:13px;color:#fff;">🏆 ${en() ? "Competitive Arena" : "竞技场与排行榜"}</strong>
+              <span style="font-size:11px;color:var(--text-muted);">${en() ? "Daily Seed Cup, Tactics 1v1 & AI League" : "每日同种子杯、战术 1v1 与 AI 刷分榜"}</span>
+            </a>
+            <a class="portal-mini-card" href="${esc(P.portalUrl("workshop"))}" style="text-decoration:none;">
+              <strong style="font-size:13px;color:#fff;">🛠️ ${en() ? "Workshop & Custom Boards" : "创意工坊与异形棋盘"}</strong>
+              <span style="font-size:11px;color:var(--text-muted);">${en() ? "Create custom shapes & publish levels" : "自造异形棋盘、发布残局供全服挑战"}</span>
+            </a>
+            <a class="portal-mini-card" href="${esc(P.portalUrl("home", "login=1"))}" style="text-decoration:none;">
+              <strong style="font-size:13px;color:#fff;">👤 ${creds && creds.name ? esc(creds.name) : (en() ? "Sign In / Account" : "登录 / 管理账号")}</strong>
+              <span style="font-size:11px;color:var(--text-muted);">${en() ? "Cloud saves, friends & sync across devices" : "跨设备云存档、好友约战与头像同步"}</span>
+            </a>
+          </aside>
+        </div>`;
+
+        const loadPosts = async () => {
+          const box = document.getElementById("plazaList");
+          const d = await P.apiFetch("/api/plaza?limit=20").then((r) => r.json()).catch(() => null);
+          if (!box) return;
+          if (!d) {
+            box.innerHTML = P.renderErrorState(en() ? "Unable to load community feed (offline)." : "暂时无法加载社区动态（离线或网络异常）。", "plazaRetry");
+            const rb = document.getElementById("plazaRetry");
+            if (rb) rb.onclick = loadPosts;
+            return;
+          }
+          const posts = d.posts || d.items || [];
+          if (!posts.length) {
+            box.innerHTML = P.renderEmptyState(en() ? "No posts yet — share the first update above!" : "广场暂时还没有动态，快来发第一条战绩分享吧！");
+            return;
+          }
+          box.innerHTML = posts.map((pt) => `<div class="portal-mini-card" style="gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:12.5px;color:#fff;">${esc(pt.author || pt.name || "Player")}</strong>
+              <span style="font-size:10.5px;color:var(--text-muted);">${esc((pt.createdAt || pt.ts || "").toString().slice(0, 16))}</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-main);line-height:1.5;word-break:break-word;">${esc(pt.content || pt.text || pt.message || "")}</div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="button" class="btn-sec" data-plaza-like="${esc(pt.id || "")}" style="padding:3px 9px;font-size:11px;">♥ ${Number(pt.likes || 0)}</button>
+            </div>
+          </div>`).join("");
+          box.querySelectorAll("[data-plaza-like]").forEach((btn) => {
+            btn.onclick = async () => {
+              const id = btn.getAttribute("data-plaza-like");
+              const c = getCreds();
+              const r = await P.apiFetch("/api/plaza/like", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id, name: c?.name, token: c?.token }),
+              }).then((x) => x.json()).catch(() => null);
+              if (r && r.ok) loadPosts();
+              else {
+                const st = document.getElementById("plazaStatus");
+                if (st) st.textContent = r?.error || (en() ? "Sign in to like posts." : "请先登录账号后再点赞。");
+              }
+            };
+          });
+        };
+
+        document.getElementById("plazaSend").onclick = async () => {
+          const inp = document.getElementById("plazaText");
+          const text = (inp?.value || "").trim();
+          const st = document.getElementById("plazaStatus");
+          if (!text) return;
+          const c = getCreds();
+          if (!c || !c.name) {
+            if (st) st.textContent = en() ? "Please sign in first to post." : "请先登录账号后再发布动态。";
+            return;
+          }
+          const r = await P.apiFetch("/api/plaza", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: c.name, token: c.token, content: text, text }),
+          }).then((x) => x.json()).catch(() => null);
+          if (r && r.ok) {
+            inp.value = "";
+            if (st) st.textContent = en() ? "Posted!" : "动态已发布！";
+            loadPosts();
+          } else {
+            if (st) st.textContent = r?.error || (en() ? "Post failed." : "发布失败，请确认登录状态。");
+          }
+        };
+        loadPosts();
+      }
+
+      async function renderFriends() {
+        const creds = getCreds();
+        const seedCode = `DUEL-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        main.innerHTML = `<div class="portal-split" style="max-width:960px;width:100%;margin:0 auto;align-items:start;">
+          <section class="portal-panel">
+            <div class="portal-panel-head">
+              <h2>👥 ${en() ? "Friends & Following" : "好友列表与关注"}</h2>
+              <span class="ds-badge">${creds && creds.name ? esc(creds.name) : (en() ? "Guest" : "游客")}</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <input id="frAddName" class="lb-input" placeholder="${en() ? "Enter player nickname..." : "输入好友昵称添加…"}" style="flex:1;min-width:140px;padding:7px 10px;font-size:12px;" />
+              <button class="btn" id="frAddBtn" type="button" style="padding:7px 13px;font-size:12px;">+ ${en() ? "Add Friend" : "加为好友"}</button>
+            </div>
+            <div id="frMsg" style="font-size:11.5px;color:var(--text-muted);"></div>
+            <div id="frList" style="display:flex;flex-direction:column;gap:8px;">${P.renderSkeleton(2)}</div>
+          </section>
+          <aside class="portal-panel">
+            <div class="portal-panel-head"><h2>⚔️ ${en() ? "Friend Same-Seed Duel" : "好友同种子约战"}</h2></div>
+            <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">
+              ${en() ? "Generate a fair same-seed challenge link and send it to any friend — both players get identical tile spawns!" : "一键生成同种子约战链接发给好友，双方使用完全相同的出块序列公平比拼！"}
+            </div>
+            <div class="portal-mini-card" style="gap:8px;">
+              <code style="font-size:12px;color:#fde68a;">${esc(seedCode)}</code>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn" id="frCopyDuel" type="button" style="padding:6px 12px;font-size:12px;">📋 ${en() ? "Copy Invite Link" : "复制约战链接"}</button>
+                <a class="btn-sec" href="${esc(P.portalUrl("home", `seed=${encodeURIComponent(seedCode)}`))}" style="padding:6px 12px;font-size:12px;text-decoration:none;">▶ ${en() ? "Play This Seed" : "我先开打"}</a>
+              </div>
+              <div id="frCopyMsg" style="font-size:11px;color:#6ee7b7;"></div>
+            </div>
+          </aside>
+        </div>`;
+
+        document.getElementById("frCopyDuel").onclick = () => {
+          const url = `https://2048arena.app/?seed=${encodeURIComponent(seedCode)}`;
+          try { navigator.clipboard.writeText(url); } catch {}
+          document.getElementById("frCopyMsg").textContent = en() ? `Copied: ${url}` : `已复制约战链接：${url}`;
+        };
+
+        const loadFriends = async () => {
+          const box = document.getElementById("frList");
+          if (!box) return;
+          if (!creds || !creds.name) {
+            box.innerHTML = `<div class="ds-empty">${en() ? "Sign in to sync and manage your friends list." : "登录账号后即可查看与管理好友列表。"}<div style="margin-top:8px;"><a class="btn" href="${esc(P.portalUrl("home", "login=1"))}" style="text-decoration:none;padding:6px 14px;font-size:12px;">${en() ? "Sign In" : "去登录"}</a></div></div>`;
+            return;
+          }
+          const d = await P.apiFetch(`/api/friends?name=${encodeURIComponent(creds.name)}`).then((r) => r.json()).catch(() => null);
+          if (!d) {
+            box.innerHTML = P.renderErrorState(en() ? "Could not load friends." : "暂时无法加载好友列表。", "frRetry");
+            const rb = document.getElementById("frRetry");
+            if (rb) rb.onclick = loadFriends;
+            return;
+          }
+          const list = d.friends || [];
+          box.innerHTML = list.length
+            ? list.map((f) => `<div class="portal-mini-card" style="flex-direction:row;align-items:center;justify-content:space-between;">
+                <div><strong style="font-size:13px;color:#fff;">${esc(f.name || f.friend || f)}</strong><div style="font-size:11px;color:var(--text-muted);">${f.bestScore ? `Best ${f.bestScore}` : (en() ? "2048 Arena Friend" : "2048 好友")}</div></div>
+                <a class="btn-sec" href="${esc(P.portalUrl("home", `seed=${encodeURIComponent(seedCode)}`))}" style="padding:4px 10px;font-size:11px;text-decoration:none;">⚔️ ${en() ? "Duel" : "约战"}</a>
+              </div>`).join("")
+            : P.renderEmptyState(en() ? "No friends added yet. Enter a player's nickname above!" : "暂无好友，在上方输入好友昵称即可添加！");
+        };
+
+        document.getElementById("frAddBtn").onclick = async () => {
+          const target = (document.getElementById("frAddName")?.value || "").trim();
+          const msg = document.getElementById("frMsg");
+          if (!target) return;
+          if (!creds || !creds.name) {
+            if (msg) msg.textContent = en() ? "Sign in first to add friends." : "请先登录账号再添加好友。";
+            return;
+          }
+          const r = await P.apiFetch("/api/friends", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "add", name: creds.name, token: creds.token, target }),
+          }).then((x) => x.json()).catch(() => null);
+          if (msg) msg.textContent = r && r.ok ? (en() ? `Added ${target}!` : `已添加好友「${target}」！`) : (r?.error || (en() ? "Could not add friend." : "添加失败，请确认对方昵称存在。"));
+          if (r && r.ok) loadFriends();
+        };
+        loadFriends();
+      }
+
+      async function renderLevels() {
+        main.innerHTML = `<section class="portal-panel" style="max-width:960px;width:100%;margin:0 auto;">
+          <div class="portal-panel-head">
+            <h2>🛠️ ${en() ? "Featured Community Levels" : "社区工坊精选关卡"}</h2>
+            <a class="btn" href="${esc(P.portalUrl("workshop"))}" style="padding:5px 12px;font-size:11.5px;text-decoration:none;">+ ${en() ? "Create Level" : "去工坊创作"}</a>
+          </div>
+          <div id="lvGrid" class="portal-card-grid">${P.renderSkeleton(3)}</div>
+        </section>`;
+        const box = document.getElementById("lvGrid");
+        const d = await P.apiFetch("/api/workshop?sort=likes&limit=18").then((r) => r.json()).catch(() => null);
+        if (!box) return;
+        if (!d) {
+          box.innerHTML = P.renderErrorState(en() ? "Unable to load community levels." : "暂时无法加载工坊关卡。");
+          return;
+        }
+        const items = d.levels || d.items || [];
+        box.innerHTML = items.length
+          ? items.map((lv) => `<div class="portal-mini-card" style="gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:13px;color:#fff;">${esc(lv.title || "Custom Level")}</strong>
+                <span class="ds-badge">♥ ${Number(lv.likes || 0)}</span>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);">${esc(lv.author || "Creator")} · ${lv.size || 4}×${lv.size || 4}</div>
+              <a class="btn-sec" href="${esc(P.portalUrl("workshop"))}" style="text-align:center;text-decoration:none;padding:5px 10px;font-size:11.5px;">▶ ${en() ? "Open in Workshop" : "在工坊打开试玩"}</a>
+            </div>`).join("")
+          : P.renderEmptyState(en() ? "No community levels published yet — create the first one in Workshop!" : "暂无社区关卡，快去创意工坊发布第一个作品吧！");
+      }
+
+      function render() {
+        if (tab === "friends") renderFriends();
+        else if (tab === "levels") renderLevels();
+        else renderPlaza();
+      }
+
+      P.mountPortalShell({
+        active: "community",
+        activeTab: tab,
+        tabs: [
+          { id: "plaza", zh: "💬 社区广场", en: "💬 Plaza" },
+          { id: "friends", zh: "👥 好友约战", en: "👥 Friends" },
+          { id: "levels", zh: "🛠️ 工坊精选", en: "🛠️ Levels" },
+        ],
+        onTabChange: (t) => { tab = t; render(); },
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

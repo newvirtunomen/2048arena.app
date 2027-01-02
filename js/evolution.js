@@ -226,6 +226,7 @@
     const playHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("play") : "/play";
     const expHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("expedition") : "/expedition";
     const arenaHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("arena") : "/arena";
+    const communityHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("community") : "/community";
     const puzzlesHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("puzzles") : "/puzzles";
     const exploreHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("explore") : "/explore";
     const todayTag = (() => {
@@ -439,9 +440,13 @@
               <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
               <span class="sc-qpill-tag">${todayTag}</span>
             </button>
+            <a class="sc-qpill" href="${esc(arenaHref)}">
+              <span class="sc-qpill-ico" aria-hidden="true">${PORTAL_SVG_ICONS.arena}</span>
+              <span>${enUi ? "Arena" : "竞技场"}</span>
+            </a>
             ${hasContinue
-              ? `<button class="sc-qpill is-resume" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Resume" : "继续对局"}</button>`
-              : `<a class="sc-qpill" href="${esc(playHref)}"><span class="sc-qpill-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span><span>${enUi ? "40+ Modes" : "40+ 玩法"}</span></a>`
+              ? `<button class="sc-qpill is-resume" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Resume" : "继续"}</button>`
+              : ""
             }
           </div>
         </div>
@@ -459,9 +464,9 @@
             <span class="sc-btab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.expedition}</span>
             <span>${enUi ? "Spire" : "远征"}</span>
           </a>
-          <a class="sc-btab minimal-portal-tile" href="${esc(arenaHref)}" data-portal-tile="arena">
-            <span class="sc-btab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.arena}</span>
-            <span>${enUi ? "Arena" : "竞技"}</span>
+          <a class="sc-btab minimal-portal-tile" href="${esc(communityHref)}" data-portal-tile="community">
+            <span class="sc-btab-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <span>${enUi ? "Community" : "社区"}</span>
           </a>
           <a class="sc-btab minimal-portal-tile" href="${esc(exploreHref)}" data-portal-tile="explore">
             <span class="sc-btab-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>

@@ -10,6 +10,7 @@
   // Unified crisp SVG Icon Registry (zero raw-emoji nav/control inconsistency)
   const SVG_ICONS = Object.freeze({
     home:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>`,
+    community:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
     play:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>`,
     expedition: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>`,
     puzzles:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h4a2 2 0 1 1 4 0h4a1 1 0 0 1 1 1v4a2 2 0 1 1 0 4v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/></svg>`,
@@ -143,12 +144,17 @@
     subZh: "全部 40+ 玩法合集", subEn: "All 40+ Game Modes",
     en: "Modes", zh: "玩法", "zh-TW": "玩法", ja: "モード", ko: "모드", es: "Modos",
   });
+  const COMMUNITY_PILLAR = Object.freeze({
+    id: "community", sub: "community", path: "/community", file: "community.html", icon: "💬", iconName: "community", navPillar: true,
+    subZh: "好友约战 · 社区广场 · 工坊精选", subEn: "Friends · Plaza · Levels",
+    en: "Community", zh: "社区", "zh-TW": "社群", ja: "コミュニティ", ko: "커뮤니티", es: "Comunidad",
+  });
   const SUB_PORTALS = Object.freeze(PORTALS.filter((p) => p.id !== "home"));
   const NAV_PILLARS = Object.freeze([
     PORTALS.find((p) => p.id === "home"),
     PLAY_PILLAR,
     PORTALS.find((p) => p.id === "expedition"),
-    PORTALS.find((p) => p.id === "arena"),
+    COMMUNITY_PILLAR,
     EXPLORE_PILLAR,
   ]);
 
@@ -406,6 +412,11 @@
       if (isProdSubdomainEnv()) return `https://${PROD_ROOT}/explore${qStr}`;
       if (isStaticHtmlOrigin()) return `./explore.html${qStr}`;
       return `/explore${qStr}`;
+    }
+    if (portalId === "community") {
+      if (isProdSubdomainEnv()) return `https://${PROD_ROOT}/community${qStr}`;
+      if (isStaticHtmlOrigin()) return `./community.html${qStr}`;
+      return `/community${qStr}`;
     }
     const p = PORTALS.find((x) => x.id === portalId) || PORTALS[0];
     if (isProdSubdomainEnv()) {
