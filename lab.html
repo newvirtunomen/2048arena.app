@@ -47,6 +47,13 @@
       let tab = new URLSearchParams(location.search).get("tab") || "training";
       let trSession = null;
       let trMsg = "";
+      let trArch = "light_4x4";
+      let trAlgo = "tc";
+      let trSch = "cosine_anneal";
+      let trEps = 12;
+      let bmAlgoId = "expectimax";
+      let bmModeId = "normal";
+      let bmGamesCnt = 4;
       let benchOut = null;
       let benchRunning = false;
       let benchCancelled = false;
@@ -72,15 +79,15 @@
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <label style="font-size:11px;">Algo <select id="bmAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;">
-                ${AG5.AGENTS_V5.map((a) => `<option value="${esc(a.id)}">${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
+                ${AG5.AGENTS_V5.map((a) => `<option value="${esc(a.id)}" ${a.id === bmAlgoId ? "selected" : ""}>${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
               </select></label>
               <label style="font-size:11px;">Mode <select id="bmMode" class="theme-select" style="font-size:11px;padding:3px 6px;">
-                <option value="normal">Classic 4×4</option>
-                <option value="5x5">Master 5×5</option>
-                <option value="fibonacci">Fibonacci</option>
-                <option value="threes">Threes</option>
+                <option value="normal" ${bmModeId === "normal" ? "selected" : ""}>Classic 4×4</option>
+                <option value="5x5" ${bmModeId === "5x5" ? "selected" : ""}>Master 5×5</option>
+                <option value="fibonacci" ${bmModeId === "fibonacci" ? "selected" : ""}>Fibonacci</option>
+                <option value="threes" ${bmModeId === "threes" ? "selected" : ""}>Threes</option>
               </select></label>
-              <label style="font-size:11px;">Games <input id="bmGames" type="number" class="lb-input" value="4" min="1" max="30" style="width:54px;padding:3px 5px;font-size:11px;" /></label>
+              <label style="font-size:11px;">Games <input id="bmGames" type="number" class="lb-input" value="${bmGamesCnt}" min="1" max="30" style="width:54px;padding:3px 5px;font-size:11px;" /></label>
               <button class="btn" id="bmRun" type="button" ${benchRunning ? "disabled" : ""} style="padding:5px 11px;font-size:11.5px;">▶ ${benchRunning ? (en() ? `Running ${benchProgress.done}/${benchProgress.total}...` : `评测中 ${benchProgress.done}/${benchProgress.total}...`) : (en() ? "Run Benchmark" : "运行真实评测")}</button>
               ${benchRunning ? `<button class="btn-sec" id="bmCancel" type="button" style="padding:5px 9px;font-size:11px;">✕ ${en() ? "Cancel" : "取消"}</button>` : ""}
               ${benchOut && benchOut.ok ? `<button class="btn-sec" id="bmJson" type="button" style="padding:5px 9px;font-size:11px;">⬇ JSON</button>` : ""}
@@ -111,14 +118,17 @@
             </table>
           </aside>
         </div>`;
+        document.getElementById("bmAlgo").onchange = (e) => { bmAlgoId = e.target.value; };
+        document.getElementById("bmMode").onchange = (e) => { bmModeId = e.target.value; };
+        document.getElementById("bmGames").oninput = (e) => { bmGamesCnt = Math.max(1, Math.min(30, Number(e.target.value) || 4)); };
         document.getElementById("bmRun").onclick = () => {
-          const agentId = document.getElementById("bmAlgo").value;
-          const modeId = document.getElementById("bmMode").value;
-          const games = Math.max(1, Math.min(30, Number(document.getElementById("bmGames").value) || 4));
+          const agentId = bmAlgoId = document.getElementById("bmAlgo").value;
+          const modeId = bmModeId = document.getElementById("bmMode").value;
+          const games = bmGamesCnt = Math.max(1, Math.min(30, Number(document.getElementById("bmGames").value) || 4));
           // Fast path for <=4 games (keeps sync E2E snappy); async chunked non-blocking path for >4 games
           if (games <= 4) {
             benchOut = AG5.runBenchmarkV5({ agentId, modeId, games, maxMoves: 120, budget: { depth: 2, maxNodes: 1500 } });
-            render();
+            if (tab === "benchmark") render();
             return;
           }
           benchRunning = true;
@@ -138,17 +148,17 @@
                   epistemicNote: "Measured deterministically across disjoint chunked seeds without blocking the UI thread.",
                 };
               }
-              render();
+              if (tab === "benchmark") render();
               return;
             }
             const single = AG5.runBenchmarkV5({ agentId, modeId, games: 1, seedPrefix: `CHUNK-${benchProgress.done}`, maxMoves: 120, budget: { depth: 2, maxNodes: 1500 } });
-            if (!single.ok) { benchRunning = false; benchOut = single; render(); return; }
+            if (!single.ok) { benchRunning = false; benchOut = single; if (tab === "benchmark") render(); return; }
             perGame.push(Object.assign({}, single.perGame[0], { latencyMs: single.avgLatencyMs, nodesPerSec: single.nodesPerSec }));
             benchProgress.done++;
-            render();
+            if (tab === "benchmark") render();
             setTimeout(runNext, 0);
           };
-          render();
+          if (tab === "benchmark") render();
           setTimeout(runNext, 0);
         };
         const bc = document.getElementById("bmCancel");
@@ -170,10 +180,10 @@
               <span class="ds-badge">${trSession ? esc(trSession.status) : "IDLE"}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <label style="font-size:11px;">Arch <select id="tArch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="light_4x4">Light 4×4</option><option value="standard_6x4">Standard 6×4</option></select></label>
-              <label style="font-size:11px;">Algo <select id="tAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="tc">Temporal Coherence</option><option value="td_lambda">TD(λ)</option><option value="td0">TD(0)</option></select></label>
-              <label style="font-size:11px;">Schedule <select id="tSch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="cosine_anneal">Cosine</option><option value="linear_decay">Linear</option><option value="constant">Constant</option></select></label>
-              <label style="font-size:11px;">Episodes <input id="tEps" type="number" class="lb-input" value="12" min="6" max="500" style="width:62px;padding:3px 6px;font-size:11px;" /></label>
+              <label style="font-size:11px;">Arch <select id="tArch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="light_4x4" ${trArch === "light_4x4" ? "selected" : ""}>Light 4×4</option><option value="standard_6x4" ${trArch === "standard_6x4" ? "selected" : ""}>Standard 6×4</option></select></label>
+              <label style="font-size:11px;">Algo <select id="tAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="tc" ${trAlgo === "tc" ? "selected" : ""}>Temporal Coherence</option><option value="td_lambda" ${trAlgo === "td_lambda" ? "selected" : ""}>TD(λ)</option><option value="td0" ${trAlgo === "td0" ? "selected" : ""}>TD(0)</option></select></label>
+              <label style="font-size:11px;">Schedule <select id="tSch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="cosine_anneal" ${trSch === "cosine_anneal" ? "selected" : ""}>Cosine</option><option value="linear_decay" ${trSch === "linear_decay" ? "selected" : ""}>Linear</option><option value="constant" ${trSch === "constant" ? "selected" : ""}>Constant</option></select></label>
+              <label style="font-size:11px;">Episodes <input id="tEps" type="number" class="lb-input" value="${trEps}" min="6" max="500" style="width:62px;padding:3px 6px;font-size:11px;" /></label>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button class="btn" id="tStart" type="button" style="padding:5px 11px;font-size:11.5px;">▶ ${en() ? "Train Batch (+6)" : "训练一批 (+6 局)"}</button>
@@ -197,13 +207,21 @@
             </div>`).join("") : `<div class="ds-empty">${en() ? "Train a batch on the left and click Register Model to store a verified zero-code checkpoint." : "在左侧完成一批训练后点击“存入安全模型库”。"}</div>`}
           </aside>
         </div>`;
+        document.getElementById("tArch").onchange = (e) => { trArch = e.target.value; };
+        document.getElementById("tAlgo").onchange = (e) => { trAlgo = e.target.value; };
+        document.getElementById("tSch").onchange = (e) => { trSch = e.target.value; };
+        document.getElementById("tEps").oninput = (e) => { trEps = Math.max(6, Math.min(500, Number(e.target.value) || 12)); };
         document.getElementById("tStart").onclick = () => {
+          trArch = document.getElementById("tArch").value;
+          trAlgo = document.getElementById("tAlgo").value;
+          trSch = document.getElementById("tSch").value;
+          trEps = Math.max(6, Math.min(500, Number(document.getElementById("tEps").value) || 12));
           if (!trSession || trSession.status === "cancelled" || trSession.status === "completed") {
             trSession = L4.createTrainingSession({
-              arch: document.getElementById("tArch").value,
-              algorithm: document.getElementById("tAlgo").value,
-              lrSchedule: document.getElementById("tSch").value,
-              episodes: Number(document.getElementById("tEps").value) || 12,
+              arch: trArch,
+              algorithm: trAlgo,
+              lrSchedule: trSch,
+              episodes: trEps,
             });
           } else if (trSession.status === "paused") L4.resumeTrainingSession(trSession);
           const r = L4.stepTrainingSession(trSession, 6);
