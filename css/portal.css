@@ -820,7 +820,6 @@ body[data-exp-act="4"] .exp-chronicle-banner {
     url("/assets/art/wallpaper_warm_paper.jpg");
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
 }
 :root[data-theme="dark"] body,
 :root[data-theme="obsidian"] body {
@@ -829,7 +828,6 @@ body[data-exp-act="4"] .exp-chronicle-banner {
     url("/assets/art/wallpaper_obsidian_gold.jpg");
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
 }
 
 /* Reusable Illustrated Portal Hero Banner (WCAG AAA Contrast Scrim) */

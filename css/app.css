@@ -7631,7 +7631,6 @@ body {
     url("/assets/art/wallpaper_warm_paper.jpg");
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
 }
 :root[data-theme="dark"] body,
 :root[data-theme="obsidian"] body {
@@ -7640,19 +7639,18 @@ body {
     url("/assets/art/wallpaper_obsidian_gold.jpg");
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
 }
 
 /* Full Theme Architectural SVG Wallpapers */
-:root[data-theme="minimal"] body  { background-image: url("/assets/wallpapers/minimal.svg");  background-size: cover; background-attachment: fixed; }
-:root[data-theme="sage"] body     { background-image: url("/assets/wallpapers/sage.svg");     background-size: cover; background-attachment: fixed; }
-:root[data-theme="sunset"] body   { background-image: url("/assets/wallpapers/sunset.svg");   background-size: cover; background-attachment: fixed; }
-:root[data-theme="ocean"] body    { background-image: url("/assets/wallpapers/ocean.svg");    background-size: cover; background-attachment: fixed; }
-:root[data-theme="matcha"] body   { background-image: url("/assets/wallpapers/matcha.svg");   background-size: cover; background-attachment: fixed; }
-:root[data-theme="amber"] body    { background-image: url("/assets/wallpapers/amber.svg");    background-size: cover; background-attachment: fixed; }
-:root[data-theme="lavender"] body { background-image: url("/assets/wallpapers/lavender.svg"); background-size: cover; background-attachment: fixed; }
-:root[data-theme="nord"] body     { background-image: url("/assets/wallpapers/nord.svg");     background-size: cover; background-attachment: fixed; }
-:root[data-theme="espresso"] body { background-image: url("/assets/wallpapers/espresso.svg"); background-size: cover; background-attachment: fixed; }
-:root[data-theme="cyber"] body    { background-image: url("/assets/wallpapers/cyber.svg");    background-size: cover; background-attachment: fixed; }
-:root[data-theme="aurora"] body   { background-image: url("/assets/wallpapers/aurora.svg");   background-size: cover; background-attachment: fixed; }
-:root[data-theme="sakura"] body   { background-image: linear-gradient(180deg, rgba(255,245,247,0.72), rgba(255,245,247,0.82)), url("/assets/art/wallpaper_sakura_snow.jpg"); background-size: cover; background-attachment: fixed; }
+:root[data-theme="minimal"] body  { background-image: url("/assets/wallpapers/minimal.svg");  background-size: cover; background-position: center; }
+:root[data-theme="sage"] body     { background-image: url("/assets/wallpapers/sage.svg");     background-size: cover; background-position: center; }
+:root[data-theme="sunset"] body   { background-image: url("/assets/wallpapers/sunset.svg");   background-size: cover; background-position: center; }
+:root[data-theme="ocean"] body    { background-image: url("/assets/wallpapers/ocean.svg");    background-size: cover; background-position: center; }
+:root[data-theme="matcha"] body   { background-image: url("/assets/wallpapers/matcha.svg");   background-size: cover; background-position: center; }
+:root[data-theme="amber"] body    { background-image: url("/assets/wallpapers/amber.svg");    background-size: cover; background-position: center; }
+:root[data-theme="lavender"] body { background-image: url("/assets/wallpapers/lavender.svg"); background-size: cover; background-position: center; }
+:root[data-theme="nord"] body     { background-image: url("/assets/wallpapers/nord.svg");     background-size: cover; background-position: center; }
+:root[data-theme="espresso"] body { background-image: url("/assets/wallpapers/espresso.svg"); background-size: cover; background-position: center; }
+:root[data-theme="cyber"] body    { background-image: url("/assets/wallpapers/cyber.svg");    background-size: cover; background-position: center; }
+:root[data-theme="aurora"] body   { background-image: url("/assets/wallpapers/aurora.svg");   background-size: cover; background-position: center; }
+:root[data-theme="sakura"] body   { background-image: linear-gradient(180deg, rgba(255,245,247,0.72), rgba(255,245,247,0.82)), url("/assets/art/wallpaper_sakura_snow.jpg"); background-size: cover; background-position: center; }
