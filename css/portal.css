@@ -886,6 +886,7 @@ body[data-exp-act="4"] .exp-chronicle-banner {
  * STUDIO ARCHITECTURAL SHELL UPGRADE — CRISP PALETTE, TOPBAR & TACTILE BOARD
  * ===================================================================== */
 :root[data-theme="classic"],
+:root[data-theme="system"],
 :root:not([data-theme]) {
   --bg-page: #f4f3ef;
   --bg-surface: #ffffff;
@@ -897,6 +898,20 @@ body[data-exp-act="4"] .exp-chronicle-banner {
   --btn-bg: #18181b;
   --btn-fg: #ffffff;
   --arena-gold: #d97706;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg-page: #141417;
+    --bg-surface: #1e1e22;
+    --bg-subtle: rgba(255, 255, 255, 0.06);
+    --text-strong: #f4f4f5;
+    --text-main: #d4d4d8;
+    --text-muted: #a1a1aa;
+    --border: rgba(255, 255, 255, 0.12);
+    --btn-bg: #f59e0b;
+    --btn-fg: #18181b;
+    --arena-gold: #fbbf24;
+  }
 }
 
 :root[data-theme="classic"] body,
@@ -1150,5 +1165,22 @@ body[data-exp-act="4"] .exp-chronicle-banner {
   .portal-panel {
     padding: 12px;
     border-radius: 14px;
+  }
+  .portal-main {
+    scrollbar-width: none;
+  }
+  .portal-main::-webkit-scrollbar {
+    display: none;
+  }
+  .portal-host-tag {
+    display: none;
+  }
+  .portal-subtab {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .portal-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }

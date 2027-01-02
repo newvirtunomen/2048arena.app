@@ -7659,6 +7659,7 @@ body {
  * STUDIO ARCHITECTURAL HOME & GAME POLISH (CLASSIC LIGHT PARITY)
  * ===================================================================== */
 :root[data-theme="classic"],
+:root[data-theme="system"],
 :root:not([data-theme]) {
   --bg-page: #f4f3ef;
   --bg-surface: #ffffff;
@@ -7670,6 +7671,20 @@ body {
   --btn-bg: #18181b;
   --btn-fg: #ffffff;
   --arena-gold: #d97706;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg-page: #141417;
+    --bg-surface: #1e1e22;
+    --bg-subtle: rgba(255, 255, 255, 0.06);
+    --text-strong: #f4f4f5;
+    --text-main: #d4d4d8;
+    --text-muted: #a1a1aa;
+    --border: rgba(255, 255, 255, 0.12);
+    --btn-bg: #f59e0b;
+    --btn-fg: #18181b;
+    --arena-gold: #fbbf24;
+  }
 }
 
 :root[data-theme="classic"] body,
