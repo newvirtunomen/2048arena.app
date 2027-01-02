@@ -255,6 +255,14 @@
               </span>
               <span class="me-row-chev" aria-hidden="true">›</span>
             </button>
+            <a class="me-row" href="${esc(P.portalUrl("arena"))}">
+              <span class="me-row-ico" style="background:rgba(245,158,11,0.16);color:#fbbf24;" aria-hidden="true">${P.icon("arena")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Competitive Arena & Ranks" : "竞技场与全服排行榜"}</strong>
+                <small>${en() ? "Daily Seed Cup · Tactics 1v1 · AI League" : "每日同种子杯 · 战术 1v1 · AI 刷分榜"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
             <a class="me-row" href="${esc(P.portalUrl("profile"))}">
               <span class="me-row-ico is-indigo" aria-hidden="true">${P.icon("profile")}</span>
               <span class="me-row-copy">
@@ -313,7 +321,7 @@
       render();
       P.apiFetch("/api/auth/whoami").then((r) => r.json()).then((d) => {
         if (d && d.signedIn && d.name) {
-          userState = { signedIn: true, name: d.name };
+          userState = { signedIn: true, name: d.name, avatar: d.avatar || userState.avatar };
           render();
         }
       }).catch(() => {});

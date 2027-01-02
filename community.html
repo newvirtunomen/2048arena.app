@@ -44,6 +44,7 @@
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <input id="plazaText" class="lb-input" maxlength="200" placeholder="${en() ? "Share a high score, strategy tip, or seed..." : "分享高分战绩、棋局心得或今日种子…"}" style="flex:1;min-width:160px;padding:7px 10px;font-size:12.5px;" />
+              <button class="btn-sec" id="plazaShareBest" type="button" style="padding:7px 10px;font-size:11.5px;">🏆 ${en() ? "Fill My Best" : "填入最高分"}</button>
               <button class="btn" id="plazaSend" type="button" style="padding:7px 14px;font-size:12px;">${en() ? "Post" : "发布动态"}</button>
             </div>
             <div id="plazaStatus" style="font-size:11.5px;color:var(--text-muted);">${creds && creds.name ? "" : (en() ? "Sign in to post or like community updates." : "登录后即可发帖、点赞和加好友。")}</div>
@@ -109,6 +110,18 @@
           });
         };
 
+        document.getElementById("plazaShareBest").onclick = () => {
+          const inp = document.getElementById("plazaText");
+          if (!inp) return;
+          const best = Number(localStorage.getItem("cyber2048_best_v1") || 0);
+          const tile = Number(localStorage.getItem("cyber2048_best_tile_v1") || 0);
+          inp.value = best > 0
+            ? (en()
+              ? `Just hit ${best.toLocaleString()} pts (Max Tile ${tile || 2048}) in 2048 Arena! Who wants a same-seed duel?`
+              : `我在 2048 Arena 打出了 ${best.toLocaleString()} 分（最高块 ${tile || 2048}）！欢迎来同种子切磋！`)
+            : (en() ? "Playing 2048 Arena today — drop your favorite mode!" : "今天在 2048 Arena 冲榜中，大家最喜欢哪个玩法？");
+          inp.focus();
+        };
         document.getElementById("plazaSend").onclick = async () => {
           const inp = document.getElementById("plazaText");
           const text = (inp?.value || "").trim();

@@ -40,6 +40,30 @@
       // =========================================================================
       // ORIGINAL GEOMETRIC VECTOR ART & WORLD CHRONICLE ("THE SPIRE OF NUMERALS")
       // =========================================================================
+      const ROLE_ARTS = {
+        alchemist:  "/assets/art/role_alchemist.jpg",
+        strategist: "/assets/art/role_strategist.jpg",
+        engineer:   "/assets/art/role_engineer.jpg",
+        merchant:   "/assets/art/role_merchant.jpg",
+      };
+      const ROLE_THEMES = {
+        architect:  "linear-gradient(135deg,#0ea5e9 0%,#1d4ed8 55%,#0f172a 100%)",
+        alchemist:  "linear-gradient(135deg,#f59e0b 0%,#b45309 55%,#291509 100%)",
+        strategist: "linear-gradient(135deg,#38bdf8 0%,#6366f1 55%,#1e1b4b 100%)",
+        engineer:   "linear-gradient(135deg,#fb923c 0%,#c2410c 55%,#1c1917 100%)",
+        merchant:   "linear-gradient(135deg,#eab308 0%,#a16207 55%,#1f1606 100%)",
+        wanderer:   "linear-gradient(135deg,#10b981 0%,#047857 55%,#052e16 100%)",
+      };
+      function renderRoleCrest(roleId, size = 44) {
+        const art = ROLE_ARTS[roleId];
+        if (art) {
+          return `<img src="${art}" alt="" loading="lazy" style="width:${size}px;height:${size}px;border-radius:12px;object-fit:cover;border:1.5px solid rgba(251,191,36,0.52);box-shadow:0 6px 14px rgba(0,0,0,0.42);flex-shrink:0;" />`;
+        }
+        const bg = ROLE_THEMES[roleId] || ROLE_THEMES.architect;
+        const svg = ROLE_SVGS[roleId] || "🧭";
+        return `<span style="width:${size}px;height:${size}px;border-radius:12px;background:${bg};border:1.5px solid rgba(251,191,36,0.48);box-shadow:0 6px 14px rgba(0,0,0,0.42),inset 0 1px 0 rgba(255,255,255,0.28);display:inline-flex;align-items:center;justify-content:center;color:#fef3c7;flex-shrink:0;">${svg}</span>`;
+      }
+
       const ROLE_SVGS = {
         architect: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18M12 3v18"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/></svg>`,
         alchemist: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 3h6M10 3v5l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3.5L14 8V3"/><path d="M7.5 15h9"/></svg>`,
@@ -353,8 +377,8 @@
             ${Exp4.EXPEDITION_ROLES.map((ro) => {
               const q = ROLE_QUOTES[ro.id] || { zh: "", en: "" };
               return `<button type="button" class="exp-brief-role ${setupRoleId === ro.id ? "selected" : ""}" data-br-role="${esc(ro.id)}">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span class="exp-role-svg">${ROLE_SVGS[ro.id] || "🧭"}</span>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  ${renderRoleCrest(ro.id, 46)}
                   <div>
                     <strong style="font-size:13.5px;">${esc(en() ? ro.nameEn : ro.nameZh)}</strong>
                     <div style="font-size:10.5px;color:var(--text-muted);font-style:italic;">${esc(en() ? q.en : q.zh)}</div>
@@ -678,7 +702,7 @@
           </section>
           <aside class="portal-panel">
             <div class="exp-role-card">
-              <span class="exp-role-svg">${ROLE_SVGS[r.roleId] || "🧭"}</span>
+              ${renderRoleCrest(r.roleId, 46)}
               <div style="min-width:0;flex:1;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                   <strong style="font-size:13.5px;">${esc(en() ? r.role.nameEn : r.role.nameZh)}</strong>
@@ -989,8 +1013,8 @@
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>🎭 ${en() ? "Six Expedition Roles" : "六大出征职业图鉴"}</h2></div>
-            ${Exp4.EXPEDITION_ROLES.map((ro) => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
-              <span class="exp-role-svg" style="width:32px;height:32px;">${ROLE_SVGS[ro.id] || "🧭"}</span>
+            ${Exp4.EXPEDITION_ROLES.map((ro) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
+              ${renderRoleCrest(ro.id, 38)}
               <div>
                 <strong>${esc(en() ? ro.nameEn : ro.nameZh)}</strong>
                 <div style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? ro.passiveEn : ro.passiveZh)}</div>

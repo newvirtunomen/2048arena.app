@@ -329,9 +329,9 @@
       {
         id: "play",
         art: "/assets/art/lab_neural_banner.jpg",
-        badge: enUi ? "40+ MODES · STUDIOS" : "40+ 玩法 · 专属 AI",
+        badge: enUi ? "33 MODES · STUDIOS" : "33 精选玩法 · 专属 AI",
         chip: enUi ? "ALL STUDIOS" : "全模式合集",
-        title: enUi ? "All 40+ Modes" : "全部 40+ 玩法",
+        title: enUi ? "All 33 Modes" : "全部 33 种精选玩法",
         sub: enUi ? "Nexus · Tactics · Dynamic Worlds · 3D · Hex" : "枢纽多盘 · 战术 24 技 · 动态世界 · 3D",
         meta: enUi ? ["Nexus", "Tactics", "3D & Hex"] : ["枢纽多盘", "战术 24 技", "3D / 六边形"],
         cta: enUi ? "BROWSE MODES" : "探索全部玩法",
