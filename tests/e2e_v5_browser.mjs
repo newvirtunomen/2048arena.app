@@ -178,7 +178,7 @@ async function main() {
     assert.equal(homeUx.noDupM3, true, "Duplicate Expedition 3.0 card on Home must be merged away");
     assert.equal(homeUx.noH4Card, true, "Stacked Strategic Horizons card must not clutter minimal Home");
     assert.equal(homeUx.navHidden, true, "Duplicate Home nav bar must be hidden on minimal Home");
-    assert.equal(homeUx.portalTiles, 3, `Zen Home dock should display 3 clean doors, got ${homeUx.portalTiles}`);
+    assert.equal(homeUx.portalTiles, 4, `5-tab dock should display 4 sub-portal doors (+ Lobby), got ${homeUx.portalTiles}`);
     assert.equal(homeUx.modalOpen, true, "Home Settings button must open Unified Settings Modal");
     assert.equal(homeUx.defaultDpadOff, true, "On-screen D-Pad must be OFF by default");
     assert.equal(homeUx.hasLangInSettings && homeUx.hasThemeInSettings, true, "Language & Theme must be inside Unified Settings Modal");
@@ -192,7 +192,7 @@ async function main() {
       scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
       scrollX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
     }))()`);
-    assert.equal(homeMob.portalTiles, 3);
+    assert.equal(homeMob.portalTiles, 4);
     assert.equal(homeMob.navHidden, true);
     assert.equal(homeMob.scrollX, 0);
     await snap("v502_home_minimal_mobile.png");
@@ -257,7 +257,7 @@ async function main() {
         scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
       };
     })()`);
-    assert.equal(createRes.pillars, 4, "Global nav must be unified to 4 pillars!");
+    assert.equal(createRes.pillars, 5, "Global nav must be unified to 5 pillars (Lobby/Modes/Spire/Arena/Me)!");
     assert.equal(createRes.hasSkip, true, "Skip-link must exist for WCAG 2.2 AA");
     assert.equal(createRes.padHiddenDefault, true, "Level Studio D-Pad must be hidden by default");
     assert.equal(createRes.lvlScoreOk, true, "Swiping Level Studio board must advance move count!");
@@ -330,7 +330,7 @@ async function main() {
         scrollX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
       };
     })()`);
-    assert.equal(mobRes.pillars, 4);
+    assert.equal(mobRes.pillars, 5);
     assert.equal(mobRes.topRightCount, 4, "Portal topbar right should have Ctrl+K + Portals Switcher + Account + Settings");
     assert.equal(mobRes.dpadHiddenByDefault, true, "Portal D-Pad must be hidden by default");
     assert.equal(mobRes.hintVisibleByDefault, true, "Swipe hint must show when D-Pad is off");

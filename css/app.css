@@ -9403,7 +9403,7 @@ body.minimal-home #homeView .home-stat-pill strong {
   color: #fef08a;
 }
 
-/* Floating Pill Island Bottom Game Dock */
+/* Floating Pill Island Bottom Game Dock (5-Tab: Lobby · Modes · Spire · Arena · Me) */
 .sc-bottom-bar {
   position: fixed;
   left: 50%;
@@ -9412,8 +9412,8 @@ body.minimal-home #homeView .home-stat-pill strong {
   width: min(496px, calc(100% - 20px));
   z-index: 95;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
   padding: 6px;
   background: rgba(16, 21, 36, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.14);

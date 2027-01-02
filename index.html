@@ -4605,7 +4605,7 @@
         const avHtml = window.Game2048Avatar ? window.Game2048Avatar.renderAvatarHtml(getMyAvatar(), 24) + " " : "";
         const swBtn = document.getElementById("homeSwitchAccountBtn");
         if (creds) {
-          elAcct.innerHTML = `${avHtml}${i18nT("signedInPrefix")} <strong>${escapeHtml(creds.name)}</strong>${honorHtml}`;
+          elAcct.innerHTML = `${avHtml}<strong>${escapeHtml(creds.name)}</strong>${honorHtml}`;
           if (swBtn) swBtn.textContent = i18nT("manageAccount");
         } else {
           elAcct.innerHTML = `${avHtml}${i18nT("guestMode")}${honorHtml}`;

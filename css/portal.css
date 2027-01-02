@@ -124,13 +124,13 @@ html, body {
   text-overflow: ellipsis;
 }
 
-/* Primary 4-Pillar Global Navigation Strip (Play | Arena | Create | AI Lab) */
+/* Primary 5-Pillar Global Navigation Strip (Lobby | Modes | Spire | Arena | Me) */
 .portal-nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 5px;
   flex: 1 1 auto;
-  max-width: 480px;
+  max-width: 560px;
 }
 .portal-nav-link {
   display: flex;
@@ -1267,8 +1267,8 @@ body[data-exp-act="4"] .exp-chronicle-banner {
     max-width: none !important;
     z-index: 95 !important;
     display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    gap: 4px !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 2px !important;
     padding: 6px !important;
     border-radius: 22px !important;
     background: rgba(16, 21, 36, 0.96) !important;

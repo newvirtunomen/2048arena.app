@@ -84,13 +84,19 @@
     { id: "developer",  sub: "developer",  path: "/developer",  file: "developer.html",  icon: "💻", iconName: "developer",  navPillar: false, subZh: "SDK · API 文档 · 模型格式 · 开源", subEn: "JS/Python SDK · API · Open Source", en: "Developer",  zh: "开发者中心", "zh-TW": "開發者中心", ja: "開発者",     ko: "개발자",   es: "Desarrollador" },
   ]);
   const EXPLORE_PILLAR = Object.freeze({
-    id: "explore", sub: "explore", path: "/explore", file: "explore.html", icon: "⊞", iconName: "grid", navPillar: true,
-    subZh: "全部专区与工具入口", subEn: "All Studios & Modes",
-    en: "All", zh: "全部", "zh-TW": "全部", ja: "すべて", ko: "전체", es: "Todo",
+    id: "explore", sub: "explore", path: "/explore", file: "explore.html", icon: "👤", iconName: "profile", navPillar: true,
+    subZh: "个人主页 · 设置 · 工具中心", subEn: "Profile · Settings · Tools",
+    en: "Me", zh: "我的", "zh-TW": "我的", ja: "マイ", ko: "나", es: "Yo",
+  });
+  const PLAY_PILLAR = Object.freeze({
+    id: "play", sub: "play", path: "/play", file: "play.html", icon: "🎮", iconName: "play", navPillar: true,
+    subZh: "全部 40+ 玩法合集", subEn: "All 40+ Game Modes",
+    en: "Modes", zh: "玩法", "zh-TW": "玩法", ja: "モード", ko: "모드", es: "Modos",
   });
   const SUB_PORTALS = Object.freeze(PORTALS.filter((p) => p.id !== "home"));
   const NAV_PILLARS = Object.freeze([
     PORTALS.find((p) => p.id === "home"),
+    PLAY_PILLAR,
     PORTALS.find((p) => p.id === "expedition"),
     PORTALS.find((p) => p.id === "arena"),
     EXPLORE_PILLAR,
@@ -878,9 +884,9 @@
     applySharedTheme();
     applyPrefs();
     const active = opts.active || "home";
-    const activePillar = (active === "home" || active === "expedition" || active === "arena")
+    const activePillar = (active === "home" || active === "play" || active === "expedition" || active === "arena")
       ? active
-      : "explore";
+      : ((active === "puzzles" || active === "academy") ? "play" : "explore");
     const lang = getLang();
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;

@@ -448,6 +448,10 @@
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
             <span>${enUi ? "Lobby" : "大厅"}</span>
           </span>
+          <a class="sc-btab minimal-portal-tile" href="${esc(playHref)}" data-portal-tile="play">
+            <span class="sc-btab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
+            <span>${enUi ? "Modes" : "玩法"}</span>
+          </a>
           <a class="sc-btab minimal-portal-tile" href="${esc(expHref)}" data-portal-tile="expedition">
             <span class="sc-btab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.expedition}</span>
             <span>${enUi ? "Spire" : "远征"}</span>
@@ -457,8 +461,8 @@
             <span>${enUi ? "Arena" : "竞技"}</span>
           </a>
           <a class="sc-btab minimal-portal-tile" href="${esc(exploreHref)}" data-portal-tile="explore">
-            <span class="sc-btab-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg></span>
-            <span>${enUi ? "All" : "全部"}</span>
+            <span class="sc-btab-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
+            <span>${enUi ? "Me" : "我的"}</span>
           </a>
         </nav>
       </div>

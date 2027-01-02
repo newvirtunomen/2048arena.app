@@ -3,64 +3,195 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Explore Studios — 2048 Arena</title>
-  <meta name="description" content="Explore all 2048 Arena dedicated studios: Play, Expedition, Puzzles, Arena, Academy, Workshop, AI Lab, Profile and Developer." />
+  <title>Me — 2048 Arena</title>
+  <meta name="description" content="Your 2048 Arena profile, stats, settings, creative workshop, AI lab, and developer tools." />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/css/design_system.css?v=601" />
   <link rel="stylesheet" href="/css/app.css?v=601" />
   <link rel="stylesheet" href="/css/portal.css?v=601" />
   <style>
-    .explore-wrap {
-      width: min(860px, 100%);
+    .me-wrap {
+      width: min(760px, 100%);
       margin: 0 auto;
       flex: 1 1 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding: 10px 2px 24px;
+      gap: 14px;
+      padding: 4px 2px 28px;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
     }
-    .explore-head {
-      flex-shrink: 0;
+    /* Personal Hero Profile Card */
+    .me-hero {
+      padding: 18px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, #161b2e 0%, #0e1322 100%);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.35);
+    }
+    .me-hero-top {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 4px 2px 2px;
+      gap: 14px;
     }
-    .explore-head h1 {
-      margin: 0;
+    .me-ava-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fbbf24, #ea580c);
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25);
+    }
+    .me-ava-ring svg { width: 28px; height: 28px; }
+    .me-identity {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .me-identity strong {
       font-size: 20px;
-      line-height: 1.35;
       font-weight: 900;
-      letter-spacing: -0.02em;
-      color: var(--text-strong);
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .explore-head span {
+    .me-identity span {
       font-size: 12px;
-      color: var(--text-muted);
+      color: rgba(203, 213, 225, 0.80);
     }
-    .explore-group-label {
-      font-size: 11px;
+    .me-switch-btn {
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fef08a;
+      text-decoration: none;
+      font-size: 12px;
       font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      padding: 4px 2px 0;
+      white-space: nowrap;
     }
-    .explore-grid {
+    .me-stats {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .me-stat {
+      padding: 9px 10px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .me-stat span {
+      font-size: 10.5px;
+      color: rgba(148, 163, 184, 0.90);
+    }
+    .me-stat strong {
+      font-size: 15px;
+      font-weight: 900;
+      color: #fde68a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Native App Grouped List Sections */
+    .me-sec-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 2px 4px 0;
+    }
+    .me-list-card {
+      border-radius: 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .me-row {
+      width: 100%;
+      padding: 13px 15px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      text-align: left;
+      color: var(--text-strong);
+      cursor: pointer;
+      transition: background 120ms ease;
+    }
+    .me-row:last-child { border-bottom: none; }
+    .me-row:hover, .me-row:active { background: var(--bg-subtle); }
+    .me-row-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.14);
+      color: #d97706;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .me-row-ico svg { width: 18px; height: 18px; }
+    .me-row-ico.is-indigo { background: rgba(99, 102, 241, 0.14); color: #4f46e5; }
+    .me-row-ico.is-emerald { background: rgba(16, 185, 129, 0.14); color: #059669; }
+    .me-row-ico.is-rose { background: rgba(244, 63, 94, 0.14); color: #e11d48; }
+    .me-row-ico.is-slate { background: rgba(100, 116, 139, 0.14); color: #475569; }
+    .me-row-copy {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .me-row-copy strong {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-strong);
+    }
+    .me-row-copy small {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .me-row-chev {
+      font-size: 19px;
+      color: var(--text-muted);
+      opacity: 0.55;
+      line-height: 1;
+    }
+    .me-legal {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       gap: 10px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding-top: 4px;
     }
-    @media (max-width: 720px) {
-      .explore-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-      }
+    .me-legal a {
+      color: var(--text-muted);
+      text-decoration: none;
     }
+    .me-legal a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -79,66 +210,129 @@
       const en = () => P.isEn();
       const main = document.getElementById("exploreMain");
 
-      const GROUPS = [
-        { zh: "核心玩法", en: "Play & Adventure", ids: ["play", "expedition", "puzzles"] },
-        { zh: "竞技与成长", en: "Compete & Learn", ids: ["arena", "academy", "profile"] },
-        { zh: "创作与研究", en: "Create & Research", ids: ["workshop", "lab", "developer"] },
-      ];
+      let userState = { signedIn: false, name: en() ? "Guest" : "游客" };
+
+      function readLocalStats() {
+        let bestScore = 0, bestTile = 0, games = 0;
+        try {
+          const st = JSON.parse(localStorage.getItem("game2048_state_v1") || "{}");
+          bestScore = Number(st.bestScore || 0);
+          bestTile = Number(st.bestTile || 0);
+        } catch {}
+        try {
+          const an = JSON.parse(localStorage.getItem("game2048_analytics_v1") || "{}");
+          games = Number(an.games || 0);
+        } catch {}
+        const fmtTile = (t) => (t >= 65536 ? `2^${Math.round(Math.log2(t))}` : String(t || 2));
+        return {
+          bestScore: bestScore.toLocaleString(),
+          bestTile: fmtTile(bestTile),
+          games: en() ? String(games) : `${games} 局`,
+        };
+      }
 
       function render() {
-        const lang = P.getLang();
-        const byId = new Map((P.SUB_PORTALS || []).map((s) => [s.id, s]));
-        main.innerHTML = `<div class="explore-wrap">
-          <div class="explore-head">
-            <h1>${en() ? "All & Settings" : "全部与设置"}</h1>
-            <span>${en() ? "Studios & Preferences" : "全部专区与系统设置"}</span>
-          </div>
-          <div class="explore-group-label">${en() ? "Settings & Quick Tools" : "系统设置与快捷工具"}</div>
-          <div class="explore-grid">
-            <button type="button" class="minimal-portal-tile" id="exploreOpenSettingsBtn" style="text-align:left;cursor:pointer;">
-              <div class="minimal-portal-top">
-                <span class="minimal-portal-ico-badge" aria-hidden="true">${P.icon("settings")}</span>
-                <span class="minimal-portal-arrow" aria-hidden="true">→</span>
+        const stats = readLocalStats();
+        const isStatic = typeof P.isStaticHtmlOrigin === "function" && P.isStaticHtmlOrigin();
+        const legalTarget = isStatic ? "" : 'target="_blank" rel="noopener noreferrer"';
+        main.innerHTML = `<div class="me-wrap">
+          <section class="me-hero">
+            <div class="me-hero-top">
+              <div class="me-ava-ring" aria-hidden="true">${P.icon("profile")}</div>
+              <div class="me-identity">
+                <strong>${esc(userState.name)}</strong>
+                <span>${userState.signedIn ? (en() ? "2048 Arena Player" : "2048 Arena 棋手") : (en() ? "Local Guest · Sync anytime" : "本地游客 · 随时登录云同步")}</span>
               </div>
-              <span class="minimal-portal-copy">
-                <strong>${en() ? "Settings" : "设置与偏好"}</strong>
-                <small>${en() ? "Controls · 17 Themes · 24 Languages · Audio" : "操控方式 · 17 主题 · 24 语言 · 音效震动"}</small>
-              </span>
-            </button>
-            <button type="button" class="minimal-portal-tile" id="exploreOpenSearchBtn" style="text-align:left;cursor:pointer;">
-              <div class="minimal-portal-top">
-                <span class="minimal-portal-ico-badge" aria-hidden="true">${P.icon("search")}</span>
-                <span class="minimal-portal-arrow" aria-hidden="true">→</span>
-              </div>
-              <span class="minimal-portal-copy">
-                <strong>${en() ? "Quick Search" : "快速搜索"}</strong>
-                <small>${en() ? "Jump to any of 40+ modes or tools" : "直达 40+ 玩法、AI 与主题切换"}</small>
-              </span>
-            </button>
-          </div>
-          ${GROUPS.map((g) => `
-            <div class="explore-group-label">${esc(en() ? g.en : g.zh)}</div>
-            <div class="explore-grid">
-              ${g.ids.map((id) => {
-                const sp = byId.get(id);
-                if (!sp) return "";
-                const title = sp[lang] || (en() ? sp.en : sp.zh);
-                const desc = en() ? sp.subEn : sp.subZh;
-                const href = P.portalUrl(sp.id);
-                return `<a class="minimal-portal-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
-                  <div class="minimal-portal-top">
-                    <span class="minimal-portal-ico-badge" aria-hidden="true">${P.icon(sp.iconName || sp.id)}</span>
-                    <span class="minimal-portal-arrow" aria-hidden="true">→</span>
-                  </div>
-                  <span class="minimal-portal-copy">
-                    <strong>${esc(title)}</strong>
-                    <small>${esc(desc)}</small>
-                  </span>
-                </a>`;
-              }).join("")}
+              <a class="me-switch-btn" href="${esc(P.portalUrl("home", "login=1"))}">${userState.signedIn ? (en() ? "Account" : "管理账号") : (en() ? "Sign In" : "登录")}</a>
             </div>
-          `).join("")}
+            <div class="me-stats">
+              <div class="me-stat"><span>${en() ? "Best Score" : "历史最高分"}</span><strong>${esc(stats.bestScore)}</strong></div>
+              <div class="me-stat"><span>${en() ? "Best Tile" : "历史最高块"}</span><strong>${esc(stats.bestTile)}</strong></div>
+              <div class="me-stat"><span>${en() ? "Games" : "常规对局"}</span><strong>${esc(stats.games)}</strong></div>
+            </div>
+          </section>
+
+          <div class="me-sec-title">${en() ? "Preferences & Profile" : "个人与设置"}</div>
+          <div class="me-list-card">
+            <button type="button" class="me-row" id="exploreOpenSettingsBtn">
+              <span class="me-row-ico" aria-hidden="true">${P.icon("settings")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Settings" : "设置与偏好"}</strong>
+                <small>${en() ? "Controls · 17 Themes · 24 Languages · Audio & Haptics" : "操控方式 · 17 种主题 · 24 种语言 · 音效与震动"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </button>
+            <a class="me-row" href="${esc(P.portalUrl("profile"))}">
+              <span class="me-row-ico is-indigo" aria-hidden="true">${P.icon("profile")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Stats, Replays & Growth" : "数据档案与对局回放"}</strong>
+                <small>${en() ? "Trend charts · Achievements · Replay Studio" : "战绩曲线 · 成就勋章 · 历史回放复盘"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
+            <button type="button" class="me-row" id="exploreOpenSearchBtn">
+              <span class="me-row-ico is-slate" aria-hidden="true">${P.icon("search")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Quick Search" : "快速搜索"}</strong>
+                <small>${en() ? "Jump directly to any of 40+ modes or tools" : "直达 40+ 玩法、AI 工具与主题切换"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          <div class="me-sec-title">${en() ? "Studios & Research" : "创作、训练与研究"}</div>
+          <div class="me-list-card">
+            <a class="me-row" href="${esc(P.portalUrl("puzzles"))}">
+              <span class="me-row-ico is-emerald" aria-hidden="true">${P.icon("puzzles")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Endgame Puzzles" : "残局解谜"}</strong>
+                <small>${en() ? "20 verified endgames & daily tactical puzzle" : "20 道精选残局 · 精确最优步求解"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
+            <a class="me-row" href="${esc(P.portalUrl("academy"))}">
+              <span class="me-row-ico is-indigo" aria-hidden="true">${P.icon("academy")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Strategy Academy" : "策略学院"}</strong>
+                <small>${en() ? "24-stage campaign & 12 interactive lessons" : "6 大区域战役 · 12 节交互式策略课"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
+            <a class="me-row" href="${esc(P.portalUrl("workshop"))}">
+              <span class="me-row-ico is-rose" aria-hidden="true">${P.icon("workshop")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Creative Workshop" : "创意工坊"}</strong>
+                <small>${en() ? "Level painter · ARL rules · Community gallery" : "关卡画板 · 可视化规则 · 社区作品"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
+            <a class="me-row" href="${esc(P.portalUrl("lab"))}">
+              <span class="me-row-ico is-emerald" aria-hidden="true">${P.icon("lab")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "AI Research Lab" : "AI 实验室"}</strong>
+                <small>${en() ? "11 AI agents · Benchmark · RL training studio" : "11 种 AI 算法 · 实时演练 · 强化学习训练"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
+            <a class="me-row" href="${esc(P.portalUrl("developer"))}">
+              <span class="me-row-ico is-slate" aria-hidden="true">${P.icon("developer")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Developer Center" : "开发者中心"}</strong>
+                <small>${en() ? "JS / Python SDK · Open API · Open Source" : "SDK · API 文档 · 开源协议"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
+          </div>
+
+          <div class="me-legal">
+            <a href="${esc(P.legalUrl("privacy"))}" ${legalTarget}>${en() ? "Privacy" : "隐私政策"}</a>
+            <span>·</span>
+            <a href="${esc(P.legalUrl("terms"))}" ${legalTarget}>${en() ? "Terms" : "服务条款"}</a>
+            <span>·</span>
+            <a href="${esc(P.legalUrl("license"))}" ${legalTarget}>${en() ? "License" : "开源许可"}</a>
+          </div>
         </div>`;
+
         const sBtn = document.getElementById("exploreOpenSettingsBtn");
         if (sBtn) sBtn.onclick = () => P.openPortalSettings();
         const qBtn = document.getElementById("exploreOpenSearchBtn");
@@ -147,6 +341,12 @@
 
       P.mountPortalShell({ active: "explore" });
       render();
+      P.apiFetch("/api/auth/whoami").then((r) => r.json()).then((d) => {
+        if (d && d.signedIn && d.name) {
+          userState = { signedIn: true, name: d.name };
+          render();
+        }
+      }).catch(() => {});
       window.addEventListener("arena:langChanged", render);
     })();
   </script>
