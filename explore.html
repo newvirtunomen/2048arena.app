@@ -90,8 +90,31 @@
         const byId = new Map((P.SUB_PORTALS || []).map((s) => [s.id, s]));
         main.innerHTML = `<div class="explore-wrap">
           <div class="explore-head">
-            <h1>${en() ? "All Studios" : "全部专区"}</h1>
-            <span>${en() ? "9 focused sub-pages" : "9 个独立子页面"}</span>
+            <h1>${en() ? "All & Settings" : "全部与设置"}</h1>
+            <span>${en() ? "Studios & Preferences" : "全部专区与系统设置"}</span>
+          </div>
+          <div class="explore-group-label">${en() ? "Settings & Quick Tools" : "系统设置与快捷工具"}</div>
+          <div class="explore-grid">
+            <button type="button" class="minimal-portal-tile" id="exploreOpenSettingsBtn" style="text-align:left;cursor:pointer;">
+              <div class="minimal-portal-top">
+                <span class="minimal-portal-ico-badge" aria-hidden="true">${P.icon("settings")}</span>
+                <span class="minimal-portal-arrow" aria-hidden="true">→</span>
+              </div>
+              <span class="minimal-portal-copy">
+                <strong>${en() ? "Settings" : "设置与偏好"}</strong>
+                <small>${en() ? "Controls · 17 Themes · 24 Languages · Audio" : "操控方式 · 17 主题 · 24 语言 · 音效震动"}</small>
+              </span>
+            </button>
+            <button type="button" class="minimal-portal-tile" id="exploreOpenSearchBtn" style="text-align:left;cursor:pointer;">
+              <div class="minimal-portal-top">
+                <span class="minimal-portal-ico-badge" aria-hidden="true">${P.icon("search")}</span>
+                <span class="minimal-portal-arrow" aria-hidden="true">→</span>
+              </div>
+              <span class="minimal-portal-copy">
+                <strong>${en() ? "Quick Search" : "快速搜索"}</strong>
+                <small>${en() ? "Jump to any of 40+ modes or tools" : "直达 40+ 玩法、AI 与主题切换"}</small>
+              </span>
+            </button>
           </div>
           ${GROUPS.map((g) => `
             <div class="explore-group-label">${esc(en() ? g.en : g.zh)}</div>
@@ -116,9 +139,13 @@
             </div>
           `).join("")}
         </div>`;
+        const sBtn = document.getElementById("exploreOpenSettingsBtn");
+        if (sBtn) sBtn.onclick = () => P.openPortalSettings();
+        const qBtn = document.getElementById("exploreOpenSearchBtn");
+        if (qBtn) qBtn.onclick = () => P.openCommandPalette();
       }
 
-      P.mountPortalShell({ active: "home" });
+      P.mountPortalShell({ active: "explore" });
       render();
       window.addEventListener("arena:langChanged", render);
     })();

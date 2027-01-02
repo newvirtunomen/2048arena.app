@@ -896,12 +896,9 @@
         <a class="skip-link" href="#mainPortalLandmark">${esc(tShell("skip"))}</a>
         <div class="ds-offline-banner" id="portalOfflineBar" role="status">${icon("wifiOff")}<span>${esc(tShell("offline"))}</span></div>
         <header class="portal-topbar">
-          <a class="portal-brand" href="${esc(portalUrl("home"))}" title="${isEn() ? "Beyond 2048. Play, Compete, Create, Research." : "超越 2048 · 游玩、竞技、创作与研究"}">
-            <span class="portal-logo" aria-hidden="true"><span>2</span><span>0</span><span>4</span><span>8</span></span>
-            <span class="portal-brand-text">
-              <strong>2048 Arena</strong>
-              <span class="portal-host-tag">${esc(hostLabel)}</span>
-            </span>
+          <a class="portal-user-pill" id="portalTopUserPill" href="${esc(portalUrl("home", "login=1"))}" title="${esc(tShell("guest"))}">
+            <span class="portal-user-ava" aria-hidden="true">${icon("profile")}</span>
+            <span class="portal-user-name" id="portalTopUserName">${esc(tShell("guest"))}</span>
           </a>
           <nav class="portal-nav" aria-label="2048 Arena Primary Pillars">
             ${NAV_PILLARS.map((p) => {
@@ -968,9 +965,15 @@
       // Sync shared cross-subdomain login session via HttpOnly cookie
       apiFetch("/api/auth/whoami").then((r) => r.json()).then((d) => {
         const pill = document.getElementById("portalAuthPill");
-        if (pill && d && d.signedIn && d.name) {
-          pill.textContent = `👤 ${d.name}`;
-          pill.title = `${d.name} (${d.userKey})`;
+        const topName = document.getElementById("portalTopUserName");
+        const topPill = document.getElementById("portalTopUserPill");
+        if (d && d.signedIn && d.name) {
+          if (pill) {
+            pill.textContent = `👤 ${d.name}`;
+            pill.title = `${d.name} (${d.userKey})`;
+          }
+          if (topName) topName.textContent = d.name;
+          if (topPill) topPill.title = `${d.name} (${d.userKey})`;
         }
       }).catch(() => {});
     }

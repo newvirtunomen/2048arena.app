@@ -344,6 +344,23 @@
 
     let activeSlideIdx = 0;
 
+    // Make top-left avatar & name pill directly open Account / Login modal
+    try {
+      const accPill = document.querySelector("#homeView .home-account-bar > div:first-child");
+      if (accPill && !accPill.__scAccountBound) {
+        accPill.__scAccountBound = true;
+        accPill.setAttribute("role", "button");
+        accPill.setAttribute("tabindex", "0");
+        accPill.addEventListener("click", () => document.getElementById("homeSwitchAccountBtn")?.click());
+        accPill.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            document.getElementById("homeSwitchAccountBtn")?.click();
+          }
+        });
+      }
+    } catch {}
+
     // Sync Android native edge-to-edge dark system bars to match the game lobby
     try {
       const homeEl = document.getElementById("homeView");

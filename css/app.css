@@ -8979,13 +8979,27 @@ body.minimal-home #homeView.active {
   color: #f8fafc;
 }
 
-/* Slim Native Game Top HUD (Profile Pill + 2 Compact Action Pills) */
+/* Slim Native Game Top HUD — Top-Left Avatar & Name Only (Settings moved to All tab) */
 body.minimal-home #homeView .home-account-bar {
   width: 100%;
   min-width: 0;
-  padding: 4px 14px 2px !important;
+  padding: 6px 14px 2px !important;
   color: #f8fafc !important;
+  justify-content: flex-start !important;
   gap: 8px !important;
+}
+body.minimal-home #homeView .home-account-bar > div:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+body.minimal-home #homeView .home-account-bar > div:last-child {
+  display: none !important;
 }
 body.minimal-home #homeView .home-account-bar strong,
 body.minimal-home #homeView .home-account-bar b,
