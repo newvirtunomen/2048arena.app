@@ -226,50 +226,63 @@
     const exploreHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("explore") : "/explore";
     const todayTag = (() => {
       const d = new Date();
-      return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+      return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
     })();
 
     pane.innerHTML = `
-      <div class="mgame-home-shell">
-        <div class="mgame-action-zone">
-          <button class="btn mgame-play-cta" id="evoHomePlayClassic" type="button">
-            <span class="mgame-play-ico" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+      <div class="arcade-home-shell">
+        <!-- Editorial Featured Hero Card (Apple Arcade / NYT Games Style) -->
+        <div class="arcade-hero-card">
+          <div class="arcade-hero-top">
+            <span class="arcade-hero-badge">${enUi ? "FEATURED · CLASSIC 4×4" : "精选主打 · 经典 4×4"}</span>
+            <span class="arcade-hero-tiles" aria-hidden="true">
+              <i class="t2">2</i><i class="t4">4</i><i class="t8">8</i><i class="t2048">2048</i>
             </span>
-            <span class="mgame-play-copy">
-              <strong data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</strong>
-              <small>${enUi ? "Classic 4×4 · Pure Strategy" : "经典 4×4 · 随时开局"}</small>
-            </span>
-          </button>
-
-          ${hasContinue ? `<button class="btn-sec mgame-continue-pill" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue Last Game" : "继续上次对局"}</button>` : ""}
-
-          <div class="mgame-quick-grid">
-            <button class="mgame-mode-tile" id="evoHomeDailyBtn" type="button">
-              <span class="mgame-tile-top">
-                <span class="mgame-tile-ico is-amber" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-                </span>
-                <span class="mgame-tile-pill">${todayTag}</span>
-              </span>
-              <strong data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</strong>
-              <small>${enUi ? "Same seed worldwide" : "全球同种子"}</small>
+          </div>
+          <div class="arcade-hero-body">
+            <h2 class="arcade-hero-title">${enUi ? "Classic 2048" : "经典 2048"}</h2>
+            <p class="arcade-hero-sub">${enUi ? "Pure strategy, endless merges, global leaderboards." : "纯粹数字合并，冲击 2048 与无限高分榜。"}</p>
+          </div>
+          <div class="arcade-hero-actions">
+            <button class="btn arcade-play-btn" id="evoHomePlayClassic" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
             </button>
-
-            <a class="mgame-mode-tile" href="${esc(playHref)}">
-              <span class="mgame-tile-top">
-                <span class="mgame-tile-ico is-indigo" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
-                <span class="mgame-tile-pill">40+</span>
-              </span>
-              <strong>${enUi ? "All Modes" : "全部玩法"}</strong>
-              <small>${enUi ? "Nexus · Tactics · More" : "变体与创意玩法"}</small>
-            </a>
+            ${hasContinue ? `<button class="btn-sec arcade-resume-btn" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续"}</button>` : ""}
           </div>
         </div>
 
+        <!-- 2 Vibrant Color-Coded Bento Cards (NYT Games Style) -->
+        <div class="arcade-bento-row">
+          <button class="arcade-bento-card is-daily" id="evoHomeDailyBtn" type="button">
+            <div class="arcade-bento-head">
+              <span class="arcade-bento-ico" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+              </span>
+              <span class="arcade-bento-tag">${todayTag}</span>
+            </div>
+            <div class="arcade-bento-copy">
+              <strong data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</strong>
+              <small>${enUi ? "Global same seed" : "全球同种子挑战"}</small>
+            </div>
+          </button>
+
+          <a class="arcade-bento-card is-modes" href="${esc(playHref)}">
+            <div class="arcade-bento-head">
+              <span class="arcade-bento-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
+              <span class="arcade-bento-tag">40+</span>
+            </div>
+            <div class="arcade-bento-copy">
+              <strong>${enUi ? "All Modes" : "全部玩法"}</strong>
+              <small>${enUi ? "Nexus · Tactics · More" : "枢纽 · 战术 · 变体"}</small>
+            </div>
+          </a>
+        </div>
+
+        <!-- Native Pinned 4-Tab Bottom Navigation Bar -->
         <nav class="mgame-bottom-bar" id="minimalPortalGrid" aria-label="${enUi ? "Main Tabs" : "底部主导航"}">
           <span class="mgame-tab is-active" aria-current="page">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
             <span>${enUi ? "Home" : "主页"}</span>
           </span>
           <a class="mgame-tab minimal-portal-tile" href="${esc(expHref)}" data-portal-tile="expedition">

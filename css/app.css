@@ -8535,3 +8535,284 @@ body.minimal-home #homeView .home-stat-pill strong {
   justify-content: center;
 }
 .mgame-tab-svg svg { width: 18px; height: 18px; }
+
+/* =====================================================================
+ * APPLE ARCADE × NYT GAMES EDITORIAL BENTO HOME LAYOUT
+ * ===================================================================== */
+body.minimal-home #homeView.active {
+  max-width: 520px;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  justify-content: flex-start !important;
+  gap: 14px !important;
+}
+body.minimal-home #homeView .home-account-bar {
+  padding: 6px 0 2px !important;
+}
+body.minimal-home #homeView .home-hero {
+  margin-top: 0 !important;
+  padding: 4px 0 2px !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  text-align: left !important;
+  gap: 12px !important;
+}
+body.minimal-home #homeView .home-hero-top {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+}
+body.minimal-home #homeView .home-badge {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 13px !important;
+  padding: 4px !important;
+  gap: 2.5px !important;
+  font-size: 11px !important;
+  box-shadow: 0 6px 16px -4px rgba(24, 24, 27, 0.25) !important;
+}
+body.minimal-home #homeView .home-title {
+  font-size: 24px !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.03em !important;
+}
+body.minimal-home #homeView .home-stats-row {
+  max-width: none !important;
+  width: 100% !important;
+  border-radius: 16px !important;
+  padding: 10px 14px !important;
+}
+body.minimal-home #modPaneHome {
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.arcade-home-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Featured Full-Bleed Editorial Hero Card */
+.arcade-hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background-color: #16161a;
+  background-image:
+    linear-gradient(155deg, rgba(20, 20, 26, 0.90) 0%, rgba(24, 24, 27, 0.72) 55%, rgba(234, 88, 12, 0.26) 100%),
+    url("/assets/art/hero_banner.jpg");
+  background-size: cover;
+  background-position: right center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.40);
+  color: #ffffff;
+}
+.arcade-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.arcade-hero-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.arcade-hero-tiles {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.arcade-hero-tiles i {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+.arcade-hero-tiles .t2    { background: #faf8f5; color: #292524; }
+.arcade-hero-tiles .t4    { background: #f3dfb8; color: #292524; }
+.arcade-hero-tiles .t8    { background: #fb923c; color: #ffffff; }
+.arcade-hero-tiles .t2048 { background: linear-gradient(135deg, #facc15, #ea580c); color: #ffffff; }
+
+.arcade-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.arcade-hero-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.arcade-hero-sub {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(244, 244, 245, 0.78);
+  line-height: 1.4;
+}
+.arcade-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.arcade-play-btn {
+  flex: 1 1 auto;
+  min-height: 52px;
+  border-radius: 15px !important;
+  border: none !important;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+  color: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 4px 0 #c2410c,
+    0 12px 24px -6px rgba(234, 88, 12, 0.50) !important;
+}
+.arcade-play-btn:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 2px 0 #c2410c !important;
+}
+.arcade-resume-btn {
+  min-height: 52px;
+  padding: 0 16px !important;
+  border-radius: 15px !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+}
+
+/* Vibrant Color-Tinted Bento Cards (NYT Games Style) */
+.arcade-bento-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.arcade-bento-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 126px;
+  padding: 16px 16px 15px;
+  border-radius: 22px;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.arcade-bento-card:hover { transform: translateY(-2px); }
+.arcade-bento-card:active { transform: translateY(1px); }
+
+.arcade-bento-card.is-daily {
+  background: linear-gradient(155deg, #fef3c7 0%, #fde68a 100%);
+  border-color: rgba(217, 119, 6, 0.24);
+  color: #451a03;
+  box-shadow: 0 4px 0 rgba(217, 119, 6, 0.18), 0 10px 22px -8px rgba(217, 119, 6, 0.24);
+}
+.arcade-bento-card.is-modes {
+  background: linear-gradient(155deg, #e0e7ff 0%, #c7d2fe 100%);
+  border-color: rgba(79, 70, 229, 0.22);
+  color: #1e1b4b;
+  box-shadow: 0 4px 0 rgba(79, 70, 229, 0.16), 0 10px 22px -8px rgba(79, 70, 229, 0.22);
+}
+[data-theme="dark"] .arcade-bento-card.is-daily,
+[data-theme="obsidian"] .arcade-bento-card.is-daily,
+[data-theme="oled"] .arcade-bento-card.is-daily {
+  background: linear-gradient(155deg, #3b2810 0%, #261a0a 100%);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #fef3c7;
+}
+[data-theme="dark"] .arcade-bento-card.is-modes,
+[data-theme="obsidian"] .arcade-bento-card.is-modes,
+[data-theme="oled"] .arcade-bento-card.is-modes {
+  background: linear-gradient(155deg, #1e1b4b 0%, #151434 100%);
+  border-color: rgba(129, 140, 248, 0.28);
+  color: #e0e7ff;
+}
+
+.arcade-bento-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.arcade-bento-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.65);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+[data-theme="dark"] .arcade-bento-ico,
+[data-theme="obsidian"] .arcade-bento-ico,
+[data-theme="oled"] .arcade-bento-ico {
+  background: rgba(255, 255, 255, 0.12);
+}
+.arcade-bento-ico svg { width: 18px; height: 18px; }
+.arcade-bento-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .arcade-bento-tag,
+[data-theme="obsidian"] .arcade-bento-tag,
+[data-theme="oled"] .arcade-bento-tag {
+  background: rgba(255, 255, 255, 0.14);
+}
+.arcade-bento-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.arcade-bento-copy strong {
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.arcade-bento-copy small {
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.78;
+}
