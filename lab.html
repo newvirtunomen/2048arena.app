@@ -490,9 +490,13 @@
       let benchRunning = false;
       let benchCancelled = false;
       let benchProgress = { done: 0, total: 0 };
+      let pkOppAlgo = "expectimax";
+      let pkOut = null;
+      let pkRunning = false;
       let expBoard = [[256, 128, 64, 16], [32, 64, 16, 4], [8, 16, 4, 2], [2, 4, 0, 0]];
       let expAlgo = "minimax_ab";
       let expCompareOut = null;
+      let expImportMsg = "";
       const MODEL_REG_KEY = "arena2048_lab_models_v6";
       function loadSavedModels() {
         try { const raw = JSON.parse(localStorage.getItem(MODEL_REG_KEY) || "[]"); return Array.isArray(raw) ? raw : []; } catch { return []; }
@@ -503,7 +507,34 @@
       const reg = L4.createModelRegistry(loadSavedModels());
 
       function renderBenchmark() {
+        const myAi = getActiveAi();
         main.innerHTML = `<div style="max-width:860px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-bottom:8px;">
+          <section class="portal-panel" style="flex:0 0 auto;border-color:rgba(251,191,36,0.35)!important;">
+            <div class="portal-panel-head">
+              <h2>⚔️ ${en() ? "My AI vs Official Master (Same-Seed PK)" : "自研 AI vs 官方大师 · 同种子 3 局 PK"}</h2>
+              <span class="ds-badge">${esc(myAi ? myAi.name : "My AI")}</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span style="font-size:12px;color:var(--text-muted);">${en() ? "Opponent" : "挑战官方对手"}</span>
+              <select id="pkOppSel" class="theme-select" style="font-size:12px;padding:6px 9px;">
+                <option value="expectimax" ${pkOppAlgo === "expectimax" ? "selected" : ""}>👑 Expectimax Master</option>
+                <option value="ntuple" ${pkOppAlgo === "ntuple" ? "selected" : ""}>🧠 N-Tuple 神经网络</option>
+                <option value="minimax_ab" ${pkOppAlgo === "minimax_ab" ? "selected" : ""}>⚡ Minimax Alpha-Beta</option>
+                <option value="mcts" ${pkOppAlgo === "mcts" ? "selected" : ""}>🔥 MCTS 蒙特卡洛树</option>
+                <option value="greedy" ${pkOppAlgo === "greedy" ? "selected" : ""}>🤖 贪心入门 AI</option>
+              </select>
+              <button class="btn" id="pkRunBtn" type="button" ${pkRunning ? "disabled" : ""} style="padding:6px 14px;font-size:12.5px;">⚔️ ${pkRunning ? (en() ? "Fighting..." : "同种子激战中…") : (en() ? "Start 3-Game PK" : "开始 3 局同种子 PK")}</button>
+            </div>
+            ${pkOut ? `<div class="portal-kpi-row">
+              <span class="portal-kpi">${en() ? "Result" : "总战绩"} <strong>${pkOut.myWins} 胜 ${pkOut.oppWins} 负</strong></span>
+              <span class="portal-kpi">${en() ? "My Avg" : "我的 AI 均分"} <strong>${pkOut.myAvg.toLocaleString()}</strong></span>
+              <span class="portal-kpi">${en() ? "Opp Avg" : "官方对手均分"} <strong>${pkOut.oppAvg.toLocaleString()}</strong></span>
+            </div>
+            <table class="portal-table">
+              <thead><tr><th>Seed</th><th>${esc(myAi ? myAi.name : "My AI")}</th><th>${esc(pkOut.oppName)}</th><th>${en() ? "Winner" : "胜者"}</th></tr></thead>
+              <tbody>${pkOut.rows.map((r) => `<tr><td><code>${esc(r.seed)}</code></td><td><strong>${r.myScore.toLocaleString()}</strong></td><td>${r.oppScore.toLocaleString()}</td><td>${r.myScore >= r.oppScore ? "🏆 我方胜" : "👑 官方胜"}</td></tr>`).join("")}</tbody>
+            </table>` : `<div style="font-size:11.5px;color:var(--text-muted);">${en() ? "Pit your tuned/trained AI against any official algorithm on identical seeds to verify real progress!" : "让你自己调参/训练好的 AI 与官方大师用完全相同的出块序列对打 3 局，直观检验棋力提升！"}</div>`}
+          </section>
           <section class="portal-panel" style="flex:0 0 auto;">
             <div class="portal-panel-head">
               <h2>${en() ? "Algorithm Benchmark" : "AI 算法基准评测"}</h2>
@@ -552,6 +583,48 @@
             </table>
           </details>
         </div>`;
+        document.getElementById("pkOppSel").onchange = (e) => { pkOppAlgo = e.target.value; };
+        document.getElementById("pkRunBtn").onclick = () => {
+          if (pkRunning || !myAi) return;
+          pkRunning = true;
+          const oppAgent = AG5.createAgent(pkOppAlgo, { seed: "PK-OPP" });
+          const oppMeta = AG5.AGENTS_V5.find((x) => x.id === pkOppAlgo);
+          const oppName = oppMeta ? (en() ? oppMeta.nameEn : oppMeta.nameZh) : pkOppAlgo;
+          const rows = [];
+          const runGameIdx = (idx) => {
+            const seed = `PK-${Date.now().toString(36).slice(-4)}-${idx + 1}`;
+            const s1 = E5.createSession({ seed, rules: { rows: 4, cols: 4, endlessAfterGoal: true } });
+            const s2 = E5.createSession({ seed, rules: { rows: 4, cols: 4, endlessAfterGoal: true } });
+            for (let m = 0; m < 160 && s1.status === "active"; m++) {
+              const d = chooseCustomAiMove(myAi, s1);
+              if (d < 0) break;
+              E5.applyAction(s1, { type: "move", dir: d });
+            }
+            for (let m = 0; m < 160 && s2.status === "active"; m++) {
+              const legal = E5.getLegalDirectionsForGrid(s2.grid, s2.rules);
+              if (!legal.length) break;
+              const obs = { modeId: "normal", topology: "rect", mergeRule: "standard", rows: 4, cols: 4, grid: s2.grid, legalDirections: legal };
+              const ch = oppAgent.chooseAction(obs, { depth: 2, maxNodes: 1000 });
+              const d = ch && legal.includes(ch.dir) ? ch.dir : legal[0];
+              E5.applyAction(s2, { type: "move", dir: d });
+            }
+            rows.push({ seed, myScore: s1.score, oppScore: s2.score });
+            if (idx + 1 < 3) {
+              setTimeout(() => runGameIdx(idx + 1), 0);
+            } else {
+              pkRunning = false;
+              const myWins = rows.filter((r) => r.myScore >= r.oppScore).length;
+              pkOut = {
+                oppName, rows, myWins, oppWins: rows.length - myWins,
+                myAvg: Math.round(rows.reduce((a, r) => a + r.myScore, 0) / rows.length),
+                oppAvg: Math.round(rows.reduce((a, r) => a + r.oppScore, 0) / rows.length),
+              };
+              if (tab === "benchmark") render();
+            }
+          };
+          render();
+          setTimeout(() => runGameIdx(0), 0);
+        };
         document.getElementById("bmAlgo").onchange = (e) => { bmAlgoId = e.target.value; };
         document.getElementById("bmMode").onchange = (e) => { bmModeId = e.target.value; };
         document.getElementById("bmGames").oninput = (e) => { bmGamesCnt = Math.max(1, Math.min(30, Number(e.target.value) || 4)); };
@@ -628,6 +701,7 @@
             ${trSession ? `<div class="ds-bar-track"><div class="ds-bar-fill" style="width:${pct}%;"></div></div>` : ""}
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn" id="tStart" type="button" ${trRunningPreset ? "disabled" : ""} style="padding:7px 14px;font-size:12.5px;">▶ ${en() ? "Train Batch (+6)" : "继续训练 (+6 局)"}</button>
+              <button class="btn-sec" id="tEquip" type="button" ${!trSession || !trSession.net || trRunningPreset ? "disabled" : ""} style="padding:7px 12px;font-size:12px;">🚀 ${en() ? "Equip to My AI" : "装备到当前刷分 AI"}</button>
               <button class="btn-sec" id="tDemo" type="button" ${!trSession || !trSession.net || trRunningPreset ? "disabled" : ""} style="padding:7px 12px;font-size:12px;">🎮 ${en() ? "Watch AI Play" : "看我的 AI 实战"}</button>
               <button class="btn-sec" id="tReg" type="button" style="padding:7px 12px;font-size:12px;">${en() ? "Save Model" : "保存模型"}</button>
               <button class="btn-sec" id="tPause" type="button" style="padding:7px 10px;font-size:12px;">${en() ? "Pause" : "暂停"}</button>
@@ -700,6 +774,23 @@
             setTimeout(runChunk, 20);
           };
         });
+        const eqBtn = document.getElementById("tEquip");
+        if (eqBtn) eqBtn.onclick = () => {
+          if (!trSession || !trSession.net) return;
+          const ai = getActiveAi();
+          if (!ai) return;
+          ai.engine = "ntuple";
+          aiLiveSessions.set(ai.id, trSession);
+          const lp = trSession.history && trSession.history.length ? trSession.history[trSession.history.length - 1] : null;
+          if (lp) {
+            ai.trainedEpisodes = Math.max(ai.trainedEpisodes || 0, lp.episode || 0);
+            ai.trainAvgScore = lp.avgScore || ai.trainAvgScore;
+          }
+          saveMyAis(myAis);
+          farmStatusMsg = en() ? `Equipped trained neural net to ${ai.name}! Ready to farm scores.` : `已将刚刚训好的神经网络装备到「${ai.name}」！现在可以直接派它无限步刷分！`;
+          tab = "studio";
+          render();
+        };
         const demoBtn = document.getElementById("tDemo");
         if (demoBtn) demoBtn.onclick = () => {
           if (!trSession || !trSession.net) return;
@@ -775,9 +866,11 @@
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
               <button class="btn" id="exStep" type="button" style="padding:6px 13px;font-size:12px;">▶ ${en() ? "Step AI Move" : "AI 走一步"}</button>
+              <button class="btn-sec" id="exImport" type="button" style="padding:6px 11px;font-size:12px;">📥 ${en() ? "Import My Board" : "导入经典当前盘面"}</button>
               <button class="btn-sec" id="exCmp" type="button" style="padding:6px 11px;font-size:12px;">${en() ? "Compare 3 Algos" : "三算法对比"}</button>
               <button class="btn-sec" id="exReset" type="button" style="padding:6px 11px;font-size:12px;">${en() ? "Reset" : "重置"}</button>
             </div>
+            ${expImportMsg ? `<div style="font-size:11.5px;color:#fbbf24;text-align:center;">${esc(expImportMsg)}</div>` : ""}
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>${en() ? "Move Valuation" : "各方向估值分析"}</h2><span class="ds-badge">${ex.latencyMs}ms</span></div>
@@ -821,6 +914,27 @@
             expCompareOut = null;
             render();
           }
+        };
+        document.getElementById("exImport").onclick = () => {
+          let loaded = null;
+          for (const key of ["cyber2048_state_v1", "cyber2048_autosave_v1", "arena2048_last_board"]) {
+            try {
+              const raw = JSON.parse(localStorage.getItem(key) || "null");
+              const g = raw && (raw.grid || raw.board || (raw.state && raw.state.grid));
+              if (Array.isArray(g) && g.length === 4 && Array.isArray(g[0]) && g[0].length === 4) {
+                loaded = g.map((row) => row.map((v) => Math.max(0, Number(v) || 0)));
+                break;
+              }
+            } catch {}
+          }
+          if (loaded) {
+            expBoard = loaded;
+            expCompareOut = null;
+            expImportMsg = en() ? "Imported your active Classic 4×4 board! Check AI's best recovery move on the right." : "已导入你经典模式当前棋盘！右侧已给出 AI 救局方向与危险度分析。";
+          } else {
+            expImportMsg = en() ? "No active Classic 4×4 save found yet — play a few moves in Classic first." : "暂未检测到经典 4×4 进行中的存档，先去经典模式玩几步即可一键导入救局！";
+          }
+          render();
         };
         document.getElementById("exCmp").onclick = () => {
           expCompareOut = ["expectimax", "minimax_ab", "ntuple"].map((aid) => {
@@ -908,10 +1022,10 @@ obs, info = env.reset(seed="BENCH-1")</pre>
         active: "lab",
         activeTab: tab,
         tabs: [
-          { id: "studio", zh: "🤖 AI 训练与刷分", en: "🤖 Train & Farm" },
-          { id: "training", zh: "🧠 批量训练台", en: "🧠 Batch Train" },
-          { id: "benchmark", zh: "📊 算法对比", en: "📊 Compare" },
-          { id: "explorer", zh: "🔎 思路透视", en: "🔎 Insights" },
+          { id: "studio", zh: "🤖 我的 AI 刷分", en: "🤖 My AI & Farm" },
+          { id: "training", zh: "🧠 模型特训库", en: "🧠 Train & Equip" },
+          { id: "benchmark", zh: "⚔️ AI 同种子 PK", en: "⚔️ AI PK & Bench" },
+          { id: "explorer", zh: "🔎 救局问诊", en: "🔎 Rescue Coach" },
         ],
         onTabChange: (t) => { stopFarmTimer(); tab = t; render(); },
       });
