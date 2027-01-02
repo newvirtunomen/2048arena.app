@@ -819,6 +819,8 @@
     .home-stat-pill {
       text-align: center;
       padding: 2px 6px;
+      min-width: 0;
+      overflow: hidden;
     }
 
     .home-stat-pill + .home-stat-pill {
@@ -829,6 +831,9 @@
       display: block;
       font-size: 11px;
       color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .home-stat-pill strong {
@@ -838,6 +843,9 @@
       color: var(--text-strong);
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .home-continue-btn {
@@ -7614,3 +7622,35 @@ body {
     display: none;
   }
 }
+
+/* Subtle Architectural Wallpapers for Main Home & Game Shell (OLED stays pure #000000) */
+:root[data-theme="classic"] body,
+:root:not([data-theme]) body {
+  background-image:
+    linear-gradient(180deg, rgba(246, 242, 234, 0.82), rgba(246, 242, 234, 0.88)),
+    url("/assets/art/wallpaper_warm_paper.jpg");
+  background-size: cover;
+  background-position: center;
+}
+:root[data-theme="dark"] body,
+:root[data-theme="obsidian"] body {
+  background-image:
+    linear-gradient(180deg, rgba(20, 18, 16, 0.78), rgba(20, 18, 16, 0.86)),
+    url("/assets/art/wallpaper_obsidian_gold.jpg");
+  background-size: cover;
+  background-position: center;
+}
+
+/* Full Theme Architectural SVG Wallpapers */
+:root[data-theme="minimal"] body  { background-image: url("/assets/wallpapers/minimal.svg");  background-size: cover; background-position: center; }
+:root[data-theme="sage"] body     { background-image: url("/assets/wallpapers/sage.svg");     background-size: cover; background-position: center; }
+:root[data-theme="sunset"] body   { background-image: url("/assets/wallpapers/sunset.svg");   background-size: cover; background-position: center; }
+:root[data-theme="ocean"] body    { background-image: url("/assets/wallpapers/ocean.svg");    background-size: cover; background-position: center; }
+:root[data-theme="matcha"] body   { background-image: url("/assets/wallpapers/matcha.svg");   background-size: cover; background-position: center; }
+:root[data-theme="amber"] body    { background-image: url("/assets/wallpapers/amber.svg");    background-size: cover; background-position: center; }
+:root[data-theme="lavender"] body { background-image: url("/assets/wallpapers/lavender.svg"); background-size: cover; background-position: center; }
+:root[data-theme="nord"] body     { background-image: url("/assets/wallpapers/nord.svg");     background-size: cover; background-position: center; }
+:root[data-theme="espresso"] body { background-image: url("/assets/wallpapers/espresso.svg"); background-size: cover; background-position: center; }
+:root[data-theme="cyber"] body    { background-image: url("/assets/wallpapers/cyber.svg");    background-size: cover; background-position: center; }
+:root[data-theme="aurora"] body   { background-image: url("/assets/wallpapers/aurora.svg");   background-size: cover; background-position: center; }
+:root[data-theme="sakura"] body   { background-image: linear-gradient(180deg, rgba(255,245,247,0.72), rgba(255,245,247,0.82)), url("/assets/art/wallpaper_sakura_snow.jpg"); background-size: cover; background-position: center; }

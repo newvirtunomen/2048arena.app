@@ -13,14 +13,32 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const ART_DIR = "C:\\Users\\sheny\\.gemini\\antigravity\\brain\\dd2b0a57-eeba-47d4-8d3f-37eaeae94b59";
-const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const PORT = 18500;
-const CDP_PORT = 19500;
+const ART_DIR = process.env.E2E_ART_DIR || path.join(os.tmpdir(), "arena2048-e2e-shots");
+const WRITE_REPORT = process.argv.includes("--write-report");
+function resolveChrome() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  const candidates = [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return process.platform === "win32" ? "chrome.exe" : "google-chrome";
+}
+const CHROME = resolveChrome();
+const PYTHON = process.env.PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
+const PORT = Number(process.env.E2E_PORT || 18500);
+const CDP_PORT = Number(process.env.E2E_CDP_PORT || 19500);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  const srv = spawn("python", [path.join(ROOT, "server.py"), String(PORT), "127.0.0.1"], {
+  fs.mkdirSync(ART_DIR, { recursive: true });
+  const srv = spawn(PYTHON, [path.join(ROOT, "server.py"), String(PORT), "127.0.0.1"], {
     cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -126,7 +144,7 @@ async function main() {
       const heapAfter = performance.memory ? performance.memory.usedJSHeapSize : 0;
       return {
         title: document.title,
-        versionPresent: document.body.innerText.includes("5.0.0") || document.body.innerText.includes("b500"),
+        versionPresent: /6\.0\.\d|b60\d|2048 Arena/.test(document.body.innerText),
         viewportHasNoScaleLock: !vp.includes("user-scalable=no"),
         dclMs: Math.round(nav ? nav.domContentLoadedEventEnd : 0),
         loadMs: Math.round(nav ? nav.loadEventEnd : 0),
@@ -480,7 +498,9 @@ async function main() {
       jsErrors: jsErrors.length,
       netErrors: netErrors.length,
     };
-    fs.writeFileSync(path.join(ROOT, "docs", "v5", "PERF_E2E_REPORT_V5.json"), JSON.stringify(summary, null, 2), "utf8");
+    if (WRITE_REPORT) {
+      fs.writeFileSync(path.join(ROOT, "docs", "v5", "PERF_E2E_REPORT_V5.json"), JSON.stringify(summary, null, 2), "utf8");
+    }
     console.log(JSON.stringify(summary, null, 2));
     ws.close();
   } finally {

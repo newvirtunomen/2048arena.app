@@ -22,13 +22,18 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig true
+    }
     flavorDimensions "channel"
     productFlavors {
         direct {
             dimension "channel"
+            buildConfigField "boolean", "IS_PLAY_STORE", "false"
         }
         playStore {
             dimension "channel"
+            buildConfigField "boolean", "IS_PLAY_STORE", "true"
         }
     }
     signingConfigs {
@@ -52,7 +57,7 @@ android {
     }
     bundle {
         language {
-            // Keep all 6 in-app languages bundled cleanly when users switch languages dynamically
+            // Keep all 24 in-app languages bundled cleanly when users switch languages dynamically
             enableSplit = false
         }
     }

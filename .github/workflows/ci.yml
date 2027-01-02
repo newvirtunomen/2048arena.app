@@ -2,7 +2,7 @@ name: 2048 Arena CI
 
 on:
   push:
-    branches: [ main, "feat/*" ]
+    branches: [ main, "feat/*", "release/*" ]
   pull_request:
     branches: [ main ]
 
@@ -37,6 +37,12 @@ jobs:
 
       - name: Run Beyond the Grid v6.0.0 Engine, Modes & Portal Verification Suite
         run: node tests/test_v6_beyond_grid.mjs
+
+      - name: Run Offline Sync 401/403 Preservation & Account Isolation Suite
+        run: node tests/test_offline_sync.mjs
+
+      - name: Run 24-Language Internationalization, Placeholder & RTL Safety Suite
+        run: node tests/test_i18n_24.mjs
 
       - name: Run Cross-Language JS <-> Python Gymnasium SDK Parity Test (100 games)
         run: python3 tests/test_sdk_parity.py

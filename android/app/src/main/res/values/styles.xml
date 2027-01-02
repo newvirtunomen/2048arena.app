@@ -7,19 +7,22 @@
         <item name="colorPrimaryDark">@color/ic_launcher_background</item>
         <item name="colorAccent">#e2ab27</item>
         <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="alertDialogTheme">@style/Theme.AppCompat.DayNight.Dialog.Alert</item>
+        <item name="android:alertDialogTheme">@style/Theme.AppCompat.DayNight.Dialog.Alert</item>
     </style>
 
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="alertDialogTheme">@style/Theme.AppCompat.DayNight.Dialog.Alert</item>
+        <item name="android:alertDialogTheme">@style/Theme.AppCompat.DayNight.Dialog.Alert</item>
     </style>
 
-    <!-- Android 12+ SplashScreen API + backward-compatible dark obsidian launch theme -->
+    <!-- Android 12+ SplashScreen API: never set android:background here (it leaks into every WebView <select> dialog row!) -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
-        <item name="android:background">@drawable/splash</item>
     </style>
 </resources>

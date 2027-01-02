@@ -47,8 +47,9 @@
   });
 
   function getModeAiProfile(modeId) {
-    const id = String(modeId || "normal").toLowerCase();
-    return MODE_AI_PROFILES[id] || {
+    const raw = String(modeId || "normal").toLowerCase();
+    const alias = { master3: "3x3", master5: "5x5", master6: "6x6", hex: "hex6", zen_classic: "zen" }[raw] || raw;
+    return MODE_AI_PROFILES[alias] || {
       nameZh: "通用策略前瞻 AI",
       nameEn: "Adaptive Strategy Lookahead AI",
       stratZh: "基于当前玩法真实规则进行 2 层前瞻估值，兼顾合并收益、空格与单调性。",
@@ -317,25 +318,55 @@
     const Nx = root.Game2048Nexus;
     if (!Nx || !nxState) return { ok: false, bestDir: -1, dirLabel: "—", branches: [] };
     const best = Nx.chooseNexusAiMove(nxState);
-    const d = best && typeof best.dir === "number" ? best.dir : 2;
-    return { ok: d >= 0, bestDir: d, dirLabel: DIR_LABELS[d] || "←", branches: [], reasonZh: `Nexus 多棋盘 AI 推荐：${DIR_LABELS[d] || "←"}`, reasonEn: `Nexus Multi-Board AI recommends: ${DIR_LABELS[d] || "←"}` };
+    const act = best && best.action ? best.action : best;
+    const d = act && typeof act.dir === "number" ? act.dir : 2;
+    const isTransfer = act && act.type === "transfer";
+    return {
+      ok: d >= 0 || isTransfer,
+      bestDir: d,
+      action: act || null,
+      dirLabel: isTransfer ? "⇄" : (DIR_LABELS[d] || "←"),
+      branches: [],
+      reasonZh: isTransfer ? "Nexus 多棋盘 AI 推荐：跨棋盘传送合成" : `Nexus 多棋盘 AI 推荐：${DIR_LABELS[d] || "←"}`,
+      reasonEn: isTransfer ? "Nexus Multi-Board AI recommends: Cross-Board Portal Transfer" : `Nexus Multi-Board AI recommends: ${DIR_LABELS[d] || "←"}`,
+    };
   }
 
   function recommendForTactics(tacState) {
     const Tac = root.Game2048Tactics;
     if (!Tac || !tacState) return { ok: false, bestDir: -1, dirLabel: "—", branches: [] };
-    const plan = Tac.chooseTacticsAiTurn(tacState, tacState.activeSeat || 0);
-    const d = plan && typeof plan.moveDir === "number" ? plan.moveDir : 2;
-    const skTxt = plan && plan.skillId ? ` + 技能 ${plan.skillId}` : "";
-    return { ok: d >= 0, bestDir: d, dirLabel: DIR_LABELS[d] || "←", skillId: plan?.skillId || null, branches: [], reasonZh: `Tactics AI 推荐：${DIR_LABELS[d] || "←"}${skTxt}`, reasonEn: `Tactics AI recommends: ${DIR_LABELS[d] || "←"}${plan?.skillId ? ` + ${plan.skillId}` : ""}` };
+    const seat = (tacState.adversarial && typeof tacState.adversarial.activePlayer === "number")
+      ? tacState.adversarial.activePlayer : (tacState.activeSeat || 0);
+    const plan = Tac.chooseTacticsAiTurn(tacState, seat);
+    const act = plan && plan.action ? plan.action : plan;
+    const d = act && typeof act.dir === "number" ? act.dir : (plan && typeof plan.moveDir === "number" ? plan.moveDir : 2);
+    const skillId = (act && act.skillId) || (plan && plan.skillId) || null;
+    const skTxt = skillId ? ` + 技能 ${skillId}` : "";
+    return {
+      ok: d >= 0,
+      bestDir: d,
+      dirLabel: DIR_LABELS[d] || "←",
+      skillId,
+      branches: [],
+      reasonZh: `Tactics AI 推荐：${DIR_LABELS[d] || "←"}${skTxt}`,
+      reasonEn: `Tactics AI recommends: ${DIR_LABELS[d] || "←"}${skillId ? ` + ${skillId}` : ""}`,
+    };
   }
 
   function recommendForDynamicWorlds(dwState) {
     const DW = root.Game2048DynamicWorlds;
     if (!DW || !dwState) return { ok: false, bestDir: -1, dirLabel: "—", branches: [] };
     const best = DW.chooseDynamicWorldAiMove(dwState);
-    const d = best && typeof best.dir === "number" ? best.dir : 2;
-    return { ok: d >= 0, bestDir: d, dirLabel: DIR_LABELS[d] || "—", branches: [], reasonZh: `动态地形 AI 推荐：${DIR_LABELS[d] || "←"}`, reasonEn: `Dynamic World AI recommends: ${DIR_LABELS[d] || "←"}` };
+    const act = best && best.action ? best.action : best;
+    const d = act && typeof act.dir === "number" ? act.dir : 2;
+    return {
+      ok: d >= 0,
+      bestDir: d,
+      dirLabel: DIR_LABELS[d] || "←",
+      branches: [],
+      reasonZh: `动态地形 AI 推荐：${DIR_LABELS[d] || "←"}`,
+      reasonEn: `Dynamic World AI recommends: ${DIR_LABELS[d] || "←"}`,
+    };
   }
 
   const api = {

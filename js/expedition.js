@@ -720,8 +720,17 @@
       telegraphZh: boss.mechanicZh,
     } : null;
 
-    if (bossState && bossState.pillarCell && grid[bossState.pillarCell[0]][bossState.pillarCell[1]] === 0) {
-      grid[bossState.pillarCell[0]][bossState.pillarCell[1]] = -1;
+    if (bossState && bossState.pillarCell) {
+      let [pr, pc] = bossState.pillarCell;
+      if (grid[pr][pc] !== 0) {
+        let placed = false;
+        for (let r = 0; r < 4 && !placed; r++) {
+          for (let c = 0; c < 4 && !placed; c++) {
+            if (grid[r][c] === 0) { pr = r; pc = c; bossState.pillarCell = [r, c]; placed = true; }
+          }
+        }
+      }
+      if (grid[pr][pc] === 0) grid[pr][pc] = -1;
     }
 
     run.activeEncounter = {
@@ -774,6 +783,8 @@
     if (node.type === "treasure") {
       const goldGain = 28 + run.act * 10;
       run.gold += goldGain;
+      const vaultCnt = countRelic(run, "rel_res_vault");
+      if (vaultCnt > 0) run.gold += Math.min(40, Math.floor(run.gold * 0.12 * vaultCnt));
       run.pendingDraft = draftRelicChoices(run.relics, rng, { count: 3 });
       node.cleared = true;
       run.nodesCleared++;

@@ -165,6 +165,8 @@
           render();
         };
         document.getElementById("lvPub").onclick = async () => {
+          const btn = document.getElementById("lvPub");
+          if (btn) btn.disabled = true;
           const arlWrap = ARL.compileGraphToARL(
             [{ id: "t1", type: "trigger", config: { trigger: "on_move" } }, { id: "e1", type: "effect", config: { type: "bonus_score", amount: 10 } }],
             [{ from: "t1", to: "e1" }],
@@ -172,7 +174,7 @@
           );
           const r = await P.apiFetch("/api/v4/arl/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: `[Level] ${lvlTitle}`, arl: arlWrap.arl }) }).then((x) => x.json()).catch(() => null);
           lvlStatusMsg = r && r.ok ? (en() ? `Published level #${r.id} to Community!` : `关卡已发布至社区（#${r.id}）！`) : (r?.error || (en() ? "Sign in on main portal to publish." : "请先登录账号再发布到社区。"));
-          render();
+          if (tab === "level") render();
         };
         document.getElementById("lvExport").onclick = () => {
           const payload = { format: "2048-arena-level-v5", title: lvlTitle, rows: lvlSize, cols: lvlSize, goalTile: lvlGoal, moveLimit: lvlMoveLimit, grid: lvlGrid };
@@ -184,6 +186,7 @@
 
       // --- ARL 5.0 Safe Rule Studio ---
       let arlTitle = "Double-Merge Energy Forge";
+      let arlNewEffType = "bonus_score";
       let arlNodes = [
         { id: "t1", type: "trigger", config: { trigger: "on_merge" } },
         { id: "c1", type: "condition", config: { metric: "merges", op: "gte", value: 2 } },
@@ -207,11 +210,11 @@
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <input class="lb-input" id="wsTitle" value="${esc(arlTitle)}" style="flex:1;min-width:160px;font-size:12px;" aria-label="Rule title" />
               <select id="wsNewEff" class="theme-select" style="font-size:11px;padding:4px 6px;" aria-label="New effect type">
-                <option value="bonus_score">+ Bonus Score (40)</option>
-                <option value="gain_energy">+ Gain Energy (1)</option>
-                <option value="place_terrain">+ Place Terrain (Energy)</option>
-                <option value="clear_smallest_tile">+ Clear Smallest Tile</option>
-                <option value="skip_next_spawn">+ Skip Next Spawn</option>
+                <option value="bonus_score" ${arlNewEffType === "bonus_score" ? "selected" : ""}>+ Bonus Score (40)</option>
+                <option value="gain_energy" ${arlNewEffType === "gain_energy" ? "selected" : ""}>+ Gain Energy (1)</option>
+                <option value="place_terrain" ${arlNewEffType === "place_terrain" ? "selected" : ""}>+ Place Terrain (Energy)</option>
+                <option value="clear_smallest_tile" ${arlNewEffType === "clear_smallest_tile" ? "selected" : ""}>+ Clear Smallest Tile</option>
+                <option value="skip_next_spawn" ${arlNewEffType === "skip_next_spawn" ? "selected" : ""}>+ Skip Next Spawn</option>
               </select>
               <button class="btn-sec" id="wsAdd" type="button" style="padding:4px 9px;font-size:11px;">+ ${en() ? "Add Effect" : "添加效果"}</button>
               <button class="btn" id="wsEval" type="button" style="padding:4px 10px;font-size:11px;">🤖 ${en() ? "AI Playtest" : "AI 试玩评估"}</button>
@@ -236,9 +239,14 @@
           </aside>
         </div>`;
         document.getElementById("wsTitle").oninput = (e) => { arlTitle = e.target.value; };
+        document.getElementById("wsNewEff").onchange = (e) => { arlNewEffType = e.target.value; };
         document.getElementById("wsAdd").onclick = () => {
-          const id = `e${arlNodes.length + 1}`;
-          const effType = document.getElementById("wsNewEff").value;
+          const maxNum = arlNodes.reduce((m, n) => {
+            const mt = /^e(\d+)$/.exec(String(n.id || ""));
+            return mt ? Math.max(m, Number(mt[1])) : m;
+          }, arlNodes.length);
+          const id = `e${maxNum + 1}`;
+          const effType = arlNewEffType = document.getElementById("wsNewEff").value;
           const cfg = effType === "place_terrain" ? { type: "place_terrain", terrain: "energy" }
             : (effType === "gain_energy" ? { type: "gain_energy", amount: 1 }
             : (effType === "bonus_score" ? { type: "bonus_score", amount: 40 } : { type: effType }));
@@ -271,32 +279,43 @@
           const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arl_rule_v5.json"; a.click();
         };
         document.getElementById("wsPub").onclick = async () => {
+          const btn = document.getElementById("wsPub");
+          if (btn) btn.disabled = true;
           const doc = buildDoc();
           const r = await P.apiFetch("/api/v4/arl/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: arlTitle, arl: doc.arl }) }).then((x) => x.json()).catch(() => null);
-          document.getElementById("wsOut").textContent = r && r.ok ? `Published ARL #${r.id} v${r.version}!` : (r?.error || "Sign in on main portal to publish.");
+          const outEl = document.getElementById("wsOut");
+          if (outEl) outEl.textContent = r && r.ok ? `Published ARL #${r.id} v${r.version}!` : (r?.error || (en() ? "Sign in on main portal to publish." : "请先在首页登录账号后再发布。"));
+          if (btn) btn.disabled = false;
         };
       }
 
       async function renderCommunity() {
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
-          <div class="portal-panel-head">
-            <h2>🌍 ${en() ? "Community Workshop · Published ARL Rules" : "社区创意工坊 · 已发布声明式规则"}</h2>
+          <div class="portal-art-hero" style="background-image:linear-gradient(95deg,rgba(30,24,20,0.92) 0%,rgba(30,24,20,0.70) 56%,rgba(30,24,20,0.26) 100%),url('/assets/art/workshop_studio_banner.jpg');">
+            <div>
+              <div class="kicker">2048 ARENA · CREATIVE STUDIO</div>
+              <h2>🌍 ${en() ? "Community Workshop · Published ARL Rules" : "社区创意工坊 · 已发布声明式规则"}</h2>
+            </div>
             <input class="lb-input" id="cmSrch" placeholder="${en() ? "Search rules..." : "搜索规则..."}" style="font-size:11.5px;padding:4px 8px;width:180px;" />
           </div>
           <div id="cmList" class="portal-card-grid">${P.renderSkeleton(3)}</div>
         </section>`;
         const r = await P.apiFetch("/api/v4/arl/list").then((x) => x.json()).catch(() => null);
+        const listEl = document.getElementById("cmList");
+        if (!listEl) return;
         if (!r) {
-          document.getElementById("cmList").innerHTML = P.renderErrorState(en() ? "Unable to reach Community Workshop (offline or server unavailable)." : "无法连接社区工坊（离线或网络异常）。", "cmRetry");
+          listEl.innerHTML = P.renderErrorState(en() ? "Unable to reach Community Workshop (offline or server unavailable)." : "无法连接社区工坊（离线或网络异常）。", "cmRetry");
           const rt = document.getElementById("cmRetry");
           if (rt) rt.onclick = () => renderCommunity();
           return;
         }
         const allItems = r?.rules || [];
         const drawList = (q = "") => {
+          const targetEl = document.getElementById("cmList");
+          if (!targetEl) return;
           const low = q.trim().toLowerCase();
           const list = low ? allItems.filter((x) => String(x.title || "").toLowerCase().includes(low) || String(x.author || x.creatorKey || "").toLowerCase().includes(low)) : allItems;
-          document.getElementById("cmList").innerHTML = list.length
+          targetEl.innerHTML = list.length
             ? list.map((x) => `<div class="portal-mini-card">
                 <div>
                   <strong>${esc(x.title)}</strong>
@@ -309,6 +328,19 @@
             btn.onclick = () => {
               const item = allItems.find((x) => String(x.id) === btn.getAttribute("data-cm-remix"));
               if (item) {
+                const meta = item.arl && item.arl.meta;
+                if (meta && Array.isArray(meta.levelGrid) && meta.levelGrid.length >= 3) {
+                  lvlTitle = `${String(meta.title || item.title || "Level").replace(/^\[Level\]\s*/i, "")} (Remix)`;
+                  lvlSize = meta.levelGrid.length;
+                  lvlGoal = Number(meta.goalTile) || 128;
+                  lvlMoveLimit = Number(meta.moveLimit) || 20;
+                  lvlGrid = meta.levelGrid.map((r) => r.slice());
+                  lvlPlaySess = null;
+                  lvlStatusMsg = en() ? `Loaded community level "${lvlTitle}" for remix!` : `已载入社区关卡「${lvlTitle}」进入二次创作！`;
+                  tab = "level";
+                  render();
+                  return;
+                }
                 arlTitle = `${item.title} (Remix)`;
                 // Reconstruct real ARL graph nodes & edges from item.arl.rules
                 const rules = (item.arl && Array.isArray(item.arl.rules)) ? item.arl.rules : [];

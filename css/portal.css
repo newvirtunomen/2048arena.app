@@ -74,7 +74,8 @@ html, body {
   gap: 8px;
   text-decoration: none;
   color: var(--text-strong, #2c2621);
-  flex-shrink: 0;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .portal-logo {
   width: 32px;
@@ -103,16 +104,24 @@ html, body {
   display: flex;
   flex-direction: column;
   line-height: 1.1;
+  min-width: 0;
+  overflow: hidden;
 }
 .portal-brand-text strong {
   font-size: 14.5px;
   font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .portal-host-tag {
   font-size: 10px;
   font-weight: 700;
   color: var(--arena-gold, #b45309);
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Primary 4-Pillar Global Navigation Strip (Play | Arena | Create | AI Lab) */
@@ -671,8 +680,30 @@ html[data-show-dpad="1"] .portal-swipe-hint {
     gap: 5px;
   }
   .portal-topbar {
-    padding: 5px 9px;
+    padding: 5px 8px;
+    gap: 6px;
     border-radius: 11px;
+    overflow: hidden;
+  }
+  .portal-right {
+    gap: 4px;
+  }
+  .portal-auth-pill {
+    max-width: 88px;
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+  .portal-logo {
+    width: 28px;
+    height: 28px;
+    font-size: 8.5px;
+    flex-shrink: 0;
+  }
+  .portal-brand-text strong {
+    font-size: 13px;
+  }
+  .portal-host-tag {
+    font-size: 9.5px;
   }
   .portal-nav {
     position: fixed;
@@ -752,4 +783,78 @@ html[data-show-dpad="1"] .portal-swipe-hint {
     height: 32px;
     font-size: 14px;
   }
+}
+
+/* Bespoke Modern Geometric Art Backdrops (WCAG AAA Scrim) */
+.exp-chronicle-banner {
+  background-image:
+    linear-gradient(95deg, rgba(16, 30, 48, 0.92) 0%, rgba(16, 30, 48, 0.72) 56%, rgba(16, 30, 48, 0.30) 100%),
+    url("/assets/art/expedition_spire.jpg") !important;
+  background-size: cover !important;
+  background-position: right center !important;
+  background-repeat: no-repeat !important;
+}
+
+/* Act-Aware Expedition Illustrated Scenes (Acts 1-3 + Endless) */
+body[data-exp-act="2"] .exp-chronicle-banner {
+  background-image:
+    linear-gradient(95deg, rgba(38, 22, 14, 0.92) 0%, rgba(38, 22, 14, 0.72) 56%, rgba(38, 22, 14, 0.28) 100%),
+    url("/assets/art/exp_act2_foundry.jpg") !important;
+}
+body[data-exp-act="3"] .exp-chronicle-banner {
+  background-image:
+    linear-gradient(95deg, rgba(20, 17, 38, 0.92) 0%, rgba(20, 17, 38, 0.72) 56%, rgba(20, 17, 38, 0.28) 100%),
+    url("/assets/art/exp_act3_summit.jpg") !important;
+}
+body[data-exp-act="4"] .exp-chronicle-banner {
+  background-image:
+    linear-gradient(95deg, rgba(14, 13, 28, 0.92) 0%, rgba(14, 13, 28, 0.72) 56%, rgba(14, 13, 28, 0.28) 100%),
+    url("/assets/art/exp_act4_endless.jpg") !important;
+}
+
+/* Subtle Architectural Background Wallpapers (Warm Paper & Dark/Obsidian; OLED stays pure #000000) */
+:root[data-theme="classic"] body,
+:root:not([data-theme]) body {
+  background-image:
+    linear-gradient(180deg, rgba(246, 242, 234, 0.80), rgba(246, 242, 234, 0.86)),
+    url("/assets/art/wallpaper_warm_paper.jpg");
+  background-size: cover;
+  background-position: center;
+}
+:root[data-theme="dark"] body,
+:root[data-theme="obsidian"] body {
+  background-image:
+    linear-gradient(180deg, rgba(20, 18, 16, 0.76), rgba(20, 18, 16, 0.84)),
+    url("/assets/art/wallpaper_obsidian_gold.jpg");
+  background-size: cover;
+  background-position: center;
+}
+
+/* Reusable Illustrated Portal Hero Banner (WCAG AAA Contrast Scrim) */
+.portal-art-hero {
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: #f6f2ea;
+  border: 1px solid rgba(226, 171, 39, 0.26);
+  background-size: cover;
+  background-position: right center;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.portal-art-hero .kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f5c55a;
+  text-transform: uppercase;
+}
+.portal-art-hero h2 {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
 }

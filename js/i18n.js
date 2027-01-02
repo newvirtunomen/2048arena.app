@@ -5228,13 +5228,35 @@
   };
 
   const SUPPORTED_LANGS = [
-    { code: "zh", label: "简体中文", htmlLang: "zh-CN" },
-    { code: "zh-TW", label: "繁體中文", htmlLang: "zh-TW" },
-    { code: "en", label: "English", htmlLang: "en" },
-    { code: "ja", label: "日本語", htmlLang: "ja" },
-    { code: "ko", label: "한국어", htmlLang: "ko" },
-    { code: "es", label: "Español", htmlLang: "es" }
+    { code: "en",    label: "English",            htmlLang: "en",    dir: "ltr" },
+    { code: "zh",    label: "简体中文",            htmlLang: "zh-CN", dir: "ltr" },
+    { code: "zh-TW", label: "繁體中文",            htmlLang: "zh-TW", dir: "ltr" },
+    { code: "ja",    label: "日本語",              htmlLang: "ja",    dir: "ltr" },
+    { code: "ko",    label: "한국어",              htmlLang: "ko",    dir: "ltr" },
+    { code: "es",    label: "Español",            htmlLang: "es",    dir: "ltr" },
+    { code: "fr",    label: "Français",           htmlLang: "fr",    dir: "ltr" },
+    { code: "de",    label: "Deutsch",            htmlLang: "de",    dir: "ltr" },
+    { code: "pt",    label: "Português",          htmlLang: "pt",    dir: "ltr" },
+    { code: "pt-BR", label: "Português (Brasil)", htmlLang: "pt-BR", dir: "ltr" },
+    { code: "ru",    label: "Русский",            htmlLang: "ru",    dir: "ltr" },
+    { code: "ar",    label: "العربية",            htmlLang: "ar",    dir: "rtl" },
+    { code: "he",    label: "עברית",              htmlLang: "he",    dir: "rtl" },
+    { code: "hi",    label: "हिन्दी",              htmlLang: "hi",    dir: "ltr" },
+    { code: "id",    label: "Bahasa Indonesia",   htmlLang: "id",    dir: "ltr" },
+    { code: "vi",    label: "Tiếng Việt",         htmlLang: "vi",    dir: "ltr" },
+    { code: "th",    label: "ไทย",                htmlLang: "th",    dir: "ltr" },
+    { code: "tr",    label: "Türkçe",             htmlLang: "tr",    dir: "ltr" },
+    { code: "it",    label: "Italiano",           htmlLang: "it",    dir: "ltr" },
+    { code: "nl",    label: "Nederlands",         htmlLang: "nl",    dir: "ltr" },
+    { code: "pl",    label: "Polski",             htmlLang: "pl",    dir: "ltr" },
+    { code: "uk",    label: "Українська",         htmlLang: "uk",    dir: "ltr" },
+    { code: "ms",    label: "Bahasa Melayu",      htmlLang: "ms",    dir: "ltr" },
+    { code: "sv",    label: "Svenska",            htmlLang: "sv",    dir: "ltr" }
   ];
+
+  const RTL_LANGS = new Set(["ar", "he"]);
+  const SUPPORTED_CODE_SET = new Set(SUPPORTED_LANGS.map(x => x.code));
+  const _localePromises = Object.create(null);
 
   const ID_BINDINGS = [
     ["homeSwitchAccountBtn", "switchAccount"],
@@ -5314,19 +5336,26 @@
   ];
 
   function normalizeLang(lang) {
-    const raw = String(lang || "").trim().toLowerCase();
+    const raw = String(lang || "").trim().replace(/_/g, "-").toLowerCase();
+    if (!raw) return "en";
     if (raw === "zh-tw" || raw === "zh-hk" || raw === "zh-mo" || raw.startsWith("zh-hant")) return "zh-TW";
-    if (raw === "zh" || raw.startsWith("zh-")) return "zh";
-    if (raw === "ja" || raw.startsWith("ja-")) return "ja";
-    if (raw === "ko" || raw.startsWith("ko-")) return "ko";
-    if (raw === "es" || raw.startsWith("es-")) return "es";
-    if (raw === "en" || raw.startsWith("en-")) return "en";
-    return "zh";
+    if (raw === "zh" || raw === "zh-cn" || raw.startsWith("zh-")) return "zh";
+    if (raw === "pt-br" || raw.startsWith("pt-br")) return "pt-BR";
+    if (raw === "pt" || raw.startsWith("pt-")) return "pt";
+    if (raw === "iw" || raw.startsWith("iw-")) return "he";
+    if (raw === "in" || raw.startsWith("in-")) return "id";
+    const base = raw.split("-")[0];
+    if (SUPPORTED_CODE_SET.has(base)) return base;
+    return "en";
+  }
+
+  function isRtlLang(lang) {
+    return RTL_LANGS.has(normalizeLang(lang));
   }
 
   function detectBrowserLang() {
-    if (typeof navigator === "undefined") return "zh";
-    const cand = (navigator.languages && navigator.languages[0]) || navigator.language || "zh";
+    if (typeof navigator === "undefined") return "en";
+    const cand = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
     return normalizeLang(cand);
   }
 
@@ -5335,23 +5364,62 @@
     return code !== "zh" && code !== "zh-TW";
   }
 
+  async function loadLocale(lang) {
+    const code = normalizeLang(lang);
+    if (I18N_MAP[code]) return I18N_MAP[code];
+    if (_localePromises[code]) return _localePromises[code];
+    if (typeof fetch !== "function") return I18N_MAP.en;
+    const isFileOrCap = (typeof location !== "undefined") && (location.protocol === "file:" || location.protocol === "capacitor:" || location.protocol === "ionic:");
+    const url = isFileOrCap ? `./js/locales/${code}.json` : `/js/locales/${code}.json`;
+    _localePromises[code] = fetch(url)
+      .then((r) => (r && r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data === "object") I18N_MAP[code] = data;
+        return I18N_MAP[code] || I18N_MAP.en;
+      })
+      .catch(() => I18N_MAP.en);
+    return _localePromises[code];
+  }
+
+  function populateLangSelect(sel, activeCode) {
+    if (!sel || sel.tagName !== "SELECT") return;
+    if (sel.options.length !== SUPPORTED_LANGS.length) {
+      sel.innerHTML = "";
+      for (const item of SUPPORTED_LANGS) {
+        const opt = document.createElement("option");
+        opt.value = item.code;
+        opt.textContent = item.label;
+        sel.appendChild(opt);
+      }
+    }
+    sel.value = activeCode;
+  }
+
   function t(key, lang) {
     const code = normalizeLang(lang);
-    const dict = I18N_MAP[code] || I18N_MAP.zh;
+    const dict = I18N_MAP[code] || I18N_MAP.en;
     if (dict[key] !== undefined) return dict[key];
     const fb = code === "zh-TW" ? I18N_MAP.zh : I18N_MAP.en;
-    return fb[key] !== undefined ? fb[key] : (I18N_MAP.zh[key] || key);
+    return fb[key] !== undefined ? fb[key] : (I18N_MAP.en[key] || I18N_MAP.zh[key] || key);
   }
 
   function applyLangToDOM(lang) {
     const code = normalizeLang(lang);
-    const dict = I18N_MAP[code] || I18N_MAP.zh;
     const meta = SUPPORTED_LANGS.find(x => x.code === code) || SUPPORTED_LANGS[0];
     if (typeof document === "undefined") return code;
     document.documentElement.lang = meta.htmlLang;
-    for (const selId of ["langToggleBtn", "gateLangBtn"]) {
+    document.documentElement.dir = meta.dir || "ltr";
+    if (!I18N_MAP[code]) {
+      loadLocale(code).then((loaded) => {
+        if (loaded && loaded !== I18N_MAP.en && document.documentElement.lang === meta.htmlLang) {
+          applyLangToDOM(code);
+        }
+      });
+    }
+    const dict = I18N_MAP[code] || I18N_MAP.en;
+    for (const selId of ["langToggleBtn", "gateLangBtn", "homeLangSelect", "portalLangSelect"]) {
       const sel = document.getElementById(selId);
-      if (sel && sel.tagName === "SELECT") sel.value = code;
+      if (sel && sel.tagName === "SELECT") populateLangSelect(sel, code);
       else if (sel && dict.langBtn) sel.textContent = dict.langBtn;
     }
     const sub = document.querySelector(".home-sub");
@@ -5381,7 +5449,7 @@
     return code;
   }
 
-  const api = { SUPPORTED_LANGS, I18N_MAP, ID_BINDINGS, normalizeLang, detectBrowserLang, isEnglishLike, t, applyLangToDOM };
+  const api = { SUPPORTED_LANGS, RTL_LANGS, I18N_MAP, ID_BINDINGS, normalizeLang, isRtlLang, detectBrowserLang, isEnglishLike, loadLocale, populateLangSelect, t, applyLangToDOM };
   root.Game2048I18n = api;
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

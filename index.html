@@ -4573,10 +4573,25 @@
           : key;
       }
 
+      function formatCompactStatNum(val, isTile = false) {
+        const n = Number(val || 0);
+        if (!Number.isFinite(n)) return "∞";
+        if (Math.abs(n) < 1e7) return n.toLocaleString();
+        if (isTile && n >= 1e7) {
+          const exp = Math.round(Math.log2(n));
+          if (exp >= 20 && Math.abs(n - Math.pow(2, exp)) / n < 0.05) return `2^${exp}`;
+        }
+        if (Math.abs(n) >= 1e12) return n.toExponential(2).replace("+", "");
+        if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2).replace(/\.00$/, "") + "B";
+        return (n / 1e6).toFixed(2).replace(/\.00$/, "") + "M";
+      }
+
       function refreshHomeOverview() {
         const isEn = isEnUi();
-        elHomeBestScore.textContent = state.bestScore.toLocaleString();
-        elHomeBestTile.textContent = state.bestTile.toLocaleString();
+        elHomeBestScore.textContent = formatCompactStatNum(state.bestScore, false);
+        elHomeBestScore.title = Number(state.bestScore || 0).toLocaleString();
+        elHomeBestTile.textContent = formatCompactStatNum(state.bestTile, true);
+        elHomeBestTile.title = Number(state.bestTile || 0).toLocaleString();
         elHomeGamesCount.textContent = isEn ? String(analytics.games) : `${analytics.games} 局`;
         const creds = loadSyncCreds();
         const elAcct = document.getElementById("homeAccountStatus");
@@ -9254,7 +9269,7 @@
           try {
             const body = { slots: loadSaveSlots() };
             const knownTs = Number(localStorage.getItem(STORAGE_CLOUD_SAVES_TS) || "0");
-            if (knownTs > 0 && !cloudPushArmedForce) body.expectedUpdatedAt = knownTs;
+            if (!cloudPushArmedForce) body.expectedUpdatedAt = knownTs;
             if (cloudPushArmedForce) body.force = true;
             if (!tok && creds) { body.name = creds.name; body.pin = creds.pin; }
             const res = await apiFetch("/api/saves/cloud", {
@@ -9265,9 +9280,20 @@
             const d = await res.json();
             if (res.status === 409 && d && d.conflict) {
               cloudPushArmedForce = true;
-              elSaveTip.textContent = isEn
-                ? "⚠️ Newer cloud save detected from another device! Click Pull to merge safely, or click Upload again to force overwrite."
-                : "⚠️ 检测到其他设备有更新的云端存档！建议先点「拉取云端」安全合并，或再次点击「上传云端」强制覆盖。";
+              const locBest = loadSaveSlots().filter(Boolean).sort((a, b) => (b.score || 0) - (a.score || 0))[0] || null;
+              const cldBest = (Array.isArray(d.cloudSlots) ? d.cloudSlots : []).filter(Boolean).sort((a, b) => (b.score || 0) - (a.score || 0))[0] || null;
+              const syncMod = window.Game2048OfflineSync;
+              if (syncMod && typeof syncMod.compareSnapshots === "function" && (locBest || cldBest)) {
+                const diff = syncMod.compareSnapshots(locBest, cldBest);
+                const msg = isEn
+                  ? "⚠️ Newer cloud save detected! Pull Cloud to merge safely, or click Upload again to force overwrite:"
+                  : "⚠️ 检测到其他设备有更新的云端存档！建议点「拉取云端」安全合并，或再次点「上传云端」强制覆盖：";
+                elSaveTip.innerHTML = `<div style="margin-bottom:6px;">${msg}</div>${syncMod.renderConflictModalHtml(diff)}`;
+              } else {
+                elSaveTip.textContent = isEn
+                  ? "⚠️ Newer cloud save detected from another device! Click Pull to merge safely, or click Upload again to force overwrite."
+                  : "⚠️ 检测到其他设备有更新的云端存档！建议先点「拉取云端」安全合并，或再次点击「上传云端」强制覆盖。";
+              }
             } else if (res.ok && d && d.ok) {
               cloudPushArmedForce = false;
               if (d.updatedAt) localStorage.setItem(STORAGE_CLOUD_SAVES_TS, String(d.updatedAt));
@@ -9313,11 +9339,21 @@
                 elSaveTip.textContent = isEn ? "No cloud saves found yet — upload your slots first." : "云端暂无存档，请先点击「上传云端」。";
               } else {
                 const localSlots = loadSaveSlots();
-                const merged = localSlots.map((loc, i) => (loc && loc.locked) ? loc : (cloudClean[i] || loc));
+                let preservedNewer = 0;
+                const merged = localSlots.map((loc, i) => {
+                  const cld = cloudClean[i];
+                  if (loc && loc.locked) return loc;
+                  if (!cld) return loc;
+                  if (loc && Number(loc.updatedAt || 0) > Number(cld.updatedAt || 0)) {
+                    preservedNewer++;
+                    return loc;
+                  }
+                  return cld;
+                });
                 persistSaveSlots(merged);
                 elSaveTip.textContent = isEn
-                  ? `☁️ Restored ${cloudCnt} slot(s) from cloud (locked local slots preserved)!`
-                  : `☁️ 已从云端恢复 ${cloudCnt} 个存档槽位（本地已锁定槽位自动保留）！`;
+                  ? `☁️ Merged ${cloudCnt} cloud slot(s) (locked & ${preservedNewer} newer local slot(s) preserved)!`
+                  : `☁️ 已安全合并 ${cloudCnt} 个云端存档（已自动保留锁定与 ${preservedNewer} 个更新的本地槽位）！`;
                 renderSaveSlotsModal();
               }
             } else {
@@ -11872,6 +11908,15 @@
         myBlockedUsersSet = new Set();
         myBlockedProfiles = [];
         blockedCacheHydrated = false;
+        try { localStorage.removeItem(STORAGE_CLOUD_SAVES_TS); } catch {}
+        cloudPushArmedForce = false;
+        if (window.Game2048OfflineSync) {
+          try {
+            const prevAcct = window.Game2048OfflineSync.getActiveAccount();
+            if (prevAcct) window.Game2048OfflineSync.clearQueue(prevAcct).catch(() => {});
+            window.Game2048OfflineSync.setActiveAccount("");
+          } catch {}
+        }
         syncBlockedCountBadge();
         renderFriendsBlockedList();
         renderBlockedAccountPanel();

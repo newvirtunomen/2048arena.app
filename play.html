@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Play Center & Strategic Studios — 2048 Arena (play.2048arena.app)</title>
-  <meta name="description" content="2048 Arena Play Center: Nexus Multi-Board Linked Strategy, Tactics 24-Skill Turn-Based Duel, Dynamic Worlds 10 Terrains & 38 Modes." />
+  <meta name="description" content="2048 Arena Play Center: Nexus Multi-Board Linked Strategy, Tactics 24-Skill Turn-Based Duel, Dynamic Worlds 10 Terrains & 40 Modes." />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/css/design_system.css?v=601" />
   <link rel="stylesheet" href="/css/app.css?v=601" />
@@ -469,7 +469,12 @@
         const eb = document.getElementById("e4Endl"); if (eb) eb.onclick = () => { Exp4.enterEndlessLoop(r); render(); };
         document.getElementById("e4Chain").onclick = () => {
           const res = Exp4.resolveChainedEventOption(r, "chain_clockmaker_1", "fund_clockmaker");
-          document.getElementById("e4Msg").textContent = res.ok ? "Hidden Act 3 Route & Secret Boss unlocked!" : res.error;
+          const msg = res.ok
+            ? (en() ? "Clockmaker Arc Stage 1 funded! Complete Stage 3 to unlock the Secret Boss." : "钟表匠剧情第 1 幕已资助！完成第 3 幕后解锁隐藏终局 Boss。")
+            : (res.error || "Already resolved.");
+          render();
+          const elM = document.getElementById("e4Msg");
+          if (elM) elM.textContent = msg;
         };
         document.getElementById("e4An").onclick = () => {
           const an = Exp4.analyzeExpeditionBuilds([r]);
@@ -493,10 +498,11 @@
           <div style="display:flex;gap:4px;flex-wrap:wrap;">
             ${Reg.CATEGORIES.map((c) => `<button type="button" class="${catFilter === c.id ? "btn" : "btn-sec"}" data-c-cat="${c.id}" style="padding:4px 8px;font-size:11px;">${esc(en() ? c.en : c.zh)}</button>`).join("")}
           </div>
-          <div class="portal-card-grid">
-            ${modes.map((m) => {
+          <div class="portal-card-grid" id="catGrid">
+            ${modes.length ? modes.map((m) => {
               const targetUrl = typeof P.modeUrl === "function" ? P.modeUrl(m.id) : `/mode/${encodeURIComponent(m.id)}`;
               return `<div class="portal-mini-card" style="${hidden.has(m.id) ? "opacity:0.55;" : ""}">
+                <img src="/assets/icons/modes/${encodeURIComponent(m.id)}.svg" alt="" loading="lazy" style="width:100%;height:68px;object-fit:cover;object-position:right center;border-radius:8px;margin-bottom:4px;display:block;" />
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <strong style="font-size:12px;">${esc(en() ? m.titleEn : m.titleZh)}</strong>
@@ -509,10 +515,17 @@
                 </div>
                 <a class="btn" href="${esc(targetUrl)}" style="text-align:center;text-decoration:none;padding:4px 8px;font-size:11px;">▶ ${en() ? "Play" : "开局"}</a>
               </div>`;
-            }).join("")}
+            }).join("") : P.renderEmptyState(en() ? "No modes match your filter. Clear search or category filters to view all 40 modes." : "未找到匹配的玩法，请清空搜索词或切换分类查看全部 40 种玩法。")}
           </div>
         </section>`;
-        document.getElementById("catSrch").oninput = (e) => { catQuery = e.target.value; render(); };
+        const srchEl = document.getElementById("catSrch");
+        srchEl.oninput = (e) => {
+          const pos = e.target.selectionStart;
+          catQuery = e.target.value;
+          render();
+          const nextIn = document.getElementById("catSrch");
+          if (nextIn) { nextIn.focus(); try { nextIn.setSelectionRange(pos, pos); } catch {} }
+        };
         document.getElementById("catFav").onclick = () => { catFavOnly = !catFavOnly; render(); };
         document.getElementById("catHid").onclick = () => { catShowHidden = !catShowHidden; render(); };
         main.querySelectorAll("[data-c-cat]").forEach((b) => { b.onclick = () => { catFilter = b.getAttribute("data-c-cat"); render(); }; });

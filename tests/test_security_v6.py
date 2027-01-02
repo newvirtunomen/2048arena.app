@@ -80,7 +80,31 @@ def run_tests():
     assert "post:{path}" in srv_src, "Global POST rate limiter must guard do_POST"
     assert "developer.2048arena.app" in srv_src and "/developer" in srv_src, "Developer portal routing missing"
     print("[PASS] SEC-V6-01 & SEC-V6-03: Glicko matchToken enforcement, global POST rate-limit & /developer route verified")
-    print("\nALL_SECURITY_V6_TESTS_PASSED (5 suites)")
+
+    # 6. Complete GDPR / Play Store account deletion cascade across all user tables (GP-005)
+    from db import GameDatabase
+    with tempfile.TemporaryDirectory() as td2:
+        db_del = GameDatabase(os.path.join(td2, "del_test.db"))
+        uk = "deluser1"
+        now = 1700000000
+        with db_del._connect() as conn:
+            conn.execute("INSERT INTO tournaments (id, title, mode_key, board_size, format, seed, status, start_at, end_at, created_at) VALUES ('t1','Cup','normal',4,'score','S1','open',?,?,?)", (now, now + 3600, now))
+            conn.execute("INSERT INTO tournament_registrations (tournament_id, player_key, player_name, joined_at) VALUES ('t1', ?, 'DelUser1', ?)", (uk, now))
+            conn.execute("INSERT INTO tactics_matches_v4 (id, p1_key, p1_name, seed, state_json, last_move_at, created_at, updated_at) VALUES ('tm1', ?, 'DelUser1', 'S1', '{}', ?, ?, ?)", (uk, now, now, now))
+            conn.execute("INSERT INTO async_challenges (id, code, challenger_key, challenger_name, seed, expires_at, created_at) VALUES ('ac1', 'CODE1', ?, 'DelUser1', 'S1', ?, ?)", (uk, now + 3600, now))
+            conn.execute("INSERT INTO community_items (id, kind, author_key, author_name, title, created_at, updated_at) VALUES ('ci1', 'rule', ?, 'DelUser1', 'Test', ?, ?)", (uk, now, now))
+            conn.execute("INSERT INTO world_records (mode_key, board_size, player_name, player_key, score, created_at) VALUES ('normal', 4, 'DelUser1', ?, 4096, ?)", (uk, now))
+            conn.execute("INSERT INTO ai_experiments (id, author, title, seed, config_json, results_json, created_at) VALUES ('ae1', 'DelUser1', 'Exp', 'S1', '{}', '{}', ?)", (now,))
+            conn.execute("INSERT INTO auth_identities (provider, subject, user_key, email, display_name, verified, created_at, updated_at) VALUES ('email', 'del@example.com', ?, 'del@example.com', 'DelUser1', 1, ?, ?)", (uk, now, now))
+            conn.execute("INSERT INTO auth_email_otps (email, purpose, code_hash, salt, expires_at, created_at) VALUES ('del@example.com', 'login', 'h', 's', ?, ?)", (now + 600, now))
+        assert db_del.delete_user_all_v2_v3_data(uk) is True
+        with db_del._connect() as conn:
+            for tbl in ("tournament_registrations", "tactics_matches_v4", "async_challenges", "community_items", "world_records", "ai_experiments", "auth_email_otps"):
+                cnt = conn.execute(f"SELECT COUNT(*) AS c FROM {tbl}").fetchone()["c"]
+                assert cnt == 0, f"Account deletion cascade left {cnt} row(s) in {tbl}"
+        print("[PASS] GP-005: Complete account deletion cascade verified across all user tables")
+
+    print("\nALL_SECURITY_V6_TESTS_PASSED (6 suites)")
 
 
 if __name__ == "__main__":

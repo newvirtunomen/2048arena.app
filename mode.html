@@ -90,6 +90,7 @@
       const BESPOKE_REDIRECTS = {
         roguelike: "expedition",
         expedition: "expedition",
+        expedition_v4: "expedition",
         puzzle_foundry: "puzzles",
         endgames: "puzzles",
         puzzlerush: "puzzles",
@@ -98,8 +99,17 @@
         pvp: "arena",
         async_challenge: "arena",
       };
+      const PLAY_STUDIO_REDIRECTS = {
+        nexus: "nexus",
+        tactics: "tactics",
+        dynamic_worlds: "worlds",
+      };
       if (BESPOKE_REDIRECTS[rawId]) {
         P.navigatePortal(BESPOKE_REDIRECTS[rawId]);
+        return;
+      }
+      if (PLAY_STUDIO_REDIRECTS[rawId]) {
+        P.navigatePortal("play", `tab=${PLAY_STUDIO_REDIRECTS[rawId]}`);
         return;
       }
 
@@ -126,14 +136,14 @@
       function buildRulesForMode(id) {
         const today = new Date().toISOString().slice(0, 10);
         if (id === "2x2") return { modeId: "2x2", rows: 2, cols: 2, goalTile: 16 };
-        if (id === "3x3") return { modeId: "3x3", rows: 3, cols: 3, goalTile: 256 };
-        if (id === "5x5") return { modeId: "5x5", rows: 5, cols: 5, goalTile: 4096 };
-        if (id === "6x6") return { modeId: "6x6", rows: 6, cols: 6, goalTile: 8192 };
+        if (id === "3x3" || id === "master3") return { modeId: id, rows: 3, cols: 3, goalTile: 256 };
+        if (id === "5x5" || id === "master5") return { modeId: id, rows: 5, cols: 5, goalTile: 4096 };
+        if (id === "6x6" || id === "master6") return { modeId: id, rows: 6, cols: 6, goalTile: 8192 };
         if (id === "fibonacci") return { modeId: "fibonacci", mergeRule: "fibonacci", goalTile: 2584 };
         if (id === "threes") return { modeId: "threes", mergeRule: "threes", goalTile: 1536 };
         if (id === "toroidal") return { modeId: "toroidal", topology: "toroidal" };
         if (id === "portal") return { modeId: "portal", topology: "portal", portals: [[0, 3, 3, 0]] };
-        if (id === "hex6") return { modeId: "hex6", topology: "hex6" };
+        if (id === "hex6" || id === "hex") return { modeId: id, topology: "hex6" };
         if (id === "obstacle") return { modeId: "obstacle", obstacles: [[1, 1], [2, 2]] };
         if (id === "cross_mask") return { modeId: "cross_mask", rows: 5, cols: 5, obstacles: [[0, 0], [0, 4], [4, 0], [4, 4]] };
         if (id === "blackhole") return { modeId: "blackhole", blackholes: [[1, 2]] };
@@ -142,6 +152,7 @@
         if (id === "bomb") return { modeId: "bomb", bombInterval: 10 };
         if (id === "blitz") return { modeId: "blitz", timeLimitSec: 60 };
         if (id === "speeddeath") return { modeId: "speeddeath", moveLimit: 40, goalTile: 256 };
+        if (id === "zen" || id === "zen_classic") return { modeId: id, goalTile: 2048 };
         if (id === "daily") return { modeId: "daily", competitive: true, _defaultSeed: `DAILY-${today}` };
         if (id === "pure_logic") return { modeId: "pure_logic", spawnProb4: 0, finiteDeck: [] };
         if (id === "finite_deck") return { modeId: "finite_deck", finiteDeck: [2, 2, 4, 2, 2, 4, 2, 8, 2, 2, 4, 2, 2, 4, 2, 2, 4, 8, 2, 4, 2, 2, 4, 2] };
@@ -527,8 +538,16 @@
         };
 
         main.querySelectorAll("[data-m-dir]").forEach((b) => { b.onclick = () => handleDir(Number(b.getAttribute("data-m-dir"))); });
-        const gridEl = main.querySelector(".h4-grid");
-        if (gridEl && modeId !== "sandbox") P.bindBoardSwipe(gridEl, (d) => handleDir(d));
+        if (modeId === "cube3d") {
+          main.querySelectorAll(".h4-grid").forEach((gEl) => P.bindBoardSwipe(gEl, (d) => handleDir(d)));
+        } else {
+          const gridEl = main.querySelector(".h4-grid");
+          if (gridEl && modeId !== "sandbox") P.bindBoardSwipe(gridEl, (d) => handleDir(d));
+          if (modeId === "sandbox") {
+            const padEl = main.querySelector(".portal-controls-pad");
+            if (padEl) padEl.style.display = "grid";
+          }
+        }
 
         main.querySelectorAll("[data-sb-brush]").forEach((b) => { b.onclick = () => { sandboxBrush = Number(b.getAttribute("data-sb-brush")); render(); }; });
         main.querySelectorAll("[data-sb-cell]").forEach((el) => {
@@ -556,10 +575,19 @@
         };
         const shareBtn = document.getElementById("mShareBtn");
         if (shareBtn) shareBtn.onclick = () => {
-          const url = `${location.origin}${location.pathname}?seed=${encodeURIComponent(currentSeed)}`;
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
-          flashMsg = en() ? `Copied link: ${url}` : `已复制本玩法专属链接！`;
-          render();
+          const url = `https://play.2048arena.app/mode/${encodeURIComponent(modeId)}?seed=${encodeURIComponent(currentSeed)}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => {
+              flashMsg = en() ? `Copied link: ${url}` : `已复制本玩法专属链接！`;
+              render();
+            }).catch(() => {
+              flashMsg = en() ? `Share link: ${url}` : `专属链接：${url}`;
+              render();
+            });
+          } else {
+            flashMsg = en() ? `Share link: ${url}` : `专属链接：${url}`;
+            render();
+          }
         };
       }
 

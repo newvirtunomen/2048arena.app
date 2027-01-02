@@ -37,8 +37,11 @@
       async function renderTournaments() {
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
-            <div class="portal-panel-head">
-              <h2>🏆 ${en() ? "8-Format Auditable Tournament Engine" : "八大赛事引擎（可恢复状态机）"}</h2>
+            <div style="border-radius:12px;padding:12px 14px;color:#f6f2ea;background:linear-gradient(95deg,rgba(24,20,17,0.92) 0%,rgba(24,20,17,0.72) 58%,rgba(24,20,17,0.34) 100%),url('/assets/art/arena_banner.jpg') right center/cover no-repeat;border:1px solid rgba(226,171,39,0.28);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:10px;font-weight:800;letter-spacing:.08em;color:#f5c55a;text-transform:uppercase;">2048 ARENA · CHAMPIONSHIP</div>
+                <div style="font-size:15px;font-weight:900;margin-top:2px;">🏆 ${en() ? "8-Format Auditable Tournament Engine" : "八大赛事引擎（可恢复状态机）"}</div>
+              </div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <select id="tFmt" class="theme-select" style="font-size:11.5px;padding:4px 7px;">
                   ${A4.TOURNAMENT_FORMATS.map((f) => `<option value="${f}" ${f === tourn.format ? "selected" : ""}>${esc(f)}</option>`).join("")}
@@ -101,7 +104,7 @@
         };
         document.getElementById("tCreateCloud").onclick = async () => {
           const title = (document.getElementById("tCreateTitle").value || "").trim() || `Arena ${tourn.format} Open`;
-          const r = await P.apiFetch("/api/v4/tournaments/create", {
+          const r = await P.apiFetch("/api/v4/tournaments/save", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ title, format: tourn.format, totalRounds: 3 }),
@@ -133,16 +136,30 @@
         </div>`;
         const loadLb = async (board) => {
           const d = await P.apiFetch(`/api/leaderboard?board=${encodeURIComponent(board)}`).then((r) => r.json()).catch(() => null);
+          const lbEl = document.getElementById("lbBody");
+          if (!lbEl) return;
+          if (!d) {
+            lbEl.innerHTML = P.renderErrorState(en() ? "Unable to load leaderboard (offline or network error)." : "无法加载排行榜（离线或网络异常）。", "lbRetryBtn");
+            const rb = document.getElementById("lbRetryBtn");
+            if (rb) rb.onclick = () => loadLb(board);
+            return;
+          }
           const rows = d?.entries || d?.scores || [];
-          document.getElementById("lbBody").innerHTML = rows.length
+          lbEl.innerHTML = rows.length
             ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Max</th></tr></thead><tbody>${rows.slice(0, 15).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.name || r.player)}</strong></td><td>${r.score}</td><td>${r.maxTile || r.bestTile || "-"}</td></tr>`).join("")}</tbody></table>`
-            : `<div class="share-tip">No entries yet.</div>`;
+            : P.renderEmptyState(en() ? "No entries yet." : "暂无上榜记录。");
         };
         document.getElementById("lbSel").onchange = (e) => loadLb(e.target.value);
         loadLb("normal");
         const nx = await P.apiFetch("/api/v4/nexus/leaderboard?preset=dual_conduit").then((r) => r.json()).catch(() => null);
+        const nxEl = document.getElementById("nxLbBody");
+        if (!nxEl) return;
+        if (!nx) {
+          nxEl.innerHTML = P.renderErrorState(en() ? "Unable to load Nexus leaderboard." : "无法加载枢纽多棋盘排行榜。");
+          return;
+        }
         const nxRows = nx?.entries || [];
-        document.getElementById("nxLbBody").innerHTML = nxRows.length
+        nxEl.innerHTML = nxRows.length
           ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Cross</th></tr></thead><tbody>${nxRows.slice(0, 10).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.name || r.playerName)}</strong></td><td>${r.score}</td><td>${r.crossMerges}</td></tr>`).join("")}</tbody></table>`
           : `<div class="share-tip">${en() ? "Be the first to post a Nexus score!" : "暂无多棋盘记录，去 play.2048arena.app 冲击首个纪录！"}</div>`;
       }
@@ -157,8 +174,10 @@
           <div class="h4-novice-tip">${en() ? "Epistemic Guard: Global balance conclusions are withheld until at least 30 real matches accumulate, preventing small-sample noise from masquerading as fact." : "科学门槛：真实对局样本不足 30 局时系统强制拒绝输出全局平衡结论，避免小样本噪音误导判断。"}</div>
         </section>`;
         const r = await P.apiFetch("/api/v4/fairness/report?mode=tactics").then((x) => x.json()).catch(() => null);
+        const fairEl = document.getElementById("fairBox");
+        if (!fairEl) return;
         const rep = r?.report || A4.analyzeCompetitiveFairness([], 30);
-        document.getElementById("fairBox").innerHTML = `<strong>Status:</strong> ${esc(rep.conclusionStatus || "insufficient_sample")} · <strong>Sample:</strong> n=${rep.sampleSize || 0}/${rep.minSampleRequired || 30}<br/>${esc(rep.conclusion || rep.overallConclusion || "")}`;
+        fairEl.innerHTML = `<strong>Status:</strong> ${esc(rep.conclusionStatus || "insufficient_sample")} · <strong>Sample:</strong> n=${rep.sampleSize || 0}/${rep.minSampleRequired || 30}<br/>${esc(rep.conclusion || rep.overallConclusion || "")}`;
       }
 
       function render() {

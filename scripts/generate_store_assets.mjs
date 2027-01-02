@@ -22,7 +22,20 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_DIR = path.resolve(__dirname, "..");
 const OUT_DIR = path.join(APP_DIR, "store_assets");
-const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+function resolveChrome() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  for (const c of [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ]) {
+    if (fs.existsSync(c)) return c;
+  }
+  return process.platform === "win32" ? "chrome.exe" : "google-chrome";
+}
+const CHROME = resolveChrome();
 const PORT = 18261;
 const CDP_PORT = 19251;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -34,8 +47,8 @@ const FEATURE_HTML = `<!DOCTYPE html>
     width: 1024px; height: 500px; overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
     background:
-      radial-gradient(circle at 82% 20%, rgba(226, 171, 39, 0.24), transparent 46%),
-      radial-gradient(circle at 14% 88%, rgba(223, 89, 51, 0.16), transparent 44%),
+      linear-gradient(95deg, rgba(18, 15, 13, 0.92) 0%, rgba(22, 18, 15, 0.72) 54%, rgba(22, 18, 15, 0.25) 100%),
+      url("http://127.0.0.1:${PORT}/assets/art/hero_banner.jpg") right center / cover no-repeat,
       linear-gradient(135deg, #161412 0%, #221e1a 52%, #181614 100%);
     color: #f6f2ea;
     display: flex; align-items: center; justify-content: space-between;
@@ -113,12 +126,12 @@ const FEATURE_HTML = `<!DOCTYPE html>
       <div class="logo"><span>2</span><span>0</span><span>4</span><span>8</span></div>
       <div><h1>2048 Arena</h1></div>
     </div>
-    <p class="sub">18 Creative Modes · Seed Studio &amp; Custom Spawn Sequences · 24 Roguelike Relics · 1v1 Elo &amp; AI Lab</p>
+    <p class="sub">40 Dedicated Modes · Rule-Aware AI Lab · 44 Expedition Relics · Deterministic Seeds &amp; Ranked Arena</p>
     <div class="pills">
       <span class="pill">100% Free · Zero Ads</span>
       <span class="pill">Deterministic Seeds</span>
       <span class="pill">Offline Ready</span>
-      <span class="pill">6 Languages</span>
+      <span class="pill">24 Languages · RTL</span>
     </div>
   </div>
   <div class="board">

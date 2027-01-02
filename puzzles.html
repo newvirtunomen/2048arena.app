@@ -43,7 +43,7 @@
       let playGrid = puzzle.grid.map((r) => r.slice());
       let playMoves = 0;
 
-      let dailyPuzzle = Pf.generateProceduralPuzzle("min_moves_goal", `DAILY-PZ-${todayStr}`);
+      let dailyPuzzle = Pf.generateProceduralPuzzle("min_moves_optimal", `DAILY-PZ-${todayStr}`);
       let dailyGrid = dailyPuzzle.grid.map((r) => r.slice());
       let dailyMoves = 0;
 
@@ -110,9 +110,13 @@
           playMoves = 0;
           render();
         };
-        document.getElementById("pfPub").onclick = async () => {
+        const pubBtn = document.getElementById("pfPub");
+        pubBtn.onclick = async () => {
+          pubBtn.disabled = true;
           const r = await P.apiFetch("/api/v4/foundry/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ puzzle }) }).then((x) => x.json()).catch(() => null);
-          document.getElementById("pzMsg").textContent = r && r.ok ? `Published #${r.id} (D4 ${r.canonicalHashD4})` : (r?.error || (en() ? "Sign in on main portal to publish." : "请先在主站登录后再发布残局。"));
+          const msgEl = document.getElementById("pzMsg");
+          if (msgEl) msgEl.textContent = r && r.ok ? `Published #${r.id} (D4 ${r.canonicalHashD4})` : (r?.error || (en() ? "Sign in on main portal to publish." : "请先在主站登录后再发布残局。"));
+          pubBtn.disabled = false;
         };
       }
 
