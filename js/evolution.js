@@ -224,39 +224,65 @@
     const expHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("expedition") : "/expedition";
     const arenaHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("arena") : "/arena";
     const exploreHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("explore") : "/explore";
+    const todayTag = (() => {
+      const d = new Date();
+      return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+    })();
 
     pane.innerHTML = `
-      <div class="zen-home-shell">
-        <div class="zen-primary-actions">
-          <button class="btn zen-play-btn" id="evoHomePlayClassic" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-            <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
+      <div class="mgame-home-shell">
+        <div class="mgame-action-zone">
+          <button class="btn mgame-play-cta" id="evoHomePlayClassic" type="button">
+            <span class="mgame-play-ico" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            </span>
+            <span class="mgame-play-copy">
+              <strong data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</strong>
+              <small>${enUi ? "Classic 4×4 · Pure Strategy" : "经典 4×4 · 随时开局"}</small>
+            </span>
           </button>
-          ${hasContinue ? `<button class="btn-sec zen-resume-btn" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续当前对局"}</button>` : ""}
-          <div class="zen-sub-actions">
-            <button class="btn-sec zen-sub-btn" id="evoHomeDailyBtn" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-              <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
+
+          ${hasContinue ? `<button class="btn-sec mgame-continue-pill" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue Last Game" : "继续上次对局"}</button>` : ""}
+
+          <div class="mgame-quick-grid">
+            <button class="mgame-mode-tile" id="evoHomeDailyBtn" type="button">
+              <span class="mgame-tile-top">
+                <span class="mgame-tile-ico is-amber" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                </span>
+                <span class="mgame-tile-pill">${todayTag}</span>
+              </span>
+              <strong data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</strong>
+              <small>${enUi ? "Same seed worldwide" : "全球同种子"}</small>
             </button>
-            <a class="btn-sec zen-sub-btn minimal-portal-tile" href="${esc(playHref)}" data-portal-tile="play">
-              <span class="zen-inline-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
-              <span>${enUi ? "40 Modes" : "全部玩法"}</span>
+
+            <a class="mgame-mode-tile" href="${esc(playHref)}">
+              <span class="mgame-tile-top">
+                <span class="mgame-tile-ico is-indigo" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
+                <span class="mgame-tile-pill">40+</span>
+              </span>
+              <strong>${enUi ? "All Modes" : "全部玩法"}</strong>
+              <small>${enUi ? "Nexus · Tactics · More" : "变体与创意玩法"}</small>
             </a>
           </div>
         </div>
 
-        <nav class="zen-dock-row" id="minimalPortalGrid" aria-label="${enUi ? "Sub-Pages" : "独立子页面"}">
-          <a class="zen-dock-item minimal-portal-tile" href="${esc(expHref)}" data-portal-tile="expedition">
-            <span class="minimal-portal-ico-badge" aria-hidden="true">${PORTAL_SVG_ICONS.expedition}</span>
-            <strong>${enUi ? "Expedition" : "肉鸽远征"}</strong>
+        <nav class="mgame-bottom-bar" id="minimalPortalGrid" aria-label="${enUi ? "Main Tabs" : "底部主导航"}">
+          <span class="mgame-tab is-active" aria-current="page">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+            <span>${enUi ? "Home" : "主页"}</span>
+          </span>
+          <a class="mgame-tab minimal-portal-tile" href="${esc(expHref)}" data-portal-tile="expedition">
+            <span class="mgame-tab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.expedition}</span>
+            <span>${enUi ? "Expedition" : "远征"}</span>
           </a>
-          <a class="zen-dock-item minimal-portal-tile" href="${esc(arenaHref)}" data-portal-tile="arena">
-            <span class="minimal-portal-ico-badge" aria-hidden="true">${PORTAL_SVG_ICONS.arena}</span>
-            <strong>${enUi ? "Arena" : "竞技场"}</strong>
+          <a class="mgame-tab minimal-portal-tile" href="${esc(arenaHref)}" data-portal-tile="arena">
+            <span class="mgame-tab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.arena}</span>
+            <span>${enUi ? "Arena" : "竞技"}</span>
           </a>
-          <a class="zen-dock-item minimal-portal-tile" href="${esc(exploreHref)}" data-portal-tile="explore">
-            <span class="minimal-portal-ico-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></span>
-            <strong>${enUi ? "All Studios" : "全部专区"}</strong>
+          <a class="mgame-tab minimal-portal-tile" href="${esc(exploreHref)}" data-portal-tile="explore">
+            <span class="mgame-tab-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg></span>
+            <span>${enUi ? "Studios" : "全部"}</span>
           </a>
         </nav>
       </div>
