@@ -784,3 +784,13 @@ html[data-show-dpad="1"] .portal-swipe-hint {
     font-size: 14px;
   }
 }
+
+/* Bespoke Modern Geometric Art Backdrops (WCAG AAA Scrim) */
+.exp-chronicle-banner {
+  background-image:
+    linear-gradient(95deg, rgba(16, 30, 48, 0.92) 0%, rgba(16, 30, 48, 0.72) 56%, rgba(16, 30, 48, 0.30) 100%),
+    url("/assets/art/expedition_spire.jpg") !important;
+  background-size: cover !important;
+  background-position: right center !important;
+  background-repeat: no-repeat !important;
+}

@@ -47,8 +47,8 @@ const FEATURE_HTML = `<!DOCTYPE html>
     width: 1024px; height: 500px; overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
     background:
-      radial-gradient(circle at 82% 20%, rgba(226, 171, 39, 0.24), transparent 46%),
-      radial-gradient(circle at 14% 88%, rgba(223, 89, 51, 0.16), transparent 44%),
+      linear-gradient(95deg, rgba(18, 15, 13, 0.92) 0%, rgba(22, 18, 15, 0.72) 54%, rgba(22, 18, 15, 0.25) 100%),
+      url("http://127.0.0.1:${PORT}/assets/art/hero_banner.jpg") right center / cover no-repeat,
       linear-gradient(135deg, #161412 0%, #221e1a 52%, #181614 100%);
     color: #f6f2ea;
     display: flex; align-items: center; justify-content: space-between;

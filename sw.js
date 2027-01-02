@@ -87,7 +87,10 @@ const STATIC_ASSETS = [
   "/js/locales/th.json",
   "/js/locales/tr.json",
   "/js/locales/uk.json",
-  "/js/locales/vi.json"
+  "/js/locales/vi.json",
+  "/assets/art/hero_banner.jpg",
+  "/assets/art/expedition_spire.jpg",
+  "/assets/art/arena_banner.jpg"
 ];
 
 self.addEventListener("install", (event) => {

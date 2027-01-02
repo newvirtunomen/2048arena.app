@@ -2037,6 +2037,13 @@ class GameHandler(SimpleHTTPRequestHandler):
                 cc = "public, max-age=31536000, immutable" if "v=" in parsed.query else "no-cache"
                 self.send_gzip_static(css_path, "text/css; charset=utf-8", cc, head_only=head_only)
                 return True
+        if parsed.path.startswith("/assets/art/") and parsed.path.endswith(".jpg"):
+            art_name = os.path.basename(parsed.path)
+            if re.match(r"^[a-z0-9_-]+\.jpg$", art_name):
+                art_path = os.path.join(BASE_DIR, "assets", "art", art_name)
+                if os.path.isfile(art_path) and parsed.path == f"/assets/art/{art_name}":
+                    self.send_gzip_static(art_path, "image/jpeg", "public, max-age=31536000, immutable", head_only=head_only)
+                    return True
         if parsed.path.startswith("/js/locales/") and parsed.path.endswith(".json"):
             loc_name = os.path.basename(parsed.path)
             if re.match(r"^[a-z]{2}(?:-[A-Z]{2})?\.json$", loc_name):

@@ -276,6 +276,14 @@ async function main() {
       }
     }
   }
+  if (fs.existsSync(path.join(APP_DIR, "assets", "art"))) {
+    fs.mkdirSync(path.join(DIST_DIR, "assets", "art"), { recursive: true });
+    for (const f of fs.readdirSync(path.join(APP_DIR, "assets", "art"))) {
+      if (f.endsWith(".jpg") || f.endsWith(".png") || f.endsWith(".webp")) {
+        fs.copyFileSync(path.join(APP_DIR, "assets", "art", f), path.join(DIST_DIR, "assets", "art", f));
+      }
+    }
+  }
   if (fs.existsSync(path.join(APP_DIR, "models"))) {
     fs.mkdirSync(path.join(DIST_DIR, "models"), { recursive: true });
     for (const f of fs.readdirSync(path.join(APP_DIR, "models"))) {
