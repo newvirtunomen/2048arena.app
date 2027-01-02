@@ -56,20 +56,21 @@
         const runs = await loadRuns();
         const d = An ? An.computeFullDigest(runs, { category: cat }) : { totalGames: runs.length, bestScore: 0, avgScore: 0, medianScore: 0, maxTile: 2, scoreSeries: [], histogram: [], tileRates: [], abilityMetrics: null };
         const ab = d.abilityMetrics;
+        const catLabels = { all: en() ? "All" : "全部", manual: en() ? "Manual" : "纯手打", ranked: en() ? "Ranked" : "排位", assist: en() ? "Assist" : "辅助", sandbox: en() ? "Sandbox" : "沙盒" };
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>📊 ${en() ? "Personal Data Center" : "个人数据中心"}</h2>
+              <h2>${en() ? "Personal Data Center" : "个人数据中心"}</h2>
               <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-                ${["all", "manual", "ranked", "assist", "sandbox"].map((c) => `<button type="button" class="${cat === c ? "btn" : "btn-sec"}" data-pf-cat="${c}" style="padding:3px 7px;font-size:11px;">${esc(c)}</button>`).join("")}
-                <button class="btn-sec" id="pfCsv" type="button" style="padding:3px 8px;font-size:11px;">⬇ CSV</button>
+                ${["all", "manual", "ranked", "assist", "sandbox"].map((c) => `<button type="button" class="${cat === c ? "btn" : "btn-sec"}" data-pf-cat="${c}" style="padding:4px 8px;font-size:11.5px;border-radius:999px;">${esc(catLabels[c])}</button>`).join("")}
+                <button class="btn-sec" id="pfCsv" type="button" style="padding:4px 8px;font-size:11px;">CSV</button>
               </div>
             </div>
             <div class="portal-kpi-row">
-              <span class="portal-kpi">Games <strong>${d.totalGames}</strong></span>
-              <span class="portal-kpi">Best <strong>${d.bestScore}</strong></span>
-              <span class="portal-kpi">Avg / Med <strong>${d.avgScore} / ${d.medianScore}</strong></span>
-              <span class="portal-kpi">Max Tile <strong>${d.maxTile}</strong></span>
+              <span class="portal-kpi">${en() ? "Games" : "对局"} <strong>${d.totalGames}</strong></span>
+              <span class="portal-kpi">${en() ? "Best" : "最高"} <strong>${d.bestScore}</strong></span>
+              <span class="portal-kpi">${en() ? "Avg / Med" : "均分 / 中位"} <strong>${d.avgScore} / ${d.medianScore}</strong></span>
+              <span class="portal-kpi">${en() ? "Max Tile" : "最大块"} <strong>${d.maxTile}</strong></span>
             </div>
             ${An ? `<div><strong style="font-size:12px;">${en() ? "Score Trend" : "得分趋势"}</strong>${An.renderTimeSeriesSvg(d.scoreSeries)}</div>
             <div><strong style="font-size:12px;">${en() ? "Score Distribution" : "得分分布"}</strong>${An.renderHistogramSvg(d.histogram)}</div>` : ""}
@@ -213,10 +214,10 @@
         active: "profile",
         activeTab: tab,
         tabs: [
-          { id: "stats", zh: "📊 数据中心", en: "📊 Data Center" },
-          { id: "growth", zh: "📈 成长与里程碑", en: "📈 Growth & Milestones" },
-          { id: "replays", zh: "🔬 历史与回放", en: "🔬 History & Replays" },
-          { id: "sync", zh: "☁ 账号与同步", en: "☁ Account & Sync" },
+          { id: "stats", zh: "数据", en: "Data" },
+          { id: "growth", zh: "成长", en: "Growth" },
+          { id: "replays", zh: "回放", en: "Replays" },
+          { id: "sync", zh: "账号", en: "Account" },
         ],
         onTabChange: (t) => { tab = t; render(); },
       });

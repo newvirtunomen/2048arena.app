@@ -486,12 +486,6 @@
         const favs = new Set(Reg.getFavorites());
         const hidden = new Set(Reg.getHiddenModes());
         const modes = Reg.queryModes({ category: catFilter, query: catQuery, favoritesOnly: catFavOnly, includeHidden: catShowHidden });
-        const studioLinks = [
-          { href: P.portalUrl("play", "studio=nexus"), titleZh: "枢纽多棋盘", titleEn: "Nexus Multi-Board", descZh: "多盘传送门联动", descEn: "Linked portals" },
-          { href: P.portalUrl("play", "studio=tactics"), titleZh: "战术对抗 24 技", titleEn: "Tactics 24-Skill", descZh: "回合制攻防卡组", descEn: "Turn-based duels" },
-          { href: P.portalUrl("play", "studio=worlds"), titleZh: "动态世界", titleEn: "Dynamic Worlds", descZh: "10 地形与环境事件", descEn: "10 dynamic terrains" },
-          { href: P.portalUrl("expedition"), titleZh: "肉鸽远征", titleEn: "Expedition", descZh: "6 职业 · 44 遗物", descEn: "6 Roles · 44 Relics" },
-        ];
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
           <div class="portal-panel-head">
             <h2>${P.icon("play")} ${en() ? `All ${Reg.MODES.length} Modes Catalog` : `全部 ${Reg.MODES.length} 种玩法目录`}</h2>
@@ -500,15 +494,6 @@
               <button class="${catFavOnly ? "btn" : "btn-sec"}" id="catFav" type="button" style="padding:5px 9px;font-size:11.5px;">★ ${favs.size}</button>
               <button class="${catShowHidden ? "btn" : "btn-sec"}" id="catHid" type="button" style="padding:5px 9px;font-size:11.5px;">👁 ${hidden.size}</button>
             </div>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
-            ${studioLinks.map((st) => `<a href="${esc(st.href)}" class="portal-mini-card" style="text-decoration:none;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 12px;">
-              <div>
-                <div style="font-size:12.5px;font-weight:800;color:var(--text-strong);">${esc(en() ? st.titleEn : st.titleZh)}</div>
-                <div style="font-size:11px;color:var(--text-muted);">${esc(en() ? st.descEn : st.descZh)}</div>
-              </div>
-              <span style="font-size:13px;font-weight:700;color:var(--text-muted);">→</span>
-            </a>`).join("")}
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             ${Reg.CATEGORIES.map((c) => `<button type="button" class="${catFilter === c.id ? "btn" : "btn-sec"}" data-c-cat="${c.id}" style="padding:5px 11px;font-size:11.5px;border-radius:999px;">${esc(en() ? c.en : c.zh)}</button>`).join("")}
