@@ -2044,6 +2044,20 @@ class GameHandler(SimpleHTTPRequestHandler):
                 if os.path.isfile(art_path) and parsed.path == f"/assets/art/{art_name}":
                     self.send_gzip_static(art_path, "image/jpeg", "public, max-age=31536000, immutable", head_only=head_only)
                     return True
+        if parsed.path.startswith("/assets/icons/") and parsed.path.endswith(".svg"):
+            m_ic = re.match(r"^/assets/icons/(modes|relics|bosses|achievements)/([a-z0-9_-]+\.svg)$", parsed.path)
+            if m_ic:
+                ic_path = os.path.join(BASE_DIR, "assets", "icons", m_ic.group(1), m_ic.group(2))
+                if os.path.isfile(ic_path):
+                    self.send_gzip_static(ic_path, "image/svg+xml; charset=utf-8", "public, max-age=31536000, immutable", head_only=head_only)
+                    return True
+        if parsed.path.startswith("/assets/wallpapers/") and parsed.path.endswith(".svg"):
+            wp_name = os.path.basename(parsed.path)
+            if re.match(r"^[a-z0-9_-]+\.svg$", wp_name):
+                wp_path = os.path.join(BASE_DIR, "assets", "wallpapers", wp_name)
+                if os.path.isfile(wp_path) and parsed.path == f"/assets/wallpapers/{wp_name}":
+                    self.send_gzip_static(wp_path, "image/svg+xml; charset=utf-8", "public, max-age=31536000, immutable", head_only=head_only)
+                    return True
         if parsed.path.startswith("/js/locales/") and parsed.path.endswith(".json"):
             loc_name = os.path.basename(parsed.path)
             if re.match(r"^[a-z]{2}(?:-[A-Z]{2})?\.json$", loc_name):

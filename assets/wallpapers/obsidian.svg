@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="wb" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0c0c0e"/><stop offset="100%" stop-color="#1c1917"/></linearGradient>
+    <pattern id="wg" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0v48" fill="none" stroke="#e2ab27" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#wb)"/>
+  <rect width="640" height="360" fill="url(#wg)"/>
+  <polygon points="520,20 620,78 620,194 520,252 420,194 420,78" fill="#e2ab27" fill-opacity="0.06" stroke="#e2ab27" stroke-opacity="0.16" stroke-width="1.5"/>
+  <polygon points="100,200 170,240 170,320 100,360 30,320 30,240" fill="#e2ab27" fill-opacity="0.05" stroke="#e2ab27" stroke-opacity="0.14" stroke-width="1.2"/>
+</svg>

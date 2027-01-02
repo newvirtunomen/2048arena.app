@@ -276,14 +276,17 @@ async function main() {
       }
     }
   }
-  if (fs.existsSync(path.join(APP_DIR, "assets", "art"))) {
-    fs.mkdirSync(path.join(DIST_DIR, "assets", "art"), { recursive: true });
-    for (const f of fs.readdirSync(path.join(APP_DIR, "assets", "art"))) {
-      if (f.endsWith(".jpg") || f.endsWith(".png") || f.endsWith(".webp")) {
-        fs.copyFileSync(path.join(APP_DIR, "assets", "art", f), path.join(DIST_DIR, "assets", "art", f));
-      }
+  const copyDirRecursive = (srcDir, dstDir) => {
+    if (!fs.existsSync(srcDir)) return;
+    fs.mkdirSync(dstDir, { recursive: true });
+    for (const ent of fs.readdirSync(srcDir, { withFileTypes: true })) {
+      const sp = path.join(srcDir, ent.name);
+      const dp = path.join(dstDir, ent.name);
+      if (ent.isDirectory()) copyDirRecursive(sp, dp);
+      else if (/\.(jpg|jpeg|png|webp|svg)$/i.test(ent.name)) fs.copyFileSync(sp, dp);
     }
-  }
+  };
+  copyDirRecursive(path.join(APP_DIR, "assets"), path.join(DIST_DIR, "assets"));
   if (fs.existsSync(path.join(APP_DIR, "models"))) {
     fs.mkdirSync(path.join(DIST_DIR, "models"), { recursive: true });
     for (const f of fs.readdirSync(path.join(APP_DIR, "models"))) {

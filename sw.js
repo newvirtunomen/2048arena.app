@@ -90,7 +90,16 @@ const STATIC_ASSETS = [
   "/js/locales/vi.json",
   "/assets/art/hero_banner.jpg",
   "/assets/art/expedition_spire.jpg",
-  "/assets/art/arena_banner.jpg"
+  "/assets/art/arena_banner.jpg",
+  "/assets/art/exp_act2_foundry.jpg",
+  "/assets/art/exp_act3_summit.jpg",
+  "/assets/art/exp_act4_endless.jpg",
+  "/assets/art/lab_neural_banner.jpg",
+  "/assets/art/workshop_studio_banner.jpg",
+  "/assets/art/wallpaper_warm_paper.jpg",
+  "/assets/art/wallpaper_obsidian_gold.jpg",
+  "/assets/art/achievement_crest.jpg",
+  "/assets/art/app_icon_master.jpg"
 ];
 
 self.addEventListener("install", (event) => {

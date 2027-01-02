@@ -784,12 +784,15 @@
           </div>
           <div class="portal-card-grid">
             ${list.map((rel) => `<div class="portal-mini-card exp-rarity-${esc(rel.rarity)}" style="border-width:1.5px;">
-              <div>
-                <div style="display:flex;justify-content:space-between;gap:4px;align-items:center;">
-                  <strong style="font-size:12px;">${esc(en() ? rel.nameEn : rel.nameZh)}</strong>
-                  <span class="ds-badge">${esc(en() ? rel.rarity : (rarityZh[rel.rarity] || rel.rarity))}</span>
+              <div style="display:flex;gap:8px;align-items:flex-start;">
+                <img src="/assets/icons/relics/${encodeURIComponent(rel.id)}.svg" alt="" loading="lazy" style="width:38px;height:38px;border-radius:9px;flex-shrink:0;" />
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;justify-content:space-between;gap:4px;align-items:center;">
+                    <strong style="font-size:12px;">${esc(en() ? rel.nameEn : rel.nameZh)}</strong>
+                    <span class="ds-badge">${esc(en() ? rel.rarity : (rarityZh[rel.rarity] || rel.rarity))}</span>
+                  </div>
+                  <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">${esc(en() ? rel.descEn : rel.descZh)}</div>
                 </div>
-                <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">${esc(en() ? rel.descEn : rel.descZh)}</div>
               </div>
               <div style="font-size:10px;color:var(--text-muted);">${esc(rel.archetype || "hybrid")}${rel.cost ? ` · 🪙${rel.cost}` : ""}</div>
             </div>`).join("")}

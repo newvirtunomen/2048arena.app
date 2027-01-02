@@ -287,8 +287,11 @@
 
       async function renderCommunity() {
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
-          <div class="portal-panel-head">
-            <h2>🌍 ${en() ? "Community Workshop · Published ARL Rules" : "社区创意工坊 · 已发布声明式规则"}</h2>
+          <div class="portal-art-hero" style="background-image:linear-gradient(95deg,rgba(30,24,20,0.92) 0%,rgba(30,24,20,0.70) 56%,rgba(30,24,20,0.26) 100%),url('/assets/art/workshop_studio_banner.jpg');">
+            <div>
+              <div class="kicker">2048 ARENA · CREATIVE STUDIO</div>
+              <h2>🌍 ${en() ? "Community Workshop · Published ARL Rules" : "社区创意工坊 · 已发布声明式规则"}</h2>
+            </div>
             <input class="lb-input" id="cmSrch" placeholder="${en() ? "Search rules..." : "搜索规则..."}" style="font-size:11.5px;padding:4px 8px;width:180px;" />
           </div>
           <div id="cmList" class="portal-card-grid">${P.renderSkeleton(3)}</div>

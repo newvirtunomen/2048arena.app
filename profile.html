@@ -110,11 +110,17 @@
         }));
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
-            <div class="portal-panel-head">
-              <h2>📈 ${en() ? "Growth Profile & Milestones" : "成长等级与里程碑"}</h2>
-              <span class="ds-badge">Lv.${lv} · ${xp} XP</span>
+            <div class="portal-art-hero" style="background-image:linear-gradient(95deg,rgba(22,19,17,0.92) 0%,rgba(22,19,17,0.70) 56%,rgba(22,19,17,0.26) 100%),url('/assets/art/achievement_crest.jpg');">
+              <div>
+                <div class="kicker">2048 ARENA · HALL OF HONORS</div>
+                <h2>🏆 ${en() ? "Growth Profile & Milestones" : "成长等级与荣誉里程碑"}</h2>
+              </div>
+              <span class="ds-badge" style="background:rgba(245,197,90,0.2);color:#fde68a;border-color:rgba(245,197,90,0.45);">Lv.${lv} · ${xp} XP</span>
             </div>
             <div class="ds-notice">${en() ? "Fairness Guarantee: Player Growth XP & cosmetic milestones are strictly isolated from Ranked Glicko-2 rating." : "公平原则：成长等级与外观里程碑与排位 Glicko-2 等级分完全隔离，不提供任何数值加成。"}</div>
+            <div style="display:flex;gap:8px;overflow-x:auto;padding:4px 0;">
+              ${["rank_bronze","rank_silver","rank_gold","rank_platinum","rank_diamond","rank_master","rank_grandmaster","rank_legend","ach_2048_conqueror","ach_expedition_victor","ach_puzzle_master","ach_ai_researcher"].map((cid) => `<img src="/assets/icons/achievements/${cid}.svg" alt="${cid}" loading="lazy" style="width:42px;height:42px;flex-shrink:0;" />`).join("")}
+            </div>
             <div class="portal-card-grid">
               ${badges.length ? badges.map((m) => `<div class="portal-mini-card">
                 <strong>${m.unlocked ? "🏆" : "🔒"} ${esc(en() ? (m.titleEn || m.id) : (m.titleZh || m.titleEn || m.id))}</strong>

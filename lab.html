@@ -319,8 +319,11 @@
         const rate2048 = runs.length ? Math.round((runs.filter((x) => Number(x.maxTile || 0) >= 2048).length / runs.length) * 100) : 0;
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
-            <div class="portal-panel-head">
-              <h2>📈 ${en() ? "Analytics · Personal Research Workbench" : "Analytics · 个人局数研究工作台"}</h2>
+            <div class="portal-art-hero" style="background-image:linear-gradient(95deg,rgba(14,28,36,0.92) 0%,rgba(14,28,36,0.70) 56%,rgba(14,28,36,0.26) 100%),url('/assets/art/lab_neural_banner.jpg');">
+              <div>
+                <div class="kicker">2048 ARENA · AI RESEARCH LAB</div>
+                <h2>📈 ${en() ? "Analytics · Personal Research Workbench" : "Analytics · 个人局数研究工作台"}</h2>
+              </div>
               <div style="display:flex;gap:5px;">
                 <button class="btn-sec" id="aCsv" type="button" style="padding:4px 9px;font-size:11px;">⬇ CSV</button>
                 <button class="btn-sec" id="aJson" type="button" style="padding:4px 9px;font-size:11px;">⬇ JSON</button>
