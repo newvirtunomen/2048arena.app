@@ -566,6 +566,13 @@
         </div>
         <div class="portal-settings-body">
           <div class="portal-settings-group">
+            <div class="portal-settings-group-title">🔍 ${en ? "Quick Search" : "快速搜索"}</div>
+            <button type="button" class="btn-sec" id="portalSettingsQuickSearch" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:11px;font-size:12.5px;font-weight:700;">
+              <span>${en ? "Search 40+ modes, AI tools & themes..." : "快速搜索 40+ 玩法、AI 工具与主题…"}</span>
+              <span style="opacity:0.65;font-size:11px;">Ctrl+K</span>
+            </button>
+          </div>
+          <div class="portal-settings-group">
             <div class="portal-settings-group-title">🎮 ${en ? "Controls" : "操控方式"}</div>
             <div class="portal-settings-note">${en ? "Default: direct board swipe (touch or mouse drag) + keyboard Arrow/WASD." : "默认直接滑动棋盘（触屏滑动 / 鼠标拖拽）与键盘方向键 / WASD。"}</div>
             <label class="portal-settings-row">
@@ -671,6 +678,8 @@
 
     const close = () => modal.classList.remove("open");
     modal.querySelector("#portalSettingsClose").onclick = close;
+    const qsBtn = modal.querySelector("#portalSettingsQuickSearch");
+    if (qsBtn) qsBtn.onclick = () => { close(); openCommandPalette(); };
     modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.classList.contains("open")) close(); });
 

@@ -500,7 +500,7 @@
           { id: "academy",  icon: "academy",  tint: "rgba(99, 102, 241, 0.14)", fg: "#4f46e5", zh: "策略学院", en: "Academy",  descZh: "6 区域战役 · 12 节交互课程",   descEn: "24 Stages · 12 Lessons" },
         ];
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:4px;">
+          <div class="play-studios-grid">
             ${studioCards.map((sc) => `
               <a href="${esc(P.portalUrl(sc.id))}" class="portal-mini-card" style="display:flex;align-items:center;gap:10px;padding:11px 12px;text-decoration:none;color:var(--text-strong);">
                 <span style="width:36px;height:36px;border-radius:11px;background:${sc.tint};color:${sc.fg};display:grid;place-items:center;flex-shrink:0;">${P.icon(sc.icon)}</span>
@@ -514,7 +514,8 @@
           <div class="portal-panel-head">
             <h2>${P.icon("play")} ${en() ? `All ${Reg.MODES.length} Modes Catalog` : `全部 ${Reg.MODES.length} 种玩法目录`}</h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <input class="lb-input" id="catSrch" type="text" value="${esc(catQuery)}" placeholder="${en() ? "Search modes..." : "搜索玩法..."}" style="padding:5px 10px;font-size:12px;width:168px;" />
+              <input class="lb-input" id="catSrch" type="text" value="${esc(catQuery)}" placeholder="${en() ? "Search modes..." : "搜索玩法..."}" style="padding:5px 10px;font-size:12px;width:152px;" />
+              <button class="btn-sec" id="catGlobalSearch" type="button" style="padding:5px 9px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;">${P.icon("search")}<span>${en() ? "Quick" : "速搜"}</span></button>
               <button class="${catFavOnly ? "btn" : "btn-sec"}" id="catFav" type="button" style="padding:5px 9px;font-size:11.5px;">★ ${favs.size}</button>
               <button class="${catShowHidden ? "btn" : "btn-sec"}" id="catHid" type="button" style="padding:5px 9px;font-size:11.5px;">👁 ${hidden.size}</button>
             </div>
@@ -558,6 +559,8 @@
           const nextIn = document.getElementById("catSrch");
           if (nextIn) { nextIn.focus(); try { nextIn.setSelectionRange(pos, pos); } catch {} }
         };
+        const gSrch = document.getElementById("catGlobalSearch");
+        if (gSrch) gSrch.onclick = () => P.openCommandPalette();
         document.getElementById("catFav").onclick = () => { catFavOnly = !catFavOnly; render(); };
         document.getElementById("catHid").onclick = () => { catShowHidden = !catShowHidden; render(); };
         main.querySelectorAll("[data-c-cat]").forEach((b) => { b.onclick = () => { catFilter = b.getAttribute("data-c-cat"); render(); }; });
