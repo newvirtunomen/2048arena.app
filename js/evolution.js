@@ -220,68 +220,45 @@
     const enUi = isEn();
     const hasContinue = Boolean(document.getElementById("homeContinueBtn") && getComputedStyle(document.getElementById("homeContinueBtn")).display !== "none");
 
+    const playHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("play") : "/play";
+    const expHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("expedition") : "/expedition";
+    const arenaHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("arena") : "/arena";
+    const exploreHref = (Portal && typeof Portal.isStaticHtmlOrigin === "function" && Portal.isStaticHtmlOrigin()) ? "explore.html" : "/explore";
+
     pane.innerHTML = `
-      <div class="minimal-home-shell">
-        <div class="minimal-hero-stage">
-          <div class="minimal-hero-copy">
-            <span class="minimal-hero-kicker">${enUi ? "BEYOND THE GRID · FREE & OPEN STRATEGY PLATFORM" : "BEYOND THE GRID · 免费无广告策略平台"}</span>
-            <h2 class="minimal-hero-heading">${enUi ? "Master the Grid. Compete Worldwide." : "纯粹数字策略 · 40 种玩法与 AI 竞技"}</h2>
-            <p class="minimal-hero-desc">${enUi ? "Play classic 2048 instantly as a guest, challenge deterministic daily seeds, or explore roguelike expeditions & neural AI." : "无需注册即可畅玩经典 2048、全球同种子竞技、肉鸽远征与神经网络 AI 实验室。"}</p>
-          </div>
-          <div class="minimal-cta-row">
-            <button class="btn minimal-cta-primary" id="evoHomePlayClassic" type="button">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-              <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
-            </button>
-            <button class="btn-sec minimal-cta-sec" id="evoHomeDailyBtn" type="button">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+      <div class="zen-home-shell">
+        <div class="zen-primary-actions">
+          <button class="btn zen-play-btn" id="evoHomePlayClassic" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
+          </button>
+          ${hasContinue ? `<button class="btn-sec zen-resume-btn" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续当前对局"}</button>` : ""}
+          <div class="zen-sub-actions">
+            <button class="btn-sec zen-sub-btn" id="evoHomeDailyBtn" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
               <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
             </button>
-            ${hasContinue ? `<button class="btn-sec minimal-cta-sec" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续对局"}</button>` : ""}
+            <a class="btn-sec zen-sub-btn minimal-portal-tile" href="${esc(playHref)}" data-portal-tile="play">
+              <span class="zen-inline-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
+              <span>${enUi ? "40 Modes" : "全部玩法"}</span>
+            </a>
           </div>
         </div>
 
-        <div class="minimal-portal-section">
-          <div class="minimal-portal-head">
-            <span>${enUi ? "Core Game Modes" : "核心游戏入口"}</span>
-            <span class="minimal-portal-count">${enUi ? "Choose a dedicated page" : "独立子页面"}</span>
-          </div>
-          <div class="minimal-portal-grid minimal-portal-grid-tiered" id="minimalPortalGrid">
-            ${(() => {
-              const primaryIds = new Set(["play", "expedition", "arena", "puzzles"]);
-              const ordered = [
-                ...subPortals.filter((sp) => primaryIds.has(sp.id)),
-                ...subPortals.filter((sp) => !primaryIds.has(sp.id)),
-              ];
-              return ordered.map((sp) => {
-                const isPrimary = primaryIds.has(sp.id);
-                const title = sp[lang] || (enUi ? sp.en : sp.zh);
-                const desc = enUi ? sp.subEn : sp.subZh;
-                const href = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl(sp.id) : `/${sp.id}`;
-                const svgIco = PORTAL_SVG_ICONS[sp.id] || PORTAL_SVG_ICONS.play;
-                if (isPrimary) {
-                  return `<a class="minimal-portal-tile is-primary-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
-                    <div class="minimal-portal-top">
-                      <span class="minimal-portal-ico-badge" aria-hidden="true">${svgIco}</span>
-                      <span class="minimal-portal-arrow" aria-hidden="true">→</span>
-                    </div>
-                    <span class="minimal-portal-copy">
-                      <strong>${esc(title)}</strong>
-                      <small>${esc(desc)}</small>
-                    </span>
-                  </a>`;
-                }
-                return `<a class="minimal-portal-tile is-compact-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
-                  <span class="minimal-portal-ico-badge" aria-hidden="true">${svgIco}</span>
-                  <span class="minimal-portal-copy">
-                    <strong>${esc(title)}</strong>
-                  </span>
-                  <span class="minimal-portal-arrow" aria-hidden="true">→</span>
-                </a>`;
-              }).join("");
-            })()}
-          </div>
-        </div>
+        <nav class="zen-dock-row" id="minimalPortalGrid" aria-label="${enUi ? "Sub-Pages" : "独立子页面"}">
+          <a class="zen-dock-item minimal-portal-tile" href="${esc(expHref)}" data-portal-tile="expedition">
+            <span class="minimal-portal-ico-badge" aria-hidden="true">${PORTAL_SVG_ICONS.expedition}</span>
+            <strong>${enUi ? "Expedition" : "肉鸽远征"}</strong>
+          </a>
+          <a class="zen-dock-item minimal-portal-tile" href="${esc(arenaHref)}" data-portal-tile="arena">
+            <span class="minimal-portal-ico-badge" aria-hidden="true">${PORTAL_SVG_ICONS.arena}</span>
+            <strong>${enUi ? "Arena" : "竞技场"}</strong>
+          </a>
+          <a class="zen-dock-item minimal-portal-tile" href="${esc(exploreHref)}" data-portal-tile="explore">
+            <span class="minimal-portal-ico-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></span>
+            <strong>${enUi ? "All Studios" : "全部专区"}</strong>
+          </a>
+        </nav>
       </div>
     `;
 

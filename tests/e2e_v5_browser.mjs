@@ -178,7 +178,7 @@ async function main() {
     assert.equal(homeUx.noDupM3, true, "Duplicate Expedition 3.0 card on Home must be merged away");
     assert.equal(homeUx.noH4Card, true, "Stacked Strategic Horizons card must not clutter minimal Home");
     assert.equal(homeUx.navHidden, true, "Duplicate Home nav bar must be hidden on minimal Home");
-    assert.equal(homeUx.portalTiles, 9, `Minimal Home should display 9 sub-portal tiles, got ${homeUx.portalTiles}`);
+    assert.equal(homeUx.portalTiles, 3, `Zen Home dock should display 3 clean doors, got ${homeUx.portalTiles}`);
     assert.equal(homeUx.modalOpen, true, "Home Settings button must open Unified Settings Modal");
     assert.equal(homeUx.defaultDpadOff, true, "On-screen D-Pad must be OFF by default");
     assert.equal(homeUx.hasLangInSettings && homeUx.hasThemeInSettings, true, "Language & Theme must be inside Unified Settings Modal");
@@ -192,7 +192,7 @@ async function main() {
       scrollY: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
       scrollX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
     }))()`);
-    assert.equal(homeMob.portalTiles, 9);
+    assert.equal(homeMob.portalTiles, 3);
     assert.equal(homeMob.navHidden, true);
     assert.equal(homeMob.scrollX, 0);
     await snap("v502_home_minimal_mobile.png");

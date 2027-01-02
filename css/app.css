@@ -8026,3 +8026,182 @@ body.minimal-home #modPaneHome {
     justify-content: center;
   }
 }
+
+/* =====================================================================
+ * PURE ZEN MINIMAL HOME — BREATHABLE WHITESPACE, 1 PRIMARY FOCUS + 3 DOORS
+ * ===================================================================== */
+body.minimal-home #homeView.active {
+  max-width: 520px;
+  margin: 0 auto;
+  justify-content: space-between !important;
+  gap: 0 !important;
+  padding-top: max(10px, env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: max(22px, env(safe-area-inset-bottom, 0px)) !important;
+}
+body.minimal-home #homeView .home-account-bar {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+}
+body.minimal-home #homeView .home-hero {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 20px 0 8px !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 18px !important;
+  margin-top: auto;
+}
+body.minimal-home #homeView .home-hero-top {
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+body.minimal-home #homeView .home-badge {
+  width: 64px !important;
+  height: 64px !important;
+  border-radius: 18px !important;
+  padding: 6px !important;
+  gap: 4px !important;
+  font-size: 16px !important;
+  box-shadow: 0 12px 28px -8px rgba(24, 24, 27, 0.28) !important;
+}
+body.minimal-home #homeView .home-title {
+  font-size: 28px !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.03em !important;
+}
+body.minimal-home #homeView .home-title .lb-mode-tag {
+  display: none !important;
+}
+body.minimal-home #homeView .home-sub {
+  font-size: 13.5px !important;
+  color: var(--text-muted) !important;
+  margin-top: 2px !important;
+}
+body.minimal-home #homeView .home-stats-row {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  padding: 11px 12px !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+}
+body.minimal-home #homeView .home-stat-pill span {
+  font-size: 10.5px !important;
+  color: var(--text-muted) !important;
+}
+body.minimal-home #homeView .home-stat-pill strong {
+  font-size: 15.5px !important;
+  font-weight: 800 !important;
+}
+
+body.minimal-home #modPaneHome {
+  flex: 0 0 auto !important;
+  margin-bottom: auto;
+  padding-top: 16px !important;
+}
+.zen-home-shell {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.zen-primary-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.zen-play-btn {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 16px !important;
+  border: none !important;
+  background: linear-gradient(135deg, #ea580c 0%, #f59e0b 100%) !important;
+  color: #ffffff !important;
+  font-size: 16.5px !important;
+  font-weight: 800 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.32) inset, 0 12px 26px -6px rgba(234, 88, 12, 0.45) !important;
+}
+.zen-play-btn:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1.5px);
+}
+.zen-resume-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  background: var(--bg-surface) !important;
+}
+.zen-sub-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.zen-sub-btn {
+  min-height: 46px;
+  border-radius: 14px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-strong) !important;
+  text-decoration: none;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  padding: 0 12px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+}
+.zen-sub-btn::before { display: none !important; }
+.zen-inline-ico {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.zen-inline-ico svg { width: 15px; height: 15px; }
+
+.zen-dock-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 6px;
+}
+.zen-dock-item {
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center;
+  padding: 14px 8px 12px !important;
+  border-radius: 16px !important;
+  gap: 8px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035) !important;
+}
+.zen-dock-item::before { display: none !important; }
+.zen-dock-item strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.minimal-portal-tile[data-portal-tile="explore"] {
+  --tile-color: #52525b;
+  --tile-tint: rgba(82, 82, 91, 0.09);
+  --tile-ring: rgba(82, 82, 91, 0.18);
+}

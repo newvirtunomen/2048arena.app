@@ -218,7 +218,7 @@ async function main() {
   fs.mkdirSync(path.join(DIST_DIR, "js"), { recursive: true });
   fs.mkdirSync(path.join(DIST_DIR, "css"), { recursive: true });
   const baseFiles = [
-    "index.html", "play.html", "expedition.html", "puzzles.html", "arena.html", "academy.html", "lab.html", "workshop.html", "profile.html", "developer.html", "mode.html", "embed.html",
+    "index.html", "play.html", "expedition.html", "puzzles.html", "arena.html", "academy.html", "lab.html", "workshop.html", "profile.html", "developer.html", "explore.html", "mode.html", "embed.html",
     "privacy.html", "terms.html", "license.html", "LICENSE", "manifest.json", "version.json", "icon.svg", "icon-192.png", "icon-512.png"
   ];
   if (flavor !== "playStore") baseFiles.push("wechat-tip.jpg");
