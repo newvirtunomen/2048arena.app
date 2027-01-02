@@ -1148,15 +1148,62 @@ body[data-exp-act="4"] .exp-chronicle-banner {
 }
 
 @media (max-width: 959px) {
+  .portal-shell {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  }
   .portal-nav {
-    padding: 5px 8px max(6px, env(safe-area-inset-bottom, 0px));
-    border-radius: 18px 18px 0 0;
-    background: var(--bg-surface);
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
+    transform: translateX(-50%) !important;
+    width: min(496px, calc(100% - 20px)) !important;
+    max-width: none !important;
+    z-index: 95 !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    padding: 6px !important;
+    border-radius: 22px !important;
+    background: rgba(16, 21, 36, 0.96) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+  .portal-nav-link {
+    position: relative;
+    flex-direction: column !important;
+    gap: 3px !important;
+    min-height: 46px !important;
+    padding: 4px 2px !important;
+    border-radius: 16px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    color: rgba(148, 163, 184, 0.92) !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .portal-nav-link .ds-icon,
+  .portal-nav-link svg {
+    width: 19px !important;
+    height: 19px !important;
   }
   .portal-nav-link.active {
-    background: rgba(234, 88, 12, 0.10) !important;
-    color: #ea580c !important;
+    background: rgba(245, 158, 11, 0.18) !important;
+    color: #fbbf24 !important;
+    font-weight: 900 !important;
     box-shadow: none !important;
+  }
+  .portal-nav-link.active::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 22px;
+    height: 3px;
+    border-radius: 999px;
+    background: #fbbf24;
   }
   .portal-panel {
     padding: 12px;

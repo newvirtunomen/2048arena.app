@@ -72,19 +72,29 @@
   ]);
 
   const PORTALS = Object.freeze([
-    { id: "home",       sub: "",           path: "/",           file: "index.html",      icon: "🏠", iconName: "home",       navPillar: false, subZh: "极简大厅与经典 2048",           subEn: "Minimal Lobby & Classic",       en: "Home",       zh: "首页",      "zh-TW": "首頁",      ja: "ホーム",     ko: "홈",       es: "Inicio" },
-    { id: "play",       sub: "play",       path: "/play",       file: "play.html",       icon: "🎮", iconName: "play",       navPillar: true,  subZh: "枢纽 · 战术 · 动态世界 · 41 玩法", subEn: "Nexus · Tactics · Worlds · 41 Modes", en: "Play",       zh: "策略模式",  "zh-TW": "策略模式",  ja: "プレイ",     ko: "플레이",   es: "Jugar" },
-    { id: "expedition", sub: "expedition", path: "/expedition", file: "expedition.html", icon: "🧭", iconName: "expedition", navPillar: false, subZh: "6 职业 · 44 遗物 · 无尽远征",    subEn: "6 Roles · 44 Relics · Endless", en: "Expedition", zh: "肉鸽远征",  "zh-TW": "肉鴿遠征",  ja: "遠征",       ko: "원정",     es: "Expedición" },
+    { id: "home",       sub: "",           path: "/",           file: "index.html",      icon: "🏠", iconName: "home",       navPillar: true,  subZh: "极简大厅与经典 2048",           subEn: "Minimal Lobby & Classic",       en: "Lobby",      zh: "大厅",      "zh-TW": "大廳",      ja: "ロビー",     ko: "로비",     es: "Inicio" },
+    { id: "play",       sub: "play",       path: "/play",       file: "play.html",       icon: "🎮", iconName: "play",       navPillar: false, subZh: "枢纽 · 战术 · 动态世界 · 41 玩法", subEn: "Nexus · Tactics · Worlds · 41 Modes", en: "Play",       zh: "策略模式",  "zh-TW": "策略模式",  ja: "プレイ",     ko: "플레이",   es: "Jugar" },
+    { id: "expedition", sub: "expedition", path: "/expedition", file: "expedition.html", icon: "🧭", iconName: "expedition", navPillar: true,  subZh: "6 职业 · 44 遗物 · 无尽远征",    subEn: "6 Roles · 44 Relics · Endless", en: "Spire",      zh: "远征",      "zh-TW": "遠征",      ja: "遠征",       ko: "원정",     es: "Expedición" },
     { id: "puzzles",    sub: "puzzles",    path: "/puzzles",    file: "puzzles.html",    icon: "🧩", iconName: "puzzles",    navPillar: false, subZh: "精确求解 · 20 题库 · 每日残局",  subEn: "Exact Solvers · 20 Endgames",   en: "Puzzles",    zh: "残局解谜",  "zh-TW": "殘局解謎",  ja: "パズル",     ko: "퍼즐",     es: "Puzles" },
-    { id: "arena",      sub: "arena",      path: "/arena",      file: "arena.html",      icon: "🏆", iconName: "arena",      navPillar: true,  subZh: "8 赛制锦标赛 · 全服排行榜",      subEn: "Tournaments · Leaderboards",    en: "Arena",      zh: "竞技场",    "zh-TW": "競技場",    ja: "アリーナ",   ko: "아레나",   es: "Arena" },
+    { id: "arena",      sub: "arena",      path: "/arena",      file: "arena.html",      icon: "🏆", iconName: "arena",      navPillar: true,  subZh: "8 赛制锦标赛 · 全服排行榜",      subEn: "Tournaments · Leaderboards",    en: "Arena",      zh: "竞技",      "zh-TW": "競技",      ja: "アリーナ",   ko: "아레나",   es: "Arena" },
     { id: "academy",    sub: "academy",    path: "/academy",    file: "academy.html",    icon: "🎓", iconName: "academy",    navPillar: false, subZh: "6 区域战役 · 12 节策略课",       subEn: "24-Stage Campaign · 12 Lessons", en: "Academy",    zh: "策略学院",  "zh-TW": "策略學院",  ja: "アカデミー", ko: "아카데미", es: "Academia" },
-    { id: "workshop",   sub: "workshop",   path: "/workshop",   file: "workshop.html",   icon: "🛠️", iconName: "workshop",   navPillar: true,  subZh: "关卡编辑 · ARL 规则 · 社区",     subEn: "Level & ARL Rule Studio",       en: "Create",     zh: "创意工坊",  "zh-TW": "創意工坊",  ja: "クリエイト", ko: "창작",     es: "Crear" },
-    { id: "lab",        sub: "lab",        path: "/lab",        file: "lab.html",        icon: "🧪", iconName: "lab",        navPillar: true,  subZh: "11 算法评测 · RL 训练 · 研究",   subEn: "11 AI Agents · RL · Research",  en: "AI Lab",     zh: "AI 实验室", "zh-TW": "AI 實驗室", ja: "AIラボ",     ko: "AI 연구소", es: "Lab IA" },
+    { id: "workshop",   sub: "workshop",   path: "/workshop",   file: "workshop.html",   icon: "🛠️", iconName: "workshop",   navPillar: false, subZh: "关卡编辑 · ARL 规则 · 社区",     subEn: "Level & ARL Rule Studio",       en: "Create",     zh: "创意工坊",  "zh-TW": "創意工坊",  ja: "クリエイト", ko: "창작",     es: "Crear" },
+    { id: "lab",        sub: "lab",        path: "/lab",        file: "lab.html",        icon: "🧪", iconName: "lab",        navPillar: false, subZh: "11 算法评测 · RL 训练 · 研究",   subEn: "11 AI Agents · RL · Research",  en: "AI Lab",     zh: "AI 实验室", "zh-TW": "AI 實驗室", ja: "AIラボ",     ko: "AI 연구소", es: "Lab IA" },
     { id: "profile",    sub: "profile",    path: "/profile",    file: "profile.html",    icon: "📈", iconName: "profile",    navPillar: false, subZh: "个人数据 · 成长里程碑 · 回放",   subEn: "Data Center · Growth · Replays", en: "Profile",    zh: "档案回放",  "zh-TW": "檔案重播",  ja: "プロフィール", ko: "프로필",  es: "Perfil" },
     { id: "developer",  sub: "developer",  path: "/developer",  file: "developer.html",  icon: "💻", iconName: "developer",  navPillar: false, subZh: "SDK · API 文档 · 模型格式 · 开源", subEn: "JS/Python SDK · API · Open Source", en: "Developer",  zh: "开发者中心", "zh-TW": "開發者中心", ja: "開発者",     ko: "개발자",   es: "Desarrollador" },
   ]);
+  const EXPLORE_PILLAR = Object.freeze({
+    id: "explore", sub: "explore", path: "/explore", file: "explore.html", icon: "⊞", iconName: "grid", navPillar: true,
+    subZh: "全部专区与工具入口", subEn: "All Studios & Modes",
+    en: "All", zh: "全部", "zh-TW": "全部", ja: "すべて", ko: "전체", es: "Todo",
+  });
   const SUB_PORTALS = Object.freeze(PORTALS.filter((p) => p.id !== "home"));
-  const NAV_PILLARS = Object.freeze(PORTALS.filter((p) => p.navPillar));
+  const NAV_PILLARS = Object.freeze([
+    PORTALS.find((p) => p.id === "home"),
+    PORTALS.find((p) => p.id === "expedition"),
+    PORTALS.find((p) => p.id === "arena"),
+    EXPLORE_PILLAR,
+  ]);
 
   const DEFAULT_PREFS = Object.freeze({
     showDpad: false,        // Swipe is default; users can opt-in to On-Screen D-Pad in Settings
@@ -868,9 +878,9 @@
     applySharedTheme();
     applyPrefs();
     const active = opts.active || "home";
-    const activePillar = (active === "academy" || active === "expedition" || active === "puzzles")
-      ? "play"
-      : (active === "create" ? "workshop" : active);
+    const activePillar = (active === "home" || active === "expedition" || active === "arena")
+      ? active
+      : "explore";
     const lang = getLang();
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
