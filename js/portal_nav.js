@@ -163,22 +163,39 @@
     } catch {}
   }
 
+  function applyLangDir(lang) {
+    if (typeof document === "undefined") return;
+    const code = (root.Game2048I18n && typeof root.Game2048I18n.normalizeLang === "function")
+      ? root.Game2048I18n.normalizeLang(lang)
+      : String(lang || "en");
+    const isRtl = code === "ar" || code === "he";
+    document.documentElement.dir = isRtl ? "rtl" : "ltr";
+    document.documentElement.lang = code === "zh" ? "zh-CN" : code;
+  }
+
   function getLang() {
     const ck = getCookie("arena_lang");
-    if (ck) return ck;
+    if (ck) { applyLangDir(ck); return ck; }
     try {
       const ls = localStorage.getItem("game2048_lang_v1");
-      if (ls) return ls;
+      if (ls) { applyLangDir(ls); return ls; }
     } catch {}
     if (root.Game2048I18n && typeof root.Game2048I18n.detectBrowserLang === "function") {
-      return root.Game2048I18n.detectBrowserLang();
+      const det = root.Game2048I18n.detectBrowserLang();
+      applyLangDir(det);
+      return det;
     }
-    return "zh";
+    applyLangDir("en");
+    return "en";
   }
 
   function setLang(lang) {
-    try { localStorage.setItem("game2048_lang_v1", lang); } catch {}
-    setSharedCookie("arena_lang", lang);
+    const code = (root.Game2048I18n && typeof root.Game2048I18n.normalizeLang === "function")
+      ? root.Game2048I18n.normalizeLang(lang)
+      : String(lang || "en");
+    try { localStorage.setItem("game2048_lang_v1", code); } catch {}
+    setSharedCookie("arena_lang", code);
+    applyLangDir(code);
   }
 
   function getTheme() {
@@ -374,9 +391,14 @@
   async function apiFetch(path, opts = {}) {
     const headers = Object.assign({}, opts.headers || {});
     try {
-      const auth = JSON.parse(localStorage.getItem("game2048_auth_v1") || "null");
-      if (auth && auth.sessionToken && !headers["X-Session-Token"]) {
-        headers["X-Session-Token"] = auth.sessionToken;
+      let tok = "";
+      try { tok = String(localStorage.getItem("game2048_session_token_v1") || "").trim(); } catch {}
+      if (!tok) {
+        const auth = JSON.parse(localStorage.getItem("game2048_auth_v1") || "null");
+        if (auth && auth.sessionToken) tok = String(auth.sessionToken).trim();
+      }
+      if (tok && !headers["X-Session-Token"]) {
+        headers["X-Session-Token"] = tok;
       }
     } catch {}
     const native = isCapacitorApp();
@@ -536,12 +558,16 @@
             <label class="portal-settings-row">
               <span>${en ? "Language" : "界面语言"}</span>
               <select id="portalLangSelect" class="theme-select" aria-label="Language" style="padding:4px 8px;font-size:12px;">
-                <option value="zh" ${lang === "zh" ? "selected" : ""}>🌐 简体中文</option>
-                <option value="zh-TW" ${lang === "zh-TW" ? "selected" : ""}>🌐 繁體中文</option>
-                <option value="en" ${lang === "en" ? "selected" : ""}>🌐 English</option>
-                <option value="ja" ${lang === "ja" ? "selected" : ""}>🌐 日本語</option>
-                <option value="ko" ${lang === "ko" ? "selected" : ""}>🌐 한국어</option>
-                <option value="es" ${lang === "es" ? "selected" : ""}>🌐 Español</option>
+                ${((root.Game2048I18n && Array.isArray(root.Game2048I18n.SUPPORTED_LANGS)) ? root.Game2048I18n.SUPPORTED_LANGS : [
+                  { code: "en", label: "English" }, { code: "zh", label: "简体中文" }, { code: "zh-TW", label: "繁體中文" },
+                  { code: "ja", label: "日本語" }, { code: "ko", label: "한국어" }, { code: "es", label: "Español" },
+                  { code: "fr", label: "Français" }, { code: "de", label: "Deutsch" }, { code: "pt", label: "Português" },
+                  { code: "pt-BR", label: "Português (Brasil)" }, { code: "ru", label: "Русский" }, { code: "ar", label: "العربية" },
+                  { code: "he", label: "עברית" }, { code: "hi", label: "हिन्दी" }, { code: "id", label: "Bahasa Indonesia" },
+                  { code: "vi", label: "Tiếng Việt" }, { code: "th", label: "ไทย" }, { code: "tr", label: "Türkçe" },
+                  { code: "it", label: "Italiano" }, { code: "nl", label: "Nederlands" }, { code: "pl", label: "Polski" },
+                  { code: "uk", label: "Українська" }, { code: "ms", label: "Bahasa Melayu" }, { code: "sv", label: "Svenska" },
+                ]).map((l) => `<option value="${esc(l.code)}" ${lang === l.code ? "selected" : ""}>${esc(l.label)}</option>`).join("")}
               </select>
             </label>
             <label class="portal-settings-row">

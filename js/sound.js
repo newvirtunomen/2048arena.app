@@ -1,5 +1,6 @@
 /* Decoupled Web Audio Synthesizer for 2048 (zero external audio files).
  * Shared between browser UI (index.html) and Node.js automated tests.
+ * Includes safe gain clamping, automatic node disconnect on end, and background suspend.
  */
 (function (root) {
   "use strict";
@@ -59,6 +60,33 @@
       this.ensure();
     }
 
+    suspend() {
+      try {
+        if (this.ctx && this.ctx.state === "running") this.ctx.suspend().catch(() => {});
+      } catch {}
+    }
+
+    _tone(ctx, wave, startFreq, endFreq, startTime, rampDur, peakGain, stopPad = 0.01) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const safeGain = Math.max(0.0015, Math.min(0.25, peakGain));
+      osc.type = wave;
+      osc.frequency.setValueAtTime(Math.max(40, startFreq), startTime);
+      if (endFreq && endFreq !== startFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startTime + Math.max(0.01, rampDur));
+      }
+      gain.gain.setValueAtTime(safeGain, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.0005, startTime + Math.max(0.015, rampDur));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => {
+        try { osc.disconnect(); } catch {}
+        try { gain.disconnect(); } catch {}
+      };
+      osc.start(startTime);
+      osc.stop(startTime + Math.max(0.02, rampDur) + stopPad);
+    }
+
     playSlide() {
       const ctx = this.ensure();
       if (!ctx) return;
@@ -66,17 +94,16 @@
       if (now - this.lastAt < 0.035) return;
       this.lastAt = now;
       const pk = SOUND_PACKS[this.pack] || SOUND_PACKS.classic;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = pk.slideWave;
-      osc.frequency.setValueAtTime(this.pack === "arcade" ? 210 : 185, now);
-      osc.frequency.exponentialRampToValueAtTime(125, now + 0.04);
-      gain.gain.setValueAtTime((this.pack === "arcade" || this.pack === "cyber" ? 0.022 : 0.035) * this.volume, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.05);
+      this._tone(
+        ctx,
+        pk.slideWave,
+        this.pack === "arcade" ? 210 : 185,
+        125,
+        now,
+        0.045,
+        (this.pack === "arcade" || this.pack === "cyber" ? 0.022 : 0.035) * this.volume,
+        0.005
+      );
     }
 
     playMerge(maxVal) {
@@ -88,17 +115,16 @@
       const pk = SOUND_PACKS[this.pack] || SOUND_PACKS.classic;
       const exp = Math.min(16, Math.max(2, Math.round(Math.log2(Math.max(2, maxVal || 2)))));
       const freq = pk.baseFreq * Math.pow(1.095, exp - 2);
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = pk.mergeWave;
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * pk.pitchMult, now + pk.dur * 0.85);
-      gain.gain.setValueAtTime((this.pack === "arcade" || this.pack === "cyber" ? 0.035 : 0.06) * this.volume, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + pk.dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + pk.dur + 0.01);
+      this._tone(
+        ctx,
+        pk.mergeWave,
+        freq,
+        freq * pk.pitchMult,
+        now,
+        pk.dur,
+        (this.pack === "arcade" || this.pack === "cyber" ? 0.035 : 0.06) * this.volume,
+        0.01
+      );
     }
 
     playCelebration(grand = false) {
@@ -110,18 +136,9 @@
         ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98]
         : [440, 554.37, 659.25, 880];
       notes.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = i % 2 === 0 ? pk.mergeWave : pk.slideWave;
         const t = now + i * (grand ? 0.055 : 0.065);
-        osc.frequency.setValueAtTime(freq, t);
         const vol = ((this.pack === "arcade" || this.pack === "cyber") ? (grand ? 0.045 : 0.032) : (grand ? 0.08 : 0.055)) * this.volume;
-        gain.gain.setValueAtTime(vol, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + (grand ? 0.38 : 0.26));
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + (grand ? 0.39 : 0.27));
+        this._tone(ctx, i % 2 === 0 ? pk.mergeWave : pk.slideWave, freq, freq, t, grand ? 0.38 : 0.26, vol, 0.01);
       });
     }
 
@@ -131,18 +148,7 @@
       const now = ctx.currentTime;
       const pk = SOUND_PACKS[this.pack] || SOUND_PACKS.classic;
       [330, 495, 660].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = pk.mergeWave;
-        const t = now + i * 0.045;
-        osc.frequency.setValueAtTime(freq, t);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.15, t + 0.14);
-        gain.gain.setValueAtTime(0.042 * this.volume, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.17);
+        this._tone(ctx, pk.mergeWave, freq, freq * 1.15, now + i * 0.045, 0.16, 0.042 * this.volume, 0.01);
       });
     }
 
@@ -151,17 +157,7 @@
       if (!ctx) return;
       const now = ctx.currentTime;
       const pk = SOUND_PACKS[this.pack] || SOUND_PACKS.classic;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = pk.slideWave;
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.exponentialRampToValueAtTime(190, now + 0.09);
-      gain.gain.setValueAtTime(0.038 * this.volume, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.11);
+      this._tone(ctx, pk.slideWave, 340, 190, now, 0.1, 0.038 * this.volume, 0.01);
     }
 
     playShield() {
@@ -170,18 +166,7 @@
       const now = ctx.currentTime;
       const pk = SOUND_PACKS[this.pack] || SOUND_PACKS.classic;
       [392.0, 493.88, 587.33, 783.99].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = i % 2 === 0 ? pk.mergeWave : "triangle";
-        const t = now + i * 0.04;
-        osc.frequency.setValueAtTime(freq, t);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.06, t + 0.24);
-        gain.gain.setValueAtTime(0.055 * this.volume, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.27);
+        this._tone(ctx, i % 2 === 0 ? pk.mergeWave : "triangle", freq, freq * 1.06, now + i * 0.04, 0.26, 0.055 * this.volume, 0.01);
       });
     }
   }

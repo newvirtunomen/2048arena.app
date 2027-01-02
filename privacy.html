@@ -33,7 +33,7 @@
     <div class="card topbar">
       <div>
         <h1>2048 Arena · 隐私政策 / Privacy Policy</h1>
-        <div class="muted">Effective Date / 生效日期：2026-12-29 · Version 3.0.0 — Mastery &amp; Competition (Build 300)</div>
+        <div class="muted">Effective Date / 生效日期：2027-01-02 · Version 6.0.0 — Beyond the Grid (Build 600)</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <a class="btn" href="#deletion">账号注销 / Account Deletion</a>
@@ -54,13 +54,14 @@
           <tr><td>可选登录身份（电子邮箱、Google 账号唯一标识 <code>sub</code> 与已验证邮箱）</td><td>仅当你主动选择「邮箱登录/注册」「邮箱验证码」或「Google 一键登录/绑定」时</td><td>用于跨设备登录验证、找回密码与多方式关联同一游戏档案；邮箱验证码仅 10 分钟有效且仅以哈希保存</td><td>仅在发送验证码时经受托邮件投递服务发出，绝不出售或用于广告</td></tr>
           <tr><td>云端对局存档、离线同步队列、异步幽灵对战与隐私/会话设置</td><td>你在存档中心上传云端、发起异步挑战、查看通知或管理活跃设备时</td><td>跨设备恢复进度、冲突对比、隐私可见性控制（公开/仅好友/私密）与远程吊销旧设备会话；随账号注销立即彻底清除</td><td>绝不出售或共享</td></tr>
           <tr><td>对局成绩、Puzzle Rush、申诉记录、自定义残局/规则词条与社区反馈</td><td>主动提交排行榜、发布工坊关卡、好友私聊、申诉复核或提交 Bug 反馈</td><td>榜单展示、确定性重放校验、赛事排名与问题排查，受声明式安全规则、内容过滤、举报审核与拉黑机制约束（沙盒模式绝不入榜）</td><td>仅公开展示你主动发布的内容；反馈与申诉仅用于审核与回复</td></tr>
-          <tr><td>匿名运行指标与前端错误日志（严格过滤 Bot 与测试流量）</td><td>在线游玩时自动记录（不含个人身份）</td><td>定位崩溃 Bug、优化性能与统计聚合留存（D1/D7/D30），服务端自动滚动清理 90 天以上旧记录</td><td>绝不用于广告追踪</td></tr>
+          <tr><td>匿名运行指标、安全审计日志与前端错误日志（含临时 IP、User-Agent，严格过滤 Bot）</td><td>在线游玩、登录限流或前端报错时自动记录</td><td>防暴力破解、定位崩溃 Bug、优化性能与模式平衡（<code>security_logs</code> / <code>auth_email_otps</code> / <code>client_errors</code> / <code>fairness_telemetry_v4</code>），服务端自动滚动清理 90 天以上旧记录</td><td>绝不用于广告追踪</td></tr>
+          <tr><td>跨子域名功能偏好 Cookie（<code>arena_lang</code>、<code>arena_theme</code>、<code>arena_prefs</code> 及 <code>HttpOnly</code> 会话 Cookie）</td><td>在 <code>*.2048arena.app</code> 各子门户间切换时</td><td>保持 24 语言、主题、无障碍与登录状态一致</td><td>仅限第一方同源子域</td></tr>
         </tbody>
       </table>
       <h2>2. 零第三方广告与权限最小化</h2>
       <ul>
         <li>本应用<strong>不集成任何广告 SDK、不收集设备 IMEI/通讯录/定位/相册/广告 ID（AD_ID）</strong>，Android 版仅声明基础网络权限（<code>android.permission.INTERNET</code>）。</li>
-        <li>本地存档、无限对局历史、远征档案、训练记录、8 维技能快照、离线变更队列、自定义 AI DNA、N-Tuple 模型权重与回放均保存在设备本地存储（<code>IndexedDB v3</code> / <code>localStorage</code>），离线完全可用；你可随时在「技能与成长 3.0」中一键关闭可选匿名遥测（Analytics Opt-Out）。</li>
+        <li>本地存档、无限对局历史、远征档案、训练记录、8 维技能快照、离线变更队列、自定义 AI DNA、N-Tuple 模型权重与回放均保存在设备本地存储（<code>IndexedDB v3</code> / <code>localStorage</code>），离线完全可用；你可随时在右上角「<strong>⚙ 设置 / Settings</strong>」中一键关闭可选匿名遥测（Analytics Opt-Out），服务端同时尊重浏览器 <code>DNT: 1</code> 信号。</li>
         <li>客户端与服务器之间的全部网络通信均通过 HTTPS（TLS）加密传输。</li>
       </ul>
     </div>
@@ -73,7 +74,8 @@
         <li><strong>Optional Account Credentials &amp; Linked Identities</strong>: A player-chosen nickname, a 4–32 character passphrase, an optional 8-char recovery code (all stored solely as salted PBKDF2-SHA256 hashes), plus — only if you choose Email Sign-In or Sign in with Google — your email address and Google account identifier (<code>sub</code>) stored strictly for authentication, password reset, and cross-device account linking, alongside revocable session tokens.</li>
         <li><strong>Optional Cloud Saves, Privacy &amp; Sessions</strong>: Manually uploaded board snapshots (scores, tile matrix, deterministic seed &amp; custom rule mutators), profile visibility preference (public/friends/private), active device labels for remote session revocation, and cross-device notifications stored strictly for account features.</li>
         <li><strong>Gameplay, Async Duels, Appeals, UGC &amp; Feedback</strong>: Voluntary leaderboard &amp; Puzzle Rush scores, async same-seed ghost milestones (non-spoiling), competitive replay appeals, custom declarative Workshop puzzles/rules (zero untrusted code), avatars (&le;64 KB), friend lists, direct messages, and voluntary bug tickets.</li>
-        <li><strong>Diagnostics &amp; Privacy-Safe Telemetry</strong>: Pseudonymous session metrics (excluding AI bots and dev accounts) and client JS error logs used strictly to fix bugs and measure aggregate stability; automatically pruned after 90 days.</li>
+        <li><strong>Security, Diagnostics &amp; Privacy-Safe Telemetry</strong>: Server security &amp; OTP rate-limit logs (transient IP address in <code>security_logs</code> / <code>auth_email_otps</code>), client JS error logs (including browser User-Agent in <code>client_errors</code>), and pseudonymous gameplay balance metrics (<code>fairness_telemetry_v4</code>, excluding AI bots and respecting both in-app Analytics Opt-Out in <em>⚙ Settings</em> and <code>DNT: 1</code>); automatically pruned after 90 days.</li>
+        <li><strong>First-Party Functional Cookies</strong>: First-party cookies across <code>*.2048arena.app</code> strictly for language (<code>arena_lang</code>), visual theme (<code>arena_theme</code>), accessibility preferences (<code>arena_prefs</code>), and <code>HttpOnly</code> authenticated sessions (<code>arena_session</code>).</li>
       </ul>
       <h2>2. No Ads, No Data Selling, Minimal Permissions</h2>
       <ul>
@@ -83,7 +85,7 @@
       </ul>
       <h2>3. Data Export &amp; UGC Safety</h2>
       <ul>
-        <li><strong>Export Your Data</strong>: Signed-in players can export their full cloud account archive (JSON, including cloud saves) at any time from <em>Me &rarr; Account &amp; Security</em>.</li>
+        <li><strong>Export Your Data</strong>: Signed-in players can export their full cloud account archive (JSON, including cloud saves) at any time from the <em>Topbar Account Button &rarr; Account &amp; Security &rarr; Export Cloud Data (JSON)</em>.</li>
         <li><strong>Report, Block &amp; Unblock</strong>: Players can report abusive UGC (Workshop puzzles, direct messages, player profiles) and block/unblock other users directly inside the app.</li>
       </ul>
       <h2>4. Children's Privacy</h2>
@@ -94,12 +96,12 @@
       <h2>III. 账号与云端数据永久注销指引 / Account &amp; Data Deletion</h2>
       <p><strong>2048 Arena</strong>（开发者：VirtuNom）提供即时自助注销与邮件人工核验注销两种方式，符合 Google Play 账号删除政策：</p>
       <ol>
-        <li><strong>应用内 / 网页端即时注销（推荐，立即生效）</strong>：打开 2048 Arena（Android App 或 <a href="https://2048arena.app/">https://2048arena.app/</a>）&rarr; 进入底栏「<strong>我的 / Me</strong>」&rarr; 点击「<strong>账号与同步 / Account &amp; Security</strong>」&rarr; 在危险操作区点击「<strong>永久注销账号 / Permanently Delete Account</strong>」&rarr; 输入口令与 <code>DELETE</code> 确认。</li>
+        <li><strong>应用内 / 网页端即时注销（推荐，立即生效）</strong>：打开 2048 Arena（Android App 或 <a href="https://2048arena.app/">https://2048arena.app/</a>）&rarr; 点击顶部导航栏右上角「<strong>账号按钮 / Account</strong>」&rarr; 打开「<strong>账号与同步 / Account &amp; Security</strong>」&rarr; 在危险操作区点击「<strong>永久注销账号 / Permanently Delete Account</strong>」&rarr; 输入口令与 <code>DELETE</code> 确认。</li>
         <li><strong>邮件申请注销（如已卸载应用或忘记口令）</strong>：发送邮件至 <strong>support@newvirtunom.com</strong>，主题注明 <code>2048 Arena Account Deletion</code> 并附上你的游戏昵称，我们将在 <strong>7 个工作日内</strong>完成核验并彻底删除。</li>
       </ol>
       <h2>删除范围与保留说明 / What Data Is Deleted</h2>
       <ul>
-        <li><strong>立即且不可逆永久删除的数据</strong>：云端账号档案（昵称、PBKDF2 口令哈希、恢复码、自定义头像、隐私偏好与统计）、所有已绑定的邮箱与 Google 登录身份映射（<code>auth_identities</code>）、所有活跃设备会话令牌（<code>auth_sessions</code>）、全部云端存档（<code>cloud_saves</code>）、站内通知（<code>notifications</code>）、排行榜个人记录、好友列表、拉黑名单与私聊消息记录。</li>
+        <li><strong>立即且不可逆永久删除的数据</strong>：云端账号档案（昵称、PBKDF2 口令哈希、恢复码、自定义头像、隐私偏好与统计）、所有已绑定的邮箱与 Google 登录身份映射（<code>auth_identities</code>）及关联邮箱验证码（<code>auth_email_otps</code>）、所有活跃设备会话令牌（<code>auth_sessions</code>）、全部云端存档（<code>cloud_saves</code>）、站内通知（<code>notifications</code>）、排行榜/世界纪录/赛事报名/异步与战术对局记录（<code>mode_leaderboards</code>、<code>world_records</code>、<code>tournament_registrations</code>、<code>async_challenges</code>、<code>tactics_matches_v4</code>、<code>verified_replays</code>）、工坊与社区作品（<code>workshop_levels</code>、<code>community_items</code>、<code>ai_experiments</code>）、好友列表、拉黑名单与私聊消息记录。</li>
         <li><strong>无需删除或自动滚动清理的数据</strong>：保存在你设备本地浏览器/App 中的 <code>IndexedDB</code> 与 <code>localStorage</code> 存档、回放与 AI 模型可直接在本地清除或卸载 App 移除；不含个人身份的匿名性能/崩溃日志在 90 天后自动滚动清除。</li>
       </ul>
     </div>

@@ -226,10 +226,16 @@ async function main() {
     const src = path.join(APP_DIR, f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(DIST_DIR, f));
   }
+  const sanitizePlayStoreText = (txt) => txt
+    .replace(/https?:\/\/(?:www\.)?paypal\.me\/[^\s"'<>)]*/gi, "")
+    .replace(/https?:\/\/(?:www\.)?ko-fi\.com\/[^\s"'<>)]*/gi, "")
+    .replace(/paypal\.me/gi, "support")
+    .replace(/ko-fi\.com/gi, "support");
+
   if (flavor === "playStore") {
     const idxDist = path.join(DIST_DIR, "index.html");
     const rawIdx = fs.readFileSync(idxDist, "utf8");
-    const sanitized = stripPlayStoreRestrictedMarkup(rawIdx);
+    const sanitized = sanitizePlayStoreText(stripPlayStoreRestrictedMarkup(rawIdx));
     fs.writeFileSync(idxDist, sanitized, "utf8");
   }
   if (fs.existsSync(path.join(APP_DIR, "css"))) {
@@ -239,7 +245,27 @@ async function main() {
   }
   for (const f of fs.readdirSync(path.join(APP_DIR, "js"))) {
     if (f.endsWith(".js")) {
-      fs.copyFileSync(path.join(APP_DIR, "js", f), path.join(DIST_DIR, "js", f));
+      const srcPath = path.join(APP_DIR, "js", f);
+      const dstPath = path.join(DIST_DIR, "js", f);
+      if (flavor === "playStore" && f === "i18n.js") {
+        fs.writeFileSync(dstPath, sanitizePlayStoreText(fs.readFileSync(srcPath, "utf8")), "utf8");
+      } else {
+        fs.copyFileSync(srcPath, dstPath);
+      }
+    }
+  }
+  if (fs.existsSync(path.join(APP_DIR, "js", "locales"))) {
+    fs.mkdirSync(path.join(DIST_DIR, "js", "locales"), { recursive: true });
+    for (const f of fs.readdirSync(path.join(APP_DIR, "js", "locales"))) {
+      if (f.endsWith(".json")) {
+        const srcPath = path.join(APP_DIR, "js", "locales", f);
+        const dstPath = path.join(DIST_DIR, "js", "locales", f);
+        if (flavor === "playStore") {
+          fs.writeFileSync(dstPath, sanitizePlayStoreText(fs.readFileSync(srcPath, "utf8")), "utf8");
+        } else {
+          fs.copyFileSync(srcPath, dstPath);
+        }
+      }
     }
   }
   if (fs.existsSync(path.join(APP_DIR, "wasm"))) {

@@ -485,9 +485,13 @@ console.log("[PASS] 8. PWA, SEO, Accessibility & Secret-Leak static checks");
   assert.ok(html.includes('isItemAction: true') && html.includes('!prev.isItemAction') && html.includes('if (!hasAnyMoves()) checkPostMoveLockout(false);') && html.includes('const itemHotkeyMap') && html.includes('function checkPersonalBestBreakthrough(') && html.includes('合块率') && html.includes('data-i18n="sc_items"') && html.includes('isExtraUndo: true') && html.includes('id: "pz_blackhole_sweep"') && html.includes('id: "pz_wildcard_finale"') && html.includes('function renderMiniSaveThumbHtml(') && html.includes('function formatSaveTimeLabel(') && html.includes('id="wsSearchInput"') && html.includes('const canWild =') && html.includes('const cloneMode = rm.mode === "fibonacci"'), "v13.2-v13.4 feature & bug-fix guards must exist");
   const puzzleIds = [...html.matchAll(/id:\s*"pz_([^"]+)"/g)].map(m => m[1]);
   assert.ok(puzzleIds.length >= 8, `Expected 8+ official endgame puzzles, got ${puzzleIds.length}`);
-  // v13.5 6-Language Full Internationalization + Capacitor Android Native App Bridge guards
+  // 24-Language Internationalization (6 inline base + 18 lazy offline packs) + Capacitor Android Native App Bridge guards
   const expectedLangs = ["zh", "zh-TW", "en", "ja", "ko", "es"];
-  assert.deepEqual(i18nMod.SUPPORTED_LANGS.map(x => x.code), expectedLangs, "v13.5 SUPPORTED_LANGS must list all 6 languages");
+  const actualLangCodes = i18nMod.SUPPORTED_LANGS.map(x => x.code);
+  assert.equal(actualLangCodes.length, 24, "SUPPORTED_LANGS must list all 24 languages");
+  for (const lg of expectedLangs) {
+    assert.ok(actualLangCodes.includes(lg), `SUPPORTED_LANGS missing base language: ${lg}`);
+  }
   const baseKeys = Object.keys(i18nMod.I18N_MAP.en);
   assert.ok(baseKeys.length >= 472, "v13.9 i18n dictionary must have 472+ keys");
   for (const lg of expectedLangs) {

@@ -1,27 +1,70 @@
-/* 2048 Arena v2.0.0 — Offline Mutation Queue & Cloud Save Conflict Comparator (Sec 12 & 16)
- * - Persists offline mutations in IndexedDB `offline_queue` store (with Idempotency-Key)
+/* 2048 Arena — Offline Mutation Queue & Cloud Save Conflict Comparator
+ * - Persists offline mutations in IndexedDB `offline_queue` store (with Idempotency-Key & accountKey)
  * - Safely flushes queued saves/challenges/campaign updates when connectivity resumes
+ * - Preserves queue on HTTP 401/403 (authRequired: true) instead of discarding user data
+ * - Single-flight mutex, exponential backoff, Retry-After support & account isolation
  * - Provides visual side-by-side Local vs Cloud conflict comparison (Keep Local / Use Cloud / Keep Both)
  */
 (function (root) {
   "use strict";
 
+  const ACCOUNT_KEY_STORAGE = "game2048_offline_account_v1";
+  const DEFAULT_MAX_ATTEMPTS = 8;
+  let _activeAccount = "";
+  let _flushingPromise = null;
+
   function store() { return root.Game2048Storage || null; }
 
+  function normAccountKey(k) {
+    return String(k || "").trim().toLowerCase().slice(0, 48);
+  }
+
+  function getActiveAccount() {
+    if (_activeAccount) return _activeAccount;
+    try {
+      const saved = root.localStorage && root.localStorage.getItem(ACCOUNT_KEY_STORAGE);
+      if (saved) {
+        _activeAccount = normAccountKey(saved);
+        return _activeAccount;
+      }
+    } catch {}
+    return "";
+  }
+
+  function setActiveAccount(accountKey) {
+    _activeAccount = normAccountKey(accountKey);
+    try {
+      if (root.localStorage) {
+        if (_activeAccount) root.localStorage.setItem(ACCOUNT_KEY_STORAGE, _activeAccount);
+        else root.localStorage.removeItem(ACCOUNT_KEY_STORAGE);
+      }
+    } catch {}
+    return _activeAccount;
+  }
+
   function makeIdemKey(prefix = "mut") {
+    try {
+      if (root.crypto && typeof root.crypto.randomUUID === "function") {
+        return `${prefix}_${root.crypto.randomUUID()}`;
+      }
+    } catch {}
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
   }
 
   async function enqueueMutation(endpoint, body, opts = {}) {
     const st = store();
+    const acct = normAccountKey(opts.accountKey != null ? opts.accountKey : getActiveAccount());
     const rec = {
       id: makeIdemKey("oq"),
       endpoint: String(endpoint || ""),
       method: String(opts.method || "POST"),
       body: body || {},
+      accountKey: acct,
       idempotencyKey: String(opts.idempotencyKey || makeIdemKey("idem")),
       createdAt: Date.now(),
+      nextRetryAt: 0,
       attempts: 0,
+      status: "pending",
       lastError: "",
       kind: String(opts.kind || "sync"),
     };
@@ -32,11 +75,17 @@
     return rec;
   }
 
-  async function listQueue() {
+  async function listQueue(accountKey) {
     const st = store();
     if (!st || typeof st.idbGetAll !== "function") return [];
     const all = await st.idbGetAll("offline_queue");
-    return all.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    const filterAcct = accountKey !== undefined ? normAccountKey(accountKey) : null;
+    return all
+      .filter((item) => {
+        if (filterAcct === null) return true;
+        return normAccountKey(item.accountKey) === filterAcct;
+      })
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   }
 
   async function removeQueueItem(id) {
@@ -44,47 +93,118 @@
     if (st && typeof st.idbDelete === "function") await st.idbDelete("offline_queue", id);
   }
 
-  async function flushQueue(fetchFn) {
-    if (typeof fetchFn !== "function") return { flushed: 0, failed: 0, remaining: 0 };
-    const items = await listQueue();
-    let flushed = 0, failed = 0, conflicts = 0;
+  async function clearQueue(accountKey) {
+    const items = await listQueue(accountKey);
     for (const item of items) {
+      await removeQueueItem(item.id);
+    }
+    return items.length;
+  }
+
+  function parseRetryAfterMs(res) {
+    try {
+      const hdr = res && res.headers && (typeof res.headers.get === "function"
+        ? res.headers.get("Retry-After")
+        : (res.headers["Retry-After"] || res.headers["retry-after"]));
+      if (!hdr) return 0;
+      const secs = Number(hdr);
+      if (Number.isFinite(secs) && secs > 0) return Math.min(secs * 1000, 300000);
+      const dateMs = Date.parse(String(hdr));
+      if (Number.isFinite(dateMs) && dateMs > Date.now()) return Math.min(dateMs - Date.now(), 300000);
+    } catch {}
+    return 0;
+  }
+
+  async function _runFlush(fetchFn, opts = {}) {
+    if (typeof fetchFn !== "function") {
+      return { flushed: 0, failed: 0, conflicts: 0, authRequired: false, skipped: 0, remaining: 0 };
+    }
+    const maxAttempts = Math.max(1, Number(opts.maxAttempts || DEFAULT_MAX_ATTEMPTS));
+    const now = Number(opts.now || Date.now());
+    const activeAcct = opts.accountKey !== undefined ? normAccountKey(opts.accountKey) : getActiveAccount();
+    const items = await listQueue();
+    let flushed = 0, failed = 0, conflicts = 0, skipped = 0, authRequired = false;
+
+    for (const item of items) {
+      const itemAcct = normAccountKey(item.accountKey);
+      // Account isolation: never replay Account A's mutations while Account B is active
+      if (activeAcct && itemAcct && itemAcct !== activeAcct) {
+        skipped++;
+        continue;
+      }
+      if (item.status === "conflict" || item.status === "dead_letter") {
+        skipped++;
+        continue;
+      }
+      if (!opts.ignoreBackoff && item.nextRetryAt && item.nextRetryAt > now) {
+        skipped++;
+        continue;
+      }
+
       try {
+        const baseHeaders = {
+          "Content-Type": "application/json",
+          "Idempotency-Key": item.idempotencyKey,
+        };
         const authHdrs = (root.ArenaBridge && typeof root.ArenaBridge.getAuthHeaders === "function")
-          ? root.ArenaBridge.getAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": item.idempotencyKey })
-          : { "Content-Type": "application/json", "Idempotency-Key": item.idempotencyKey };
+          ? root.ArenaBridge.getAuthHeaders(baseHeaders)
+          : baseHeaders;
         const res = await fetchFn(item.endpoint, {
           method: item.method || "POST",
           headers: authHdrs,
           body: JSON.stringify(item.body || {}),
         });
+
         if (res && res.status >= 200 && res.status < 300) {
           await removeQueueItem(item.id);
           flushed++;
+        } else if (res && (res.status === 401 || res.status === 403)) {
+          // CRITICAL: Never delete queued user mutations on expired/missing auth!
+          // Pause queue so user can sign in again and flush safely.
+          authRequired = true;
+          item.status = "auth_required";
+          item.lastError = `HTTP ${res.status} Auth Required — sign in to sync`;
+          if (store()) await store().idbPut("offline_queue", item);
+          break;
         } else if (res && res.status === 409) {
           conflicts++;
+          item.status = "conflict";
           item.attempts = (item.attempts || 0) + 1;
           item.lastError = "HTTP 409 Conflict — requires user resolution";
           if (store()) await store().idbPut("offline_queue", item);
-        } else if (res && res.status >= 400 && res.status < 500 && res.status !== 429) {
-          // Permanent client validation rejection — drop cleanly so queue never deadlocks
+        } else if (res && res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 408) {
+          // Permanent client validation rejection (400/404/422) — drop cleanly so queue never deadlocks
           await removeQueueItem(item.id);
           failed++;
         } else {
           item.attempts = (item.attempts || 0) + 1;
+          const retryMs = parseRetryAfterMs(res) || Math.min(300000, 1000 * Math.pow(2, Math.min(item.attempts, 8)));
+          item.nextRetryAt = now + retryMs;
+          item.status = item.attempts >= maxAttempts ? "dead_letter" : "pending";
           item.lastError = `HTTP ${res ? res.status : 0}`;
           if (store()) await store().idbPut("offline_queue", item);
           failed++;
         }
       } catch (err) {
         item.attempts = (item.attempts || 0) + 1;
+        const retryMs = Math.min(300000, 1000 * Math.pow(2, Math.min(item.attempts, 8)));
+        item.nextRetryAt = now + retryMs;
+        item.status = item.attempts >= maxAttempts ? "dead_letter" : "pending";
         item.lastError = String(err && err.message ? err.message : err);
         if (store()) await store().idbPut("offline_queue", item);
         failed++;
       }
     }
     const rem = (await listQueue()).length;
-    return { flushed, failed, conflicts, remaining: rem };
+    return { flushed, failed, conflicts, authRequired, skipped, remaining: rem };
+  }
+
+  async function flushQueue(fetchFn, opts = {}) {
+    if (_flushingPromise) return _flushingPromise;
+    _flushingPromise = _runFlush(fetchFn, opts).finally(() => {
+      _flushingPromise = null;
+    });
+    return _flushingPromise;
   }
 
   /**
@@ -127,7 +247,7 @@
     const miniBoard = (mat) => {
       if (!Array.isArray(mat) || !mat.length) return `<div style="font-size:11px;color:var(--text-muted);">--</div>`;
       const n = mat.length;
-      return `<div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:3px;padding:4px;border-radius:8px;background:var(--board-bg);">
+      return `<div dir="ltr" style="display:grid;grid-template-columns:repeat(${n},1fr);gap:3px;padding:4px;border-radius:8px;background:var(--board-bg);">
         ${mat.flat().map((v) => `<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:10px;font-weight:800;background:${v ? "var(--bg-surface)" : "rgba(255,255,255,0.22)"};color:var(--text-strong);">${v > 0 ? v : ""}</div>`).join("")}
       </div>`;
     };
@@ -145,9 +265,12 @@
   }
 
   const api = {
+    getActiveAccount,
+    setActiveAccount,
     enqueueMutation,
     listQueue,
     removeQueueItem,
+    clearQueue,
     flushQueue,
     compareSnapshots,
     renderConflictModalHtml,

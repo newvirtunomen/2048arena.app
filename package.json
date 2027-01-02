@@ -9,7 +9,8 @@
   },
   "description": "2048 Arena — Beyond 2048. Play, Compete, Create, Research.",
   "scripts": {
-    "test": "node scripts/sync_version.mjs --check && node tests/test_engine.mjs && node tests/test_v4_phases.mjs && node tests/test_engine_v5.mjs && python tests/test_sdk_parity.py && python tests/test_security_v5.py && python tests/test_server_api.py",
+    "test": "node scripts/sync_version.mjs --check && node tests/test_engine.mjs && node tests/test_v4_phases.mjs && node tests/test_engine_v5.mjs && node tests/test_v6_beyond_grid.mjs && node tests/test_offline_sync.mjs && node tests/test_i18n_24.mjs && python tests/test_sdk_parity.py && python tests/test_security_v5.py && python tests/test_security_v6.py && python tests/test_server_api.py",
+    "test:e2e": "node tests/e2e_v5_browser.mjs",
     "prepare:web": "node scripts/build_android_assets.mjs",
     "cap:sync": "node scripts/build_android_assets.mjs && npx cap sync android",
     "android:build": "python scripts/build_apk.py --flavor direct",

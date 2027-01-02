@@ -22,7 +22,20 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_DIR = path.resolve(__dirname, "..");
 const OUT_DIR = path.join(APP_DIR, "store_assets");
-const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+function resolveChrome() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  for (const c of [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ]) {
+    if (fs.existsSync(c)) return c;
+  }
+  return process.platform === "win32" ? "chrome.exe" : "google-chrome";
+}
+const CHROME = resolveChrome();
 const PORT = 18261;
 const CDP_PORT = 19251;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -113,12 +126,12 @@ const FEATURE_HTML = `<!DOCTYPE html>
       <div class="logo"><span>2</span><span>0</span><span>4</span><span>8</span></div>
       <div><h1>2048 Arena</h1></div>
     </div>
-    <p class="sub">18 Creative Modes · Seed Studio &amp; Custom Spawn Sequences · 24 Roguelike Relics · 1v1 Elo &amp; AI Lab</p>
+    <p class="sub">40 Dedicated Modes · Rule-Aware AI Lab · 44 Expedition Relics · Deterministic Seeds &amp; Ranked Arena</p>
     <div class="pills">
       <span class="pill">100% Free · Zero Ads</span>
       <span class="pill">Deterministic Seeds</span>
       <span class="pill">Offline Ready</span>
-      <span class="pill">6 Languages</span>
+      <span class="pill">24 Languages · RTL</span>
     </div>
   </div>
   <div class="board">

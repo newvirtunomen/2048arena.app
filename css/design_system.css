@@ -303,6 +303,47 @@ textarea:focus-visible,
   }
 }
 
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* ============================================================
+   RTL (Arabic / Hebrew) Layout & Strict LTR Game Board Isolation
+   ============================================================ */
+html[dir="rtl"] body {
+  direction: rtl;
+  text-align: start;
+}
+
+/* Never mirror 2048 boards, swipe coordinates, D-pads, tile digits or seeds in RTL */
+html[dir="rtl"] .board,
+html[dir="rtl"] #board,
+html[dir="rtl"] .h4-grid,
+html[dir="rtl"] .h4-board-wrap,
+html[dir="rtl"] .h4-dpad,
+html[dir="rtl"] .tile,
+html[dir="rtl"] .h4-cell,
+html[dir="rtl"] code,
+html[dir="rtl"] pre,
+html[dir="rtl"] .mono,
+html[dir="rtl"] [data-ltr="true"] {
+  direction: ltr !important;
+  unicode-bidi: isolate;
+}
+
+html[dir="rtl"] .ds-cmd-item {
+  text-align: right;
+}
+
+html[dir="rtl"] .skip-link:focus {
+  left: auto;
+  right: 12px;
+}
+
 /* Unified Design System Utility Components */
 .ds-badge {
   display: inline-flex;

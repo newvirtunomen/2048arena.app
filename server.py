@@ -2037,6 +2037,14 @@ class GameHandler(SimpleHTTPRequestHandler):
                 cc = "public, max-age=31536000, immutable" if "v=" in parsed.query else "no-cache"
                 self.send_gzip_static(css_path, "text/css; charset=utf-8", cc, head_only=head_only)
                 return True
+        if parsed.path.startswith("/js/locales/") and parsed.path.endswith(".json"):
+            loc_name = os.path.basename(parsed.path)
+            if re.match(r"^[a-z]{2}(?:-[A-Z]{2})?\.json$", loc_name):
+                loc_path = os.path.join(BASE_DIR, "js", "locales", loc_name)
+                if os.path.isfile(loc_path) and parsed.path == f"/js/locales/{loc_name}":
+                    cc = "public, max-age=31536000, immutable" if "v=" in parsed.query else "public, max-age=3600"
+                    self.send_gzip_static(loc_path, "application/json; charset=utf-8", cc, head_only=head_only)
+                    return True
         if parsed.path.startswith("/js/") and parsed.path.endswith(".js"):
             js_name = os.path.basename(parsed.path)
             js_path = os.path.join(BASE_DIR, "js", js_name)

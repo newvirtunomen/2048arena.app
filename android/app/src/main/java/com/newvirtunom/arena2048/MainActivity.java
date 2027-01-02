@@ -30,13 +30,26 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+    private static final String ALLOWED_GOOGLE_CLIENT_ID =
+        "521499278184-p3elqp2moaekn5qvcpuqtr9k5dt6hmfd.apps.googleusercontent.com";
+
     private long lastBackExitMs = 0L;
     private final ExecutorService authExecutor = Executors.newSingleThreadExecutor();
+
+    private boolean isTrustedAppOrigin(WebView webView) {
+        if (webView == null) return false;
+        String url = webView.getUrl();
+        if (url == null) return false;
+        return url.equals("https://localhost")
+            || url.startsWith("https://localhost/")
+            || url.startsWith("capacitor://localhost/")
+            || url.equals("capacitor://localhost");
+    }
 
     private void deliverNativeGoogleResult(String callbackId, String idToken, String errMsg) {
         runOnUiThread(() -> {
             WebView webView = getBridge() != null ? getBridge().getWebView() : null;
-            if (webView == null) return;
+            if (webView == null || !isTrustedAppOrigin(webView)) return;
             String js = "window.__onNativeGoogleAuthResult && window.__onNativeGoogleAuthResult("
                 + JSONObject.quote(callbackId == null ? "" : callbackId) + ","
                 + (idToken != null ? JSONObject.quote(idToken) : "null") + ","
@@ -52,8 +65,15 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public boolean isPlayStoreBuild() {
+            return BuildConfig.IS_PLAY_STORE;
+        }
+
+        @JavascriptInterface
         public void setSystemBarStyle(String bgHex, boolean isLight) {
             runOnUiThread(() -> {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView == null || !isTrustedAppOrigin(webView)) return;
                 try {
                     int color = Color.parseColor(bgHex != null && bgHex.startsWith("#") ? bgHex : "#181614");
                     View contentView = findViewById(android.R.id.content);
@@ -70,15 +90,20 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void signInWithGoogle(String serverClientId, String callbackId) {
-            if (serverClientId == null || serverClientId.trim().isEmpty()) {
-                deliverNativeGoogleResult(callbackId, null, "Missing Google Web Client ID");
+            String trimmedId = serverClientId == null ? "" : serverClientId.trim();
+            if (!ALLOWED_GOOGLE_CLIENT_ID.equals(trimmedId)) {
+                deliverNativeGoogleResult(callbackId, null, "Untrusted Google Web Client ID");
                 return;
             }
             runOnUiThread(() -> {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView == null || !isTrustedAppOrigin(webView)) {
+                    return;
+                }
                 try {
                     GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
                         .setFilterByAuthorizedAccounts(false)
-                        .setServerClientId(serverClientId.trim())
+                        .setServerClientId(ALLOWED_GOOGLE_CLIENT_ID)
                         .setAutoSelectEnabled(false)
                         .build();
                     GetCredentialRequest request = new GetCredentialRequest.Builder()
@@ -148,7 +173,7 @@ public class MainActivity extends BridgeActivity {
             insetsCtrl.setAppearanceLightNavigationBars(true);
         }
 
-        // Harden embedded WebView & lock predictable 1:1 CSS viewport scaling across Android display/font sizes
+        // Harden embedded WebView & respect Android accessibility font scaling (clamped 90%-135%)
         if (getBridge() != null && getBridge().getWebView() != null) {
             WebView wv = getBridge().getWebView();
             WebSettings settings = wv.getSettings();
@@ -156,8 +181,12 @@ public class MainActivity extends BridgeActivity {
             settings.setDatabaseEnabled(true);
             settings.setUseWideViewPort(true);
             settings.setLoadWithOverviewMode(true);
-            settings.setTextZoom(100);
+            float sysScale = getResources().getConfiguration().fontScale;
+            int clampedZoom = Math.max(90, Math.min(135, Math.round(sysScale * 100f)));
+            settings.setTextZoom(clampedZoom);
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            settings.setAllowFileAccess(false);
+            settings.setAllowContentAccess(false);
             settings.setAllowFileAccessFromFileURLs(false);
             settings.setAllowUniversalAccessFromFileURLs(false);
             settings.setBuiltInZoomControls(true);

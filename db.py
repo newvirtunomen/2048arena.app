@@ -4816,30 +4816,65 @@ class GameDatabase:
             ("workshop_subscriptions_v3", "user_key"),
             ("workshop_reviews", "user_key"),
             ("workshop_bookmarks", "user_key"),
+            ("clubs", "owner_key"),
             ("club_members", "user_key"),
             ("club_applications", "user_key"),
             ("user_follows", "follower_key"),
             ("user_follows", "target_key"),
             ("appeals", "user_key"),
             ("verified_replays", "user_key"),
+            ("anomaly_audits", "user_key"),
             ("puzzle_rush_scores", "player_key"),
             ("nexus_runs_v4", "user_key"),
+            ("tactics_matches_v4", "p1_key"),
+            ("tactics_matches_v4", "p2_key"),
+            ("async_challenges", "challenger_key"),
+            ("async_challenges", "opponent_key"),
+            ("community_items", "author_key"),
+            ("world_records", "player_key"),
+            ("mode_leaderboards", "player_key"),
+            ("seed_leaderboard", "player_key"),
+            ("migrated_leaderboard_entries", "player_key"),
             ("puzzle_foundry_v4", "author_key"),
             ("arl_rules_v4", "author_key"),
             ("ai_models_v4", "owner_key"),
             ("tournaments_v4", "creator_key"),
-            ("tournament_registrations", "user_key"),
+            ("tournament_registrations", "player_key"),
             ("migrated_profiles", "user_key"),
             ("match_tokens", "user_key"),
         ]
+        case_insensitive_cols = [
+            ("workshop_levels", "author"),
+            ("mode_leaderboards", "player_name"),
+            ("seed_leaderboard", "player_name"),
+            ("tournament_entries", "player_name"),
+            ("migrated_leaderboard_entries", "player_name"),
+            ("world_records", "player_name"),
+            ("anomaly_audits", "user_name"),
+            ("ai_experiments", "author"),
+            ("club_announcements", "author_name"),
+            ("series_matches", "player_a"),
+            ("series_matches", "player_b"),
+            ("ugc_reports", "reporter"),
+            ("ugc_reports", "target_author"),
+            ("issue_inbox", "reporter"),
+        ]
         with DB_LOCK:
             with self._connect() as conn:
+                # Delete OTP rows tied to any email linked to this account before identities are purged
+                try:
+                    conn.execute(
+                        "DELETE FROM auth_email_otps WHERE LOWER(email) IN (SELECT LOWER(email) FROM auth_identities WHERE user_key=? AND email!='')",
+                        (uk,),
+                    )
+                except sqlite3.OperationalError:
+                    pass
                 for tbl, col in tables_cols:
                     try:
                         conn.execute(f"DELETE FROM {tbl} WHERE {col}=?", (uk,))
                     except sqlite3.OperationalError:
                         pass
-                for tbl, col in (("workshop_levels", "author"), ("mode_leaderboards", "player_name"), ("seed_leaderboard", "player_name"), ("tournament_entries", "player_name"), ("migrated_leaderboard_entries", "player_name")):
+                for tbl, col in case_insensitive_cols:
                     try:
                         conn.execute(f"DELETE FROM {tbl} WHERE LOWER({col})=?", (uk,))
                     except sqlite3.OperationalError:
