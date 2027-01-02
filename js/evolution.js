@@ -234,80 +234,171 @@
       {
         id: "normal",
         art: "/assets/art/hero_banner.jpg",
-        badge: enUi ? "CLASSIC ARENA · 4×4" : "经典大厅 · 4×4",
+        badge: enUi ? "CLASSIC · 4×4" : "经典大师 · 4×4",
+        chip: enUi ? "ENDLESS RANKED" : "无尽排位",
         title: enUi ? "Classic 2048" : "经典 2048",
         sub: enUi ? "Pure strategy · Endless merges · Global rank" : "纯粹合并 · 无限高分 · 冲击全服榜单",
+        meta: enUi ? ["4×4 Grid", "Ranked", "AI Coach"] : ["4×4 标准盘", "全服排位", "AI 复盘"],
         cta: T("evo_btn_play_classic", enUi ? "PLAY CLASSIC" : "开始经典 2048"),
         accent: "#f59e0b",
+        glow: "rgba(245, 158, 11, 0.30)",
+        ctaTop: "#fbbf24",
+        ctaMid: "#f59e0b",
+        ctaBot: "#ea580c",
+        ctaEdge: "#b45309",
+        ctaBorder: "#fde047",
+        hasBoardPreview: true,
         action: () => launchModeById("normal"),
       },
       {
         id: "daily",
         art: "/assets/art/arena_banner.jpg",
-        badge: enUi ? `DAILY SEED · ${todayTag}` : `今日同种子 · ${todayTag}`,
+        badge: enUi ? `DAILY · ${todayTag}` : `今日同种子 · ${todayTag}`,
+        chip: enUi ? "24H LIVE" : "限时冲榜",
         title: enUi ? "Daily Challenge" : "每日同种子挑战",
         sub: enUi ? "Same tile sequence worldwide · 1 fair leaderboard" : "全球统一随机序列 · 公平冲榜打卡",
+        meta: enUi ? ["Fixed Seed", "Global Board", "1-Tap"] : ["固定随机序列", "全球同榜", "一键开局"],
         cta: enUi ? "PLAY DAILY" : "进入今日挑战",
         accent: "#fb923c",
+        glow: "rgba(249, 115, 22, 0.30)",
+        ctaTop: "#fdba74",
+        ctaMid: "#f97316",
+        ctaBot: "#dc2626",
+        ctaEdge: "#9a3412",
+        ctaBorder: "#fed7aa",
         action: () => launchModeById("daily"),
       },
       {
         id: "expedition",
         art: "/assets/art/expedition_spire.jpg",
         badge: enUi ? "ROGUELIKE · 3 ACTS" : "肉鸽远征 · 3 幕高塔",
+        chip: enUi ? "44 RELICS" : "44 遗物",
         title: enUi ? "Spire Expedition" : "肉鸽远征",
         sub: enUi ? "6 Roles · 44 Relics · 6 Telegraphed Bosses" : "6 大职业 · 44 枚遗物 · 史诗 Boss 构筑",
+        meta: enUi ? ["6 Roles", "6 Bosses", "Deck Build"] : ["6 大职业", "6 位 Boss", "流派构筑"],
         cta: enUi ? "ENTER SPIRE" : "开启肉鸽远征",
-        accent: "#ef4444",
+        accent: "#f43f5e",
+        glow: "rgba(244, 63, 94, 0.28)",
+        ctaTop: "#fb7185",
+        ctaMid: "#e11d48",
+        ctaBot: "#be123c",
+        ctaEdge: "#881337",
+        ctaBorder: "#fda4af",
         href: expHref,
       },
       {
         id: "arena",
         art: "/assets/art/arena_banner.jpg",
         badge: enUi ? "COMPETITIVE · GLICKO-2" : "竞技场 · 8 大赛制",
+        chip: enUi ? "SEASON 6" : "S6 赛季",
         title: enUi ? "Championship Arena" : "锦标赛竞技场",
         sub: enUi ? "8 Tournament Formats · Global & Friend Ranks" : "瑞士轮 / 淘汰赛 / 全服多棋盘排行",
+        meta: enUi ? ["Glicko-2", "8 Formats", "Async PvP"] : ["Glicko-2 评级", "8 大赛制", "异步对战"],
         cta: enUi ? "ENTER ARENA" : "进入竞技场",
-        accent: "#eab308",
+        accent: "#38bdf8",
+        glow: "rgba(56, 189, 248, 0.26)",
+        ctaTop: "#60a5fa",
+        ctaMid: "#2563eb",
+        ctaBot: "#1d4ed8",
+        ctaEdge: "#1e3a8a",
+        ctaBorder: "#93c5fd",
         href: arenaHref,
       },
       {
         id: "puzzles",
         art: "/assets/art/workshop_studio_banner.jpg",
         badge: enUi ? "PUZZLES · BFS EXACT" : "残局解谜 · 精确求解",
+        chip: enUi ? "20 STAGES" : "20 精选局",
         title: enUi ? "Endgame Foundry" : "残局解谜工坊",
         sub: enUi ? "20 Verified Endgames · Daily Tactical Puzzle" : "20 道精选残局 · 最优步数挑战",
+        meta: enUi ? ["BFS Proven", "Step Limit", "Hints"] : ["最优解验证", "限步挑战", "分步提示"],
         cta: enUi ? "SOLVE PUZZLES" : "挑战精选残局",
         accent: "#10b981",
+        glow: "rgba(16, 185, 129, 0.26)",
+        ctaTop: "#34d399",
+        ctaMid: "#10b981",
+        ctaBot: "#059669",
+        ctaEdge: "#065f46",
+        ctaBorder: "#6ee7b7",
         href: puzzlesHref,
       },
       {
         id: "play",
         art: "/assets/art/lab_neural_banner.jpg",
         badge: enUi ? "40+ MODES · STUDIOS" : "40+ 玩法 · 专属 AI",
+        chip: enUi ? "ALL STUDIOS" : "全模式合集",
         title: enUi ? "All 40+ Modes" : "全部 40+ 玩法",
         sub: enUi ? "Nexus · Tactics · Dynamic Worlds · 3D · Hex" : "枢纽多盘 · 战术 24 技 · 动态世界 · 3D",
+        meta: enUi ? ["Nexus", "Tactics", "3D & Hex"] : ["枢纽多盘", "战术 24 技", "3D / 六边形"],
         cta: enUi ? "BROWSE MODES" : "探索全部玩法",
-        accent: "#6366f1",
+        accent: "#818cf8",
+        glow: "rgba(129, 140, 248, 0.28)",
+        ctaTop: "#a5b4fc",
+        ctaMid: "#6366f1",
+        ctaBot: "#4f46e5",
+        ctaEdge: "#312e81",
+        ctaBorder: "#c7d2fe",
         href: playHref,
       },
     ];
 
     let activeSlideIdx = 0;
 
+    // Sync Android native edge-to-edge dark system bars to match the game lobby
+    try {
+      const homeEl = document.getElementById("homeView");
+      if (homeEl && homeEl.classList.contains("active") && root.ArenaNativeAuth && typeof root.ArenaNativeAuth.setSystemBarStyle === "function") {
+        root.ArenaNativeAuth.setSystemBarStyle("#0c101d", false);
+      }
+      if (!root.__scSystemBarObserver && homeEl && typeof MutationObserver === "function") {
+        root.__scSystemBarObserver = new MutationObserver(() => {
+          if (!root.ArenaNativeAuth || typeof root.ArenaNativeAuth.setSystemBarStyle !== "function") return;
+          if (homeEl.classList.contains("active")) {
+            root.ArenaNativeAuth.setSystemBarStyle("#0c101d", false);
+          } else {
+            const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg-page").trim() || "#f4f3ef";
+            const isDark = ["dark", "obsidian", "oled", "cyber", "nord", "aurora", "midnight"].includes(document.documentElement.getAttribute("data-theme") || "");
+            root.ArenaNativeAuth.setSystemBarStyle(bg.startsWith("#") ? bg : (isDark ? "#121318" : "#f4f3ef"), !isDark);
+          }
+        });
+        root.__scSystemBarObserver.observe(homeEl, { attributes: true, attributeFilter: ["class"] });
+      }
+    } catch {}
+
     pane.innerHTML = `
-      <div class="sc-lobby-shell">
+      <div class="sc-lobby-shell" id="scLobbyShell" style="--lobby-glow:${lobbySlides[0].glow};">
         <div class="sc-stage-wrap">
+          <button type="button" class="sc-nav-arrow is-prev" id="scPrevSlideBtn" aria-label="Previous mode">‹</button>
+          <button type="button" class="sc-nav-arrow is-next" id="scNextSlideBtn" aria-label="Next mode">›</button>
           <div class="sc-carousel" id="scLobbyCarousel" role="region" aria-label="${enUi ? "Game Modes Carousel" : "模式轮播"}">
             ${lobbySlides.map((s, idx) => `
-              <article class="sc-slide-card ${idx === 0 ? "is-current" : ""}" data-sc-idx="${idx}" style="--sc-accent:${s.accent};background-image:linear-gradient(180deg, rgba(12,14,24,0.22) 0%, rgba(12,14,24,0.62) 55%, rgba(12,14,24,0.95) 100%), url('${s.art}');">
+              <article class="sc-slide-card ${idx === 0 ? "is-current" : ""}" data-sc-idx="${idx}" style="--sc-accent:${s.accent};background-image:linear-gradient(180deg, rgba(10,13,24,0.18) 0%, rgba(10,13,24,0.42) 48%, rgba(10,13,24,0.96) 100%), url('${s.art}');">
                 <div class="sc-slide-top">
                   <span class="sc-slide-badge">${esc(s.badge)}</span>
-                  ${idx === 0 ? `<span class="sc-mini-tiles" aria-hidden="true"><i class="t2">2</i><i class="t8">8</i><i class="t2048">2048</i></span>` : ""}
+                  <span class="sc-slide-chip">${esc(s.chip)}</span>
                 </div>
+                ${s.hasBoardPreview ? `
+                  <div class="sc-hero-board" aria-hidden="true">
+                    <span class="sc-ht t2048">2048</span>
+                    <span class="sc-ht t1024">1024</span>
+                    <span class="sc-ht t512">512</span>
+                    <span class="sc-ht t256">256</span>
+                    <span class="sc-ht t128">128</span>
+                    <span class="sc-ht t64">64</span>
+                    <span class="sc-ht t32">32</span>
+                    <span class="sc-ht t16">16</span>
+                    <span class="sc-ht t8">8</span>
+                    <span class="sc-ht t4">4</span>
+                    <span class="sc-ht t2">2</span>
+                    <span class="sc-ht t0"></span>
+                  </div>
+                ` : ""}
                 <div class="sc-slide-bottom">
                   <h2 class="sc-slide-title">${esc(s.title)}</h2>
                   <p class="sc-slide-sub">${esc(s.sub)}</p>
+                  <div class="sc-slide-meta">
+                    ${s.meta.map((tag) => `<span>${esc(tag)}</span>`).join("")}
+                  </div>
                 </div>
               </article>
             `).join("")}
@@ -318,20 +409,20 @@
         </div>
 
         <div class="sc-cta-dock">
-          <button class="btn sc-play-3d" id="evoHomePlayClassic" type="button">
+          <button class="btn sc-play-3d" id="evoHomePlayClassic" type="button" style="--cta-top:${lobbySlides[0].ctaTop};--cta-mid:${lobbySlides[0].ctaMid};--cta-bot:${lobbySlides[0].ctaBot};--cta-edge:${lobbySlides[0].ctaEdge};--cta-border:${lobbySlides[0].ctaBorder};">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
             <span id="scPlayCtaText" data-i18n="evo_btn_play_classic">${esc(lobbySlides[0].cta)}</span>
           </button>
           <div class="sc-quick-pills">
-            <button class="sc-qpill" id="evoHomeDailyBtn" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+            <button class="sc-qpill is-daily-pass" id="evoHomeDailyBtn" type="button">
+              <span class="sc-qpill-dot" aria-hidden="true"></span>
               <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
+              <span class="sc-qpill-tag">${todayTag}</span>
             </button>
-            <a class="sc-qpill" href="${esc(playHref)}">
-              <span class="sc-qpill-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
-              <span>${enUi ? "40+ Modes" : "40+ 玩法"}</span>
-            </a>
-            ${hasContinue ? `<button class="sc-qpill is-resume" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续"}</button>` : ""}
+            ${hasContinue
+              ? `<button class="sc-qpill is-resume" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Resume" : "继续对局"}</button>`
+              : `<a class="sc-qpill" href="${esc(playHref)}"><span class="sc-qpill-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span><span>${enUi ? "40+ Modes" : "40+ 玩法"}</span></a>`
+            }
           </div>
         </div>
 
@@ -358,10 +449,21 @@
 
     const carousel = document.getElementById("scLobbyCarousel");
     const ctaText = document.getElementById("scPlayCtaText");
+    const ctaBtn = document.getElementById("evoHomePlayClassic");
+    const lobbyShell = document.getElementById("scLobbyShell");
     const setSlide = (idx, scrollIt = false) => {
       activeSlideIdx = Math.max(0, Math.min(lobbySlides.length - 1, idx));
       const slide = lobbySlides[activeSlideIdx];
       if (ctaText) ctaText.textContent = slide.cta;
+      if (ctaBtn) {
+        ctaBtn.style.setProperty("--cta-top", slide.ctaTop);
+        ctaBtn.style.setProperty("--cta-mid", slide.ctaMid);
+        ctaBtn.style.setProperty("--cta-bot", slide.ctaBot);
+        ctaBtn.style.setProperty("--cta-edge", slide.ctaEdge);
+        ctaBtn.style.setProperty("--cta-border", slide.ctaBorder);
+      }
+      if (lobbyShell) lobbyShell.style.setProperty("--lobby-glow", slide.glow);
+      if (document.body) document.body.style.setProperty("--lobby-glow", slide.glow);
       pane.querySelectorAll(".sc-slide-card").forEach((el, i) => el.classList.toggle("is-current", i === activeSlideIdx));
       pane.querySelectorAll(".sc-dot").forEach((el, i) => el.classList.toggle("active", i === activeSlideIdx));
       if (scrollIt && carousel) {
@@ -369,6 +471,10 @@
         if (card) card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
       }
     };
+    const prevBtn = document.getElementById("scPrevSlideBtn");
+    const nextBtn = document.getElementById("scNextSlideBtn");
+    if (prevBtn) prevBtn.onclick = () => setSlide((activeSlideIdx - 1 + lobbySlides.length) % lobbySlides.length, true);
+    if (nextBtn) nextBtn.onclick = () => setSlide((activeSlideIdx + 1) % lobbySlides.length, true);
     if (carousel) {
       let scTimer = null;
       carousel.addEventListener("scroll", () => {
