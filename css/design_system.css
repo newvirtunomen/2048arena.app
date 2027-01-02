@@ -435,3 +435,37 @@ html[dir="rtl"] .skip-link:focus {
   box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16) !important;
   outline: none;
 }
+
+/* Tactile Left-Edge Swipe-Back Indicator Pill */
+.ds-edge-back-pill {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  z-index: calc(var(--z-toast, 300) + 10);
+  width: 40px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 0 22px 22px 0;
+  background: rgba(24, 24, 27, 0.88);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-44px, 0, 0);
+  transition: opacity 120ms ease, background 120ms ease, transform 160ms var(--ease-out);
+  will-change: transform, opacity;
+}
+.ds-edge-back-pill.is-dragging {
+  transition: background 120ms ease;
+}
+.ds-edge-back-pill.is-ready {
+  background: #ea580c;
+  box-shadow: 0 6px 20px rgba(234, 88, 12, 0.45);
+}
+.ds-edge-back-pill svg {
+  width: 20px;
+  height: 20px;
+}

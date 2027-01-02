@@ -999,7 +999,155 @@
           if (themeSel.value && themeSel.value !== "__upload__") setSharedCookie("arena_theme", themeSel.value);
         });
       }
+      installEdgeSwipeBack();
     });
+    if (document.readyState !== "loading") installEdgeSwipeBack();
+  }
+
+  function canEdgeSwipeBackHere() {
+    if (typeof document === "undefined") return false;
+    if (document.querySelector("#portalSettingsOverlay.open, #dsCmdOverlay.open, .modal.open, .overlay.open, .skin-modal.open")) return true;
+    const homeView = document.getElementById("homeView");
+    if (homeView && homeView.classList.contains("active")) return false;
+    return true;
+  }
+
+  function performEdgeBack() {
+    if (typeof document === "undefined") return false;
+    // 1. Close any open modal / overlay first
+    const cmdOv = document.getElementById("dsCmdOverlay");
+    if (cmdOv && cmdOv.classList.contains("open")) { cmdOv.classList.remove("open"); return true; }
+    const setOv = document.getElementById("portalSettingsOverlay");
+    if (setOv && setOv.classList.contains("open")) { setOv.classList.remove("open"); return true; }
+    const openModal = document.querySelector(".modal.open, .overlay.open, .skin-modal.open");
+    if (openModal) { openModal.classList.remove("open"); return true; }
+
+    // 2. SPA views on index.html (gameView / rankedHubView -> homeView)
+    const gameView = document.getElementById("gameView");
+    if (gameView && gameView.classList.contains("active")) {
+      const btn = document.getElementById("backHomeBtn");
+      if (btn) { btn.click(); return true; }
+    }
+    const rankedView = document.getElementById("rankedHubView");
+    if (rankedView && rankedView.classList.contains("active")) {
+      const btn = document.getElementById("rankedBackHomeBtn");
+      if (btn) { btn.click(); return true; }
+    }
+    const homeView = document.getElementById("homeView");
+    if (homeView && homeView.classList.contains("active")) return false;
+
+    // 3. Dedicated sub-pages -> history.back() if same-origin / Capacitor, else clean parent fallback
+    try {
+      const ref = document.referrer || "";
+      const sameOriginRef = ref && new URL(ref).origin === location.origin;
+      if (root.history && root.history.length > 1 && (sameOriginRef || isCapacitorApp())) {
+        root.history.back();
+        return true;
+      }
+    } catch {}
+    const pn = (root.location && root.location.pathname || "").toLowerCase();
+    if (pn.includes("/mode") || pn.endsWith("mode.html")) {
+      navigatePortal("play");
+    } else {
+      navigatePortal("home");
+    }
+    return true;
+  }
+
+  function installEdgeSwipeBack() {
+    if (typeof document === "undefined" || document.__arenaEdgeBackBound) return;
+    document.__arenaEdgeBackBound = true;
+
+    // Wire Android system back gesture / button on all sub-pages (index.html defines its own handler)
+    if (typeof root.__handleAndroidBack !== "function") {
+      root.__handleAndroidBack = function () {
+        return performEdgeBack() ? "handled" : "exit";
+      };
+    }
+
+    let pill = document.getElementById("dsEdgeBackPill");
+    if (!pill && document.body) {
+      pill = document.createElement("div");
+      pill.id = "dsEdgeBackPill";
+      pill.className = "ds-edge-back-pill";
+      pill.setAttribute("aria-hidden", "true");
+      pill.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
+      document.body.appendChild(pill);
+    }
+
+    const EDGE_MAX_X = 36;
+    const COMMIT_DX = 68;
+    let tracking = false;
+    let locked = false;
+    let ready = false;
+    let sx = 0, sy = 0, curDx = 0;
+
+    const resetPill = () => {
+      tracking = false; locked = false; ready = false; curDx = 0;
+      if (pill) {
+        pill.classList.remove("is-dragging", "is-ready");
+        pill.style.opacity = "0";
+        pill.style.transform = "translate3d(-44px, 0, 0)";
+      }
+    };
+
+    const onStart = (x, y, target) => {
+      if (x < 0 || x > EDGE_MAX_X) return;
+      if (!canEdgeSwipeBackHere()) return;
+      const inBoardOrInput = target && typeof target.closest === "function" && target.closest(".h4-grid, .h4-swipeable, #board, .board-wrap, .grid-container, input, textarea, select, [data-no-edge-back]");
+      if (inBoardOrInput && x > 18) return;
+      tracking = true;
+      locked = false;
+      ready = false;
+      sx = x; sy = y; curDx = 0;
+    };
+
+    const onMove = (x, y) => {
+      if (!tracking) return;
+      const dx = x - sx;
+      const dy = y - sy;
+      if (!locked) {
+        if (Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx)) { resetPill(); return; }
+        if (dx < 12) return;
+        if (dx > Math.abs(dy) * 1.35) locked = true;
+        else return;
+      }
+      curDx = Math.max(0, Math.min(120, dx));
+      const nowReady = curDx >= COMMIT_DX;
+      if (nowReady && !ready) {
+        ready = true;
+        try { if (getPrefs().hapticsOn && navigator.vibrate) navigator.vibrate(10); } catch {}
+      } else if (!nowReady && ready) {
+        ready = false;
+      }
+      if (pill) {
+        pill.classList.add("is-dragging");
+        pill.classList.toggle("is-ready", ready);
+        const shift = -44 + Math.min(44, curDx * 0.62);
+        pill.style.opacity = String(Math.min(1, curDx / 42));
+        pill.style.transform = `translate3d(${shift.toFixed(1)}px, 0, 0)`;
+      }
+    };
+
+    const onEnd = () => {
+      if (!tracking) return;
+      const shouldCommit = locked && curDx >= COMMIT_DX;
+      resetPill();
+      if (shouldCommit) performEdgeBack();
+    };
+
+    document.addEventListener("touchstart", (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      onStart(t.clientX, t.clientY, e.target);
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (!tracking || !e.touches || !e.touches.length) return;
+      const t = e.touches[0];
+      onMove(t.clientX, t.clientY);
+    }, { passive: true });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", resetPill, { passive: true });
   }
 
   root.Game2048Portal = {
@@ -1039,5 +1187,7 @@
     renderGridHtml,
     openPortalSettings,
     mountPortalShell,
+    performEdgeBack,
+    installEdgeSwipeBack,
   };
 })(typeof window !== "undefined" ? window : globalThis);
