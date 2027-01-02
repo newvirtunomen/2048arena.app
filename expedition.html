@@ -49,6 +49,23 @@
         wanderer: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>`,
       };
 
+      const BOSS_ARTS = {
+        boss_frost_sentinel: "/assets/art/boss_frost_sentinel.jpg",
+        boss_metronome: "/assets/art/boss_metronome.jpg",
+        boss_fourfold: "/assets/art/boss_fourfold.jpg",
+        boss_architect: "/assets/art/boss_architect.jpg",
+        boss_taxman: "/assets/art/boss_taxman.jpg",
+        boss_singularity: "/assets/art/boss_singularity.jpg",
+        boss_chronos_architect: "/assets/art/boss_chronos_architect.jpg",
+      };
+      function renderBossPortrait(bossId, size = 56) {
+        const src = BOSS_ARTS[bossId];
+        if (src) {
+          return `<img src="${src}" alt="" loading="lazy" style="width:${size}px;height:${size}px;border-radius:12px;object-fit:cover;border:1.5px solid rgba(251,191,36,0.5);box-shadow:0 6px 14px rgba(0,0,0,0.45);flex-shrink:0;" />`;
+        }
+        return BOSS_SVGS[bossId] || "👑";
+      }
+
       const BOSS_SVGS = {
         boss_frost_sentinel: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.8"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/><polygon points="12 7 16.5 12 12 17 7.5 12" fill="rgba(125,211,252,0.2)"/></svg>`,
         boss_metronome: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fca5a5" stroke-width="1.8"><polygon points="12 3 20 20 4 20"/><line x1="12" y1="18" x2="17" y2="7"/><circle cx="15.5" cy="10" r="1.5" fill="#fca5a5"/></svg>`,
@@ -419,7 +436,7 @@
 
           leftStageHtml = `
             ${bossInfo ? `<div class="exp-boss-banner">
-              <div class="exp-boss-crest">${BOSS_SVGS[bossInfo.id] || "👑"}</div>
+              ${renderBossPortrait(bossInfo.id, 60)}
               <div class="exp-boss-meta">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;">
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -646,7 +663,7 @@
                   const label = isBoss ? (en() ? actBoss.nameEn : actBoss.nameZh) : (en() ? meta.en : meta.zh);
                   const sub = nd.cleared ? (en() ? "Cleared ✓" : "已通关 ✓") : (en() ? meta.subEn : meta.subZh);
                   return `<button type="button" class="exp-map-node ${nd.cleared ? "is-cleared" : ""} ${isSel ? "is-selectable" : ""} ${isBoss ? "is-boss" : ""}" data-map-id="${esc(nd.id)}" ${isSel ? `data-e4-n="${esc(nd.id)}"` : "disabled"}>
-                    <span class="exp-node-ico" aria-hidden="true">${meta.icon}</span>
+                    <span class="exp-node-ico" aria-hidden="true">${isBoss ? renderBossPortrait(actBoss.id, 34) : meta.icon}</span>
                     <span class="exp-node-txt"><span>${esc(label)}</span><small>${esc(sub)}</small></span>
                   </button>`;
                 }).join("")}
@@ -906,10 +923,10 @@
               <span style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? s.bonusEn : (s.bonusZh || s.bonusEn))}</span>
             </div>`).join("")}
             ${allBosses.map((b) => `<div class="portal-mini-card">
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span>${BOSS_SVGS[b.id] || "👑"}</span>
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${renderBossPortrait(b.id, 52)}
                 <div>
-                  <strong style="font-size:12px;">${esc(en() ? b.nameEn : b.nameZh)}</strong>
+                  <strong style="font-size:12.5px;">${esc(en() ? b.nameEn : b.nameZh)}</strong>
                   <div style="font-size:10px;color:var(--text-muted);">Act ${b.act} · 🎯${b.baseTargetTile} · 👣${b.baseMaxMoves}</div>
                 </div>
               </div>

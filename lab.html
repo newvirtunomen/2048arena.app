@@ -318,12 +318,14 @@
                   ${farmBatchRunning ? `<button class="btn-sec" id="aiFarmAbort" type="button" style="padding:6px 10px;font-size:11.5px;">⏹ ${en() ? "Stop" : "中止"}</button>` : ""}
                 </div>
               </div>
-              ${farmSess ? `<div class="portal-kpi-row">
-                <span class="portal-kpi">${en() ? "Live Score" : "当前分"} <strong>${farmSess.score.toLocaleString()}</strong></span>
-                <span class="portal-kpi">${en() ? "Max" : "最大块"} <strong>${farmSess.maxTile}</strong></span>
-                <span class="portal-kpi">${en() ? "Moves" : "步数"} <strong>${farmSess.moves}</strong></span>
-              </div>${P.renderGridHtml(farmSess.grid, { maxW: 270 })}` : `<div style="font-size:12px;color:var(--text-muted);padding:10px 6px;text-align:center;">${en() ? "Adjust weights/depth or train the neural net above, then dispatch your AI to farm real 2048 scores and climb the AI Leaderboard!" : "自由调节上方搜索深度与 4 维启发式权重，或点击「自行训练」更新神经网络权重，然后派它上场刷分冲榜！"}</div>`}
-              ${farmStatusMsg ? `<div class="ds-notice" style="width:100%;font-size:11.5px;">${esc(farmStatusMsg)}</div>` : ""}
+              <div id="aiFarmLiveHost" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;">
+                ${farmSess ? `<div class="portal-kpi-row">
+                  <span class="portal-kpi">${en() ? "Live Score" : "当前分"} <strong>${farmSess.score.toLocaleString()}</strong></span>
+                  <span class="portal-kpi">${en() ? "Max" : "最大块"} <strong>${farmSess.maxTile}</strong></span>
+                  <span class="portal-kpi">${en() ? "Moves" : "步数"} <strong>${farmSess.moves}</strong></span>
+                </div>${P.renderGridHtml(farmSess.grid, { maxW: 270 })}` : `<div style="font-size:12px;color:var(--text-muted);padding:10px 6px;text-align:center;">${en() ? "Adjust weights/depth or train the neural net above, then dispatch your AI to farm real 2048 scores and climb the AI Leaderboard!" : "自由调节上方思考步数与性格偏好，或点击「让 AI 练习」训练神经网络，然后派它无限步刷分冲榜！"}</div>`}
+                ${farmStatusMsg ? `<div class="ds-notice" style="width:100%;font-size:11.5px;">${esc(farmStatusMsg)}</div>` : ""}
+              </div>
             </div>
           </section>
           <aside class="portal-panel">
@@ -434,6 +436,16 @@
           }, farmSpeedMs);
           render();
         };
+        const updateFarmLiveDom = () => {
+          const host = document.getElementById("aiFarmLiveHost");
+          if (!host) return;
+          host.innerHTML = `${farmSess ? `<div class="portal-kpi-row">
+            <span class="portal-kpi">${en() ? "Live Score" : "当前分"} <strong>${farmSess.score.toLocaleString()}</strong></span>
+            <span class="portal-kpi">${en() ? "Max" : "最大块"} <strong>${farmSess.maxTile}</strong></span>
+            <span class="portal-kpi">${en() ? "Moves" : "步数"} <strong>${farmSess.moves}</strong></span>
+          </div>${P.renderGridHtml(farmSess.grid, { maxW: 270 })}` : ""}
+          ${farmStatusMsg ? `<div class="ds-notice" style="width:100%;font-size:11.5px;">${esc(farmStatusMsg)}</div>` : ""}`;
+        };
         const abortBtn = document.getElementById("aiFarmAbort");
         if (abortBtn) abortBtn.onclick = () => { stopFarmTimer(); farmStatusMsg = en() ? "Batch stopped." : "已中止连刷。"; render(); };
         const runInstantBatch = (count) => {
@@ -446,11 +458,14 @@
           farmSess = curSess;
           const stepChunk = () => {
             if (farmBatchCancelled) { farmBatchRunning = false; if (tab === "studio") render(); return; }
-            // Run 20 real moves per frame chunk until natural Game Over — ZERO move cap!
-            for (let k = 0; k < 20 && curSess.status === "active"; k++) {
+            // Time-sliced non-blocking execution (~22ms per frame) — ZERO move cap, ZERO UI freeze!
+            const t0 = performance.now();
+            let steps = 0;
+            while (curSess.status === "active" && (steps === 0 || performance.now() - t0 < 22)) {
               const d = chooseCustomAiMove(ai, curSess);
               if (d < 0) { curSess.status = "lost"; break; }
               E5.applyAction(curSess, { type: "move", dir: d });
+              steps++;
             }
             farmSess = curSess;
             farmStatusMsg = en()
@@ -473,12 +488,16 @@
                 return;
               }
               curSess = E5.createSession({ seed: `SPRINT-${Date.now().toString(36)}-${gIdx}`, rules: { rows: 4, cols: 4, endlessAfterGoal: true } });
+              farmSess = curSess;
+              if (tab === "studio") render(); // Refresh leaderboard after each finished game
+              setTimeout(stepChunk, 16);
+              return;
             }
-            if (tab === "studio") render();
-            setTimeout(stepChunk, 0);
+            if (tab === "studio") updateFarmLiveDom(); // Fast DOM update so Stop button stays 100% clickable!
+            setTimeout(stepChunk, 16);
           };
           render();
-          setTimeout(stepChunk, 0);
+          setTimeout(stepChunk, 16);
         };
         document.getElementById("aiFarmFast1").onclick = () => runInstantBatch(1);
         document.getElementById("aiFarmFast5").onclick = () => runInstantBatch(5);

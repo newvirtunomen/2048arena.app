@@ -272,33 +272,35 @@
     return { line: out, gained, merges, absorbed, changed };
   }
 
-  // Toroidal slide (wraps around 1 full pass with no infinite loop)
+  // Toroidal slide (wraps around across edges, strictly 1 merge per tile, zero double-merge & zero infinite loop)
   function slideLineToroidal(line, mergeRule) {
     const n = line.length;
     if (line.some((v) => v < 0)) return slideLine(line, mergeRule);
     const nonZero = [];
     for (let i = 0; i < n; i++) if (line[i] > 0) nonZero.push(line[i]);
     if (nonZero.length === 0) return { line: line.slice(), gained: 0, merges: 0, absorbed: 0, changed: false };
-    // Check wrap-around merge between last and first element if distinct cells
     let gained = 0, merges = 0;
-    const work = nonZero.slice();
-    if (work.length >= 2 && canPairMerge(work[0], work[work.length - 1], mergeRule) && line[0] > 0 && line[n - 1] > 0) {
-      const mv = mergePairValue(work[0], work[work.length - 1], mergeRule);
-      work[0] = mv;
-      work.pop();
+    const merged = [];
+    let startIdx = 0;
+    let endIdx = nonZero.length;
+    // Wrap-around merge between boundary tiles (first & last non-zero in the ring) — locked so it never double-merges!
+    if (nonZero.length >= 2 && canPairMerge(nonZero[0], nonZero[nonZero.length - 1], mergeRule)) {
+      const mv = mergePairValue(nonZero[0], nonZero[nonZero.length - 1], mergeRule);
+      merged.push(mv);
       gained += mv;
       merges++;
+      startIdx = 1;
+      endIdx = nonZero.length - 1;
     }
-    const merged = [];
-    for (let i = 0; i < work.length; i++) {
-      if (i + 1 < work.length && canPairMerge(work[i], work[i + 1], mergeRule)) {
-        const mv = mergePairValue(work[i], work[i + 1], mergeRule);
+    for (let i = startIdx; i < endIdx; i++) {
+      if (i + 1 < endIdx && canPairMerge(nonZero[i], nonZero[i + 1], mergeRule)) {
+        const mv = mergePairValue(nonZero[i], nonZero[i + 1], mergeRule);
         merged.push(mv);
         gained += mv;
         merges++;
         i++;
       } else {
-        merged.push(work[i]);
+        merged.push(nonZero[i]);
       }
     }
     const out = new Array(n).fill(0);
