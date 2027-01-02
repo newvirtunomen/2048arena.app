@@ -115,9 +115,15 @@
       }
       function aiParamTag(a) {
         const p = a.params || {};
-        return a.engine === "ntuple"
-          ? `${(p.rlAlgo || "tc").toUpperCase()} · ${a.trainedEpisodes || 0}eps · α=${p.lr || 0.1}`
-          : `D${p.depth || 2} · ${p.maxNodes || 1200}n · C${p.wCorner ?? 2}/M${p.wMono ?? 2}`;
+        const algoZh = { tc: "稳健学习", td_lambda: "长远规划", td0: "快速入门" };
+        if (a.engine === "ntuple") {
+          return en()
+            ? `${(p.rlAlgo || "tc").toUpperCase()} · ${a.trainedEpisodes || 0} games`
+            : `${algoZh[p.rlAlgo] || "稳健学习"} · 练了 ${a.trainedEpisodes || 0} 局`;
+        }
+        return en()
+          ? `Look ${p.depth || 2} · ${p.maxNodes || 1200} budget`
+          : `看 ${p.depth || 2} 步 · 算力 ${p.maxNodes || 1200}`;
       }
       function syncAiLeague(myList) {
         const user = P.getLocalUser ? P.getLocalUser() : { name: "Player" };
@@ -638,22 +644,29 @@
               <div style="font-size:11.5px;font-weight:800;">🤖 ${en() ? "Your Trained AI Live Demo" : "你的专属 AI 实战演示"} · ${en() ? "Score" : "得分"} ${trDemoScore} · ${trDemoMoves} ${en() ? "moves" : "步"}</div>
               ${P.renderGridHtml(trDemoGrid, { maxW: 250 })}
             </div>` : ""}
-            <details style="padding:8px 11px;border-radius:11px;background:var(--bg-subtle);border:1px solid var(--border);">
-              <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-strong);">${en() ? "Advanced Hyperparameters ▾" : "高级训练参数（架构 / 算法 / 学习率）▾"}</summary>
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;">
-                <label style="font-size:11.5px;">Arch <select id="tArch" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:4px 6px;"><option value="light_4x4" ${trArch === "light_4x4" ? "selected" : ""}>Light 4×4</option><option value="standard_6x4" ${trArch === "standard_6x4" ? "selected" : ""}>Standard 6×4</option></select></label>
-                <label style="font-size:11.5px;">Algo <select id="tAlgo" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:4px 6px;"><option value="tc" ${trAlgo === "tc" ? "selected" : ""}>Temporal Coherence</option><option value="td_lambda" ${trAlgo === "td_lambda" ? "selected" : ""}>TD(λ)</option><option value="td0" ${trAlgo === "td0" ? "selected" : ""}>TD(0)</option></select></label>
-                <label style="font-size:11.5px;">Schedule <select id="tSch" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:4px 6px;"><option value="cosine_anneal" ${trSch === "cosine_anneal" ? "selected" : ""}>Cosine</option><option value="linear_decay" ${trSch === "linear_decay" ? "selected" : ""}>Linear</option><option value="constant" ${trSch === "constant" ? "selected" : ""}>Constant</option></select></label>
-                <label style="font-size:11.5px;">Episodes <input id="tEps" type="number" class="lb-input" value="${trEps}" min="6" max="500" style="width:100%;margin-top:3px;padding:4px 6px;font-size:11.5px;" /></label>
+            <details style="padding:10px 12px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border);">
+              <summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:var(--text-strong);">${en() ? "⚙️ Custom Training Details (Brain Size / Style / Games) ▾" : "⚙️ 自定义训练细节（大脑容量 / 学法 / 节奏 / 局数）▾"}</summary>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.45;">
+                ${en() ? "No ML jargon needed: pick a bigger brain for higher peak scores, or more games for steadier play." : "不用懂专业术语：大脑越大上限越高、学法决定偏稳还是偏长远、局数越多越老练。"}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:8px;">
+                <label style="font-size:11.5px;font-weight:700;">🧠 ${en() ? "Brain Size" : "大脑容量"} <select id="tArch" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:5px 7px;"><option value="light_4x4" ${trArch === "light_4x4" ? "selected" : ""}>${en() ? "Compact Brain (Fast)" : "轻巧大脑（训练快・省电）"}</option><option value="standard_6x4" ${trArch === "standard_6x4" ? "selected" : ""}>${en() ? "Full Brain (Stronger)" : "标准大脑（记忆大・棋力强）"}</option></select></label>
+                <label style="font-size:11.5px;font-weight:700;">📚 ${en() ? "Learning Style" : "学习方法"} <select id="tAlgo" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:5px 7px;"><option value="tc" ${trAlgo === "tc" ? "selected" : ""}>${en() ? "Smart Auto-Pace (Recommended)" : "稳健自适应（推荐）"}</option><option value="td_lambda" ${trAlgo === "td_lambda" ? "selected" : ""}>${en() ? "Long-Term Planner" : "长远规划（重视多步连锁）"}</option><option value="td0" ${trAlgo === "td0" ? "selected" : ""}>${en() ? "Fast Basic" : "基础速成（上手最快）"}</option></select></label>
+                <label style="font-size:11.5px;font-weight:700;">📉 ${en() ? "Improvement Pace" : "进步节奏"} <select id="tSch" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:5px 7px;"><option value="cosine_anneal" ${trSch === "cosine_anneal" ? "selected" : ""}>${en() ? "Fast Start, Fine Polish (Best)" : "先快后慢・精细打磨（推荐）"}</option><option value="linear_decay" ${trSch === "linear_decay" ? "selected" : ""}>${en() ? "Steady Slowdown" : "匀速放慢・稳步收敛"}</option><option value="constant" ${trSch === "constant" ? "selected" : ""}>${en() ? "Fixed Speed" : "全程固定步幅"}</option></select></label>
+                <label style="font-size:11.5px;font-weight:700;">🔁 ${en() ? "Training Games (6–500)" : "总练习局数（6–500 局）"} <input id="tEps" type="number" class="lb-input" value="${trEps}" min="6" max="500" style="width:100%;margin-top:3px;padding:5px 7px;font-size:11.5px;" /></label>
               </div>
             </details>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>${en() ? `Saved Models (${models.length})` : `我的模型库（${models.length}）`}</h2><span class="ds-badge">Zero-Code</span></div>
-            ${models.length ? models.map((m) => `<div class="portal-mini-card">
+            <div class="portal-panel-head"><h2>${en() ? `Saved Models (${models.length})` : `我的模型库（${models.length}）`}</h2><span class="ds-badge">${en() ? "Local Safe" : "本地安全保存"}</span></div>
+            ${models.length ? models.map((m) => {
+              const archLbl = m.arch === "standard_6x4" ? (en() ? "Full Brain" : "标准大脑") : (en() ? "Compact Brain" : "轻巧大脑");
+              const algoLbl = m.algorithm === "td_lambda" ? (en() ? "Long-Term" : "长远规划") : (m.algorithm === "td0" ? (en() ? "Fast Basic" : "基础速成") : (en() ? "Smart Auto" : "稳健自适应"));
+              return `<div class="portal-mini-card">
               <strong>${esc(m.name)} (v${m.version})</strong>
-              <span style="font-size:11px;color:var(--text-muted);">${esc(m.arch)} / ${esc(m.algorithm)} · ${m.episodes} eps</span>
-            </div>`).join("") : `<div class="ds-empty">${en() ? "Train a preset above and click Save Model to store your personal AI here." : "点击左侧任意预设一键训练，完成后点「保存模型」即可存入这里。"}</div>`}
+              <span style="font-size:11px;color:var(--text-muted);">${esc(archLbl)} · ${esc(algoLbl)} · ${m.episodes} ${en() ? "games" : "局"}</span>
+            </div>`;
+            }).join("") : `<div class="ds-empty">${en() ? "Train a preset above and click Save Model to store your personal AI here." : "点击左侧任意预设一键训练，完成后点「保存模型」即可存入这里。"}</div>`}
           </aside>
         </div>`;
         document.getElementById("tArch").onchange = (e) => { trArch = e.target.value; };
@@ -674,7 +687,11 @@
                 return;
               }
               const r = L4.stepTrainingSession(trSession, 6);
-              trMsg = r.ok ? `Progress ${r.progressPct}% · Train Avg=${r.point.avgScore} · Max=${r.point.maxTile} · Val=${r.point.valAvg ?? "pending"} · LR=${r.point.lr}` : r.status;
+              trMsg = r.ok
+                ? (en()
+                  ? `Progress ${r.progressPct}% · Train Avg=${r.point.avgScore} · Max Tile ${r.point.maxTile} · Val ${r.point.valAvg ?? "pending"}`
+                  : `训练进度 ${r.progressPct}% · Train Avg=${r.point.avgScore} · 最高块 ${r.point.maxTile} · 验证均分 ${r.point.valAvg ?? "评估中"}`)
+                : r.status;
               if (tab === "training") render();
               if (r.ok && r.progressPct < 100 && trSession.status === "running") setTimeout(runChunk, 20);
               else { trRunningPreset = false; if (tab === "training") render(); }
@@ -712,17 +729,22 @@
             });
           } else if (trSession.status === "paused") L4.resumeTrainingSession(trSession);
           const r = L4.stepTrainingSession(trSession, 6);
-          trMsg = r.ok ? `Progress ${r.progressPct}% · Train Avg=${r.point.avgScore} · Max=${r.point.maxTile} · Val=${r.point.valAvg ?? "pending"} · LR=${r.point.lr}` : r.status;
+          trMsg = r.ok
+            ? (en()
+              ? `Progress ${r.progressPct}% · Train Avg=${r.point.avgScore} · Max Tile ${r.point.maxTile} · Val ${r.point.valAvg ?? "pending"}`
+              : `训练进度 ${r.progressPct}% · Train Avg=${r.point.avgScore} · 最高块 ${r.point.maxTile} · 验证均分 ${r.point.valAvg ?? "评估中"}`)
+            : r.status;
           render();
         };
-        document.getElementById("tPause").onclick = () => { if (trSession) L4.pauseTrainingSession(trSession); trMsg = "Training paused."; render(); };
-        document.getElementById("tCancel").onclick = () => { if (trSession) L4.cancelTrainingSession(trSession); trMsg = "Cancelled & Float32 weight tables released."; render(); };
+        document.getElementById("tPause").onclick = () => { if (trSession) L4.pauseTrainingSession(trSession); trMsg = en() ? "Training paused." : "训练已暂停，随时可继续。"; render(); };
+        document.getElementById("tCancel").onclick = () => { if (trSession) L4.cancelTrainingSession(trSession); trMsg = en() ? "Training reset and memory freed." : "已重置训练并释放内存。"; render(); };
         document.getElementById("tReg").onclick = () => {
-          if (!trSession || !trSession.net) { trMsg = "Train a model first."; render(); return; }
-          const r = reg.registerFromSession(trSession, `NTuple ${trSession.config.arch} (${trSession.config.algorithm})`);
+          if (!trSession || !trSession.net) { trMsg = en() ? "Train a model first." : "请先点击上方预设或「继续训练」练出模型后再保存。"; render(); return; }
+          const archLabel = trSession.config.arch === "standard_6x4" ? (en() ? "Full" : "标准大脑") : (en() ? "Compact" : "轻巧大脑");
+          const r = reg.registerFromSession(trSession, en() ? `My AI (${archLabel})` : `自研 AI（${archLabel}）`);
           const mdl = r.model || r.entry;
           if (r.ok) persistModels(reg.listModels());
-          trMsg = r.ok && mdl ? `Registered & persisted ${mdl.name} (hash ${mdl.modelHash})` : (r.error || "Register failed");
+          trMsg = r.ok && mdl ? (en() ? `Saved ${mdl.name} locally!` : `已保存「${mdl.name}」到右侧模型库！`) : (r.error || (en() ? "Save failed" : "保存失败"));
           render();
         };
       }

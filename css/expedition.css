@@ -1,33 +1,109 @@
 /* 2048 Arena — Expedition Bespoke Atmospheric Art System ("The Spire of Numerals") */
 
-/* 3 Act Ambient Themes + Endless Twilight */
+/* 3 Act Ambient Themes + Endless Twilight (with Bespoke Act Artwork) */
 body[data-exp-act="1"] {
-  --exp-accent: #0284c7;
-  --exp-accent-soft: rgba(2, 132, 199, 0.14);
-  --exp-glow: rgba(56, 189, 248, 0.16);
-  --exp-banner-bg: linear-gradient(135deg, #0c2238 0%, #153a5b 55%, #1e4b6e 100%);
+  --exp-accent: #38bdf8;
+  --exp-accent-soft: rgba(56, 189, 248, 0.18);
+  --exp-glow: rgba(56, 189, 248, 0.20);
+  --exp-banner-bg: linear-gradient(95deg, rgba(8, 22, 38, 0.94) 0%, rgba(15, 42, 68, 0.76) 58%, rgba(15, 42, 68, 0.32) 100%), url('/assets/art/expedition_spire.jpg') right center / cover no-repeat;
   --exp-banner-fg: #f0f9ff;
 }
 body[data-exp-act="2"] {
-  --exp-accent: #d97706;
-  --exp-accent-soft: rgba(217, 119, 6, 0.15);
-  --exp-glow: rgba(245, 158, 11, 0.18);
-  --exp-banner-bg: linear-gradient(135deg, #3b1d0c 0%, #6b3012 55%, #8a4417 100%);
+  --exp-accent: #fbbf24;
+  --exp-accent-soft: rgba(251, 191, 36, 0.18);
+  --exp-glow: rgba(245, 158, 11, 0.22);
+  --exp-banner-bg: linear-gradient(95deg, rgba(44, 18, 6, 0.94) 0%, rgba(86, 36, 12, 0.74) 58%, rgba(86, 36, 12, 0.32) 100%), url('/assets/art/exp_act2_foundry.jpg') right center / cover no-repeat;
   --exp-banner-fg: #fffbeb;
 }
 body[data-exp-act="3"] {
-  --exp-accent: #7c3aed;
-  --exp-accent-soft: rgba(124, 58, 237, 0.16);
-  --exp-glow: rgba(167, 139, 250, 0.2);
-  --exp-banner-bg: linear-gradient(135deg, #1b1035 0%, #311b63 55%, #472580 100%);
+  --exp-accent: #a78bfa;
+  --exp-accent-soft: rgba(167, 139, 250, 0.20);
+  --exp-glow: rgba(167, 139, 250, 0.24);
+  --exp-banner-bg: linear-gradient(95deg, rgba(22, 12, 46, 0.94) 0%, rgba(49, 24, 96, 0.74) 58%, rgba(49, 24, 96, 0.32) 100%), url('/assets/art/exp_act3_summit.jpg') right center / cover no-repeat;
   --exp-banner-fg: #f5f3ff;
 }
 body[data-exp-act="endless"] {
-  --exp-accent: #ca8a04;
-  --exp-accent-soft: rgba(202, 138, 4, 0.18);
-  --exp-glow: rgba(250, 204, 21, 0.22);
-  --exp-banner-bg: linear-gradient(135deg, #18141c 0%, #3b2848 55%, #6b4b16 100%);
+  --exp-accent: #facc15;
+  --exp-accent-soft: rgba(250, 204, 21, 0.20);
+  --exp-glow: rgba(250, 204, 21, 0.24);
+  --exp-banner-bg: linear-gradient(95deg, rgba(20, 14, 28, 0.94) 0%, rgba(59, 36, 74, 0.74) 58%, rgba(92, 64, 18, 0.36) 100%), url('/assets/art/exp_act4_endless.jpg') right center / cover no-repeat;
   --exp-banner-fg: #fef9c3;
+}
+
+/* Act Stepper & Combat Action Bar */
+.exp-act-stepper {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.exp-act-step {
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+}
+.exp-act-step.is-active {
+  border-color: var(--exp-accent, #fbbf24);
+  background: var(--exp-accent-soft, rgba(251, 191, 36, 0.16));
+  color: var(--text-strong);
+}
+.exp-act-step.is-done {
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
+}
+.exp-combat-bar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+.exp-combo-toast {
+  width: 100%;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(56, 189, 248, 0.12));
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.exp-boss-counter {
+  font-size: 11px;
+  margin-top: 3px;
+  color: #fde68a;
+  font-weight: 700;
+}
+.exp-arch-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+}
+.exp-arch-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.exp-arch-bar > div {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
 }
 
 /* Act Chronicle Banner */

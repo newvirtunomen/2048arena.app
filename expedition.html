@@ -121,7 +121,18 @@
       let completedRuns = [];
       let codexRarity = "all";
       let statusFlash = "";
+      let lastMoveFeedback = "";
       let inspectedRelicId = "";
+      const ARCH_ZH = { chain: "连锁流", space: "空间流", high_tile: "高阶流", resource: "经济流", risk_reward: "风险流", rule_bend: "改规流" };
+      const BOSS_TIP_ZH = {
+        boss_frost_sentinel: "💡 破解：提前把大块移离 ❄ 冰霜预警格，避免主力被冻。",
+        boss_metronome: "💡 破解：横滑与竖滑交替操作，避开红色禁用方向即可无伤化解。",
+        boss_fourfold: "💡 破解：高 4 潮时留出空位直接连消 4+4=8，切忌盲目塞满角落。",
+        boss_architect: "💡 破解：提前看清 🪨 石柱落点，用石柱当临时墙借力卡角。",
+        boss_taxman: "💡 破解：每 10 步前留好一对 16+16 随时合成 32，免交 10% 分数税。",
+        boss_singularity: "💡 破解：一阶段留空防重力波，二阶段交替滑动稳步合成 512。",
+        boss_chronos_architect: "💡 破解：利用中心 2×2 旋转把相邻大块转到同一行触发爆发连消。",
+      };
 
       function loadSavedRun() {
         try {
@@ -227,28 +238,44 @@
       }
 
       function handleCombatMove(r, dir) {
+        const prevScore = r.activeEncounter ? r.activeEncounter.score : 0;
+        const prevEnergy = r.energy || 0;
+        const prevGold = r.gold || 0;
         const res = Exp4.stepExpeditionV4Move(r, dir);
         if (!res.moved) {
+          lastMoveFeedback = "";
           if (res.reason === "Direction locked by Boss telegraph") {
             statusFlash = en() ? "Direction locked by Boss! Choose another direction." : "该方向已被 Boss 锁定，请换其他方向！";
           } else if (res.reason && res.reason !== "Illegal direction") {
             statusFlash = res.reason;
           }
-        } else if (res.rescued === "shield_moves") {
-          statusFlash = en()
-            ? `🛡 Shield triggered! Consumed 1 Shield for +${res.bonusMoves || 12} emergency moves.`
-            : `🛡 护盾保命触发！消耗 1 护盾换取 +${res.bonusMoves || 12} 应急步数！`;
-        } else if (res.rescued === "shield") {
-          statusFlash = en() ? "🛡 Shield Revival! Cleared smallest clutter tiles." : "🛡 护盾复活触发！已清除最小杂块化解死局！";
-        } else if (res.rescued === "citadel") {
-          statusFlash = en() ? "🏰 Eternal Citadel triggered! Free corner deadlock rescue." : "🏰 不朽角堡触发！免费清障化解死局！";
-        } else if (res.evolvedRelics && res.evolvedRelics.length) {
-          const ev = res.evolvedRelics[0];
-          statusFlash = en() ? `✦ Relic Evolved: ${ev.nameEn}!` : `✦ 遗物进化：「${ev.nameZh}」！`;
-        } else if (res.encounterWon) {
-          statusFlash = en() ? `🎉 Victory! +${res.goldReward || 0} Gold.` : `🎉 挑战胜利！获得 +${res.goldReward || 0} 金币！`;
         } else {
-          statusFlash = "";
+          const dScore = r.activeEncounter ? Math.max(0, r.activeEncounter.score - prevScore) : 0;
+          const dEnergy = Math.max(0, (r.energy || 0) - prevEnergy);
+          const dGold = Math.max(0, (r.gold || 0) - prevGold);
+          const bits = [];
+          if (dScore > 0) bits.push(`+${dScore} 分`);
+          if (dEnergy > 0) bits.push(`⚡+${dEnergy}`);
+          if (dGold > 0) bits.push(`🪙+${dGold}`);
+          if (res.merges && res.merges >= 2) bits.unshift(`🔥 ${res.merges} 连消`);
+          lastMoveFeedback = bits.length ? bits.join(" · ") : "";
+          if (res.rescued === "shield_moves") {
+            statusFlash = en()
+              ? `🛡 Shield triggered! Consumed 1 Shield for +${res.bonusMoves || 12} emergency moves.`
+              : `🛡 护盾保命触发！消耗 1 护盾换取 +${res.bonusMoves || 12} 应急步数！`;
+          } else if (res.rescued === "shield") {
+            statusFlash = en() ? "🛡 Shield Revival! Cleared smallest clutter tiles." : "🛡 护盾复活触发！已清除最小杂块化解死局！";
+          } else if (res.rescued === "citadel") {
+            statusFlash = en() ? "🏰 Eternal Citadel triggered! Free corner deadlock rescue." : "🏰 不朽角堡触发！免费清障化解死局！";
+          } else if (res.evolvedRelics && res.evolvedRelics.length) {
+            const ev = res.evolvedRelics[0];
+            statusFlash = en() ? `✦ Relic Evolved: ${ev.nameEn}!` : `✦ 遗物进化：「${ev.nameZh}」！`;
+          } else if (res.encounterWon) {
+            statusFlash = en() ? `🎉 Victory! +${res.goldReward || 0} Gold.` : `🎉 挑战胜利！获得 +${res.goldReward || 0} 金币！`;
+            lastMoveFeedback = "";
+          } else {
+            statusFlash = "";
+          }
         }
         render();
       }
@@ -386,6 +413,7 @@
                   <span class="exp-moves-pill ${movesDanger}">👣 ${en() ? "Moves" : "剩余步数"} <strong>${movesLeft}</strong>/${enc.maxMoves}</span>
                 </div>
                 <div class="exp-boss-quote">${esc(en() ? (bossInfo.quoteEn || bossInfo.mechanicEn) : (bossInfo.quoteZh || bossInfo.mechanicZh))}</div>
+                ${!en() && BOSS_TIP_ZH[bossInfo.id] ? `<div class="exp-boss-counter">${esc(BOSS_TIP_ZH[bossInfo.id])}</div>` : ""}
               </div>
             </div>` : `<div class="exp-chronicle-banner" style="padding:8px 12px;">
               <div class="exp-chronicle-copy">
@@ -397,6 +425,10 @@
             ${telegraphDisplay ? `<div class="exp-telegraph-alert">
               <span>⚠ ${esc(telegraphDisplay)}</span>
               ${lockedDir >= 0 ? `<span class="ds-badge ds-badge-err">🚫 ${en() ? "Locked" : "禁用"} ${["↑", "↓", "←", "→"][lockedDir]}</span>` : ""}
+            </div>` : ""}
+            ${(statusFlash || lastMoveFeedback) ? `<div class="exp-combo-toast">
+              <span>${esc(statusFlash || lastMoveFeedback)}</span>
+              <span style="font-size:10.5px;color:var(--text-muted);">⚡ ${r.energy} · 🛡 ${r.shields}/${r.maxShields}</span>
             </div>` : ""}
             <div class="exp-goal-bars">
               <div class="exp-prog-item">
@@ -414,9 +446,19 @@
             </div>
             ${foresight.length ? `<div class="exp-foresight-strip">🔮 ${en() ? "Foresight Next Spawns" : "战略家出块预判"}: ${foresight.map((v) => `<strong>${v}</strong>`).join(" → ")}</div>` : ""}
             ${P.renderGridHtml(enc.grid, { maxW: 330, telegraphCells: tgCells, frostObstacle: enc.bossId === "boss_frost_sentinel" })}
+            <div class="exp-combat-bar">
+              <button class="btn" id="e4CastQuick" type="button" ${r.skillCooldown > 0 || r.energy < r.role.activeSkill.energyCost ? "disabled" : ""} style="padding:6px 12px;font-size:12px;">
+                ⚡ ${esc(en() ? r.role.activeSkill.nameEn : r.role.activeSkill.nameZh)} (${r.role.activeSkill.energyCost}${r.skillCooldown ? ` · CD${r.skillCooldown}` : ""})
+              </button>
+              ${(r.consumables || []).slice(0, 3).map((cid) => {
+                const cm = CONSUMABLE_BY_ID[cid] || { nameEn: cid, nameZh: cid };
+                return `<button class="btn-sec" type="button" data-e4-c="${esc(cid)}" style="padding:5px 9px;font-size:11.5px;">${CONS_ICONS[cid] || "🧪"} ${esc(en() ? cm.nameEn : cm.nameZh)}</button>`;
+              }).join("")}
+            </div>
           `;
         } else if (r.status === "reward" && Array.isArray(r.pendingDraft)) {
           const canWandererReroll = r.roleId === "wanderer" && r.act >= 2 && !(r.wandererRerollUsedActs && r.wandererRerollUsedActs[r.act]);
+          const ownedArchs = new Set((r.relics || []).map((id) => Exp3.RELIC_BY_ID[id]?.archetype).filter(Boolean));
           leftStageHtml = `<div class="exp-story-card">
             <div class="portal-panel-head">
               <h2>🎁 ${en() ? "Spoils of Victory — Choose 1 Relic" : "凯旋战利品 · 选择 1 枚遗物融入构筑"}</h2>
@@ -426,12 +468,20 @@
               ${r.pendingDraft.map((item) => {
                 const rid = typeof item === "string" ? item : item.id;
                 const rel = (typeof item === "object" && item) ? item : (Exp3.RELIC_BY_ID[rid] || { id: rid, rarity: "common", nameEn: rid, nameZh: rid, descEn: "", descZh: "" });
-                return `<button class="portal-mini-card exp-rarity-${esc(rel.rarity || "common")}" type="button" data-e4-pick="${esc(rid)}" style="text-align:left;cursor:pointer;border-width:2px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-                    <strong style="font-size:12.5px;">✨ ${esc(en() ? rel.nameEn : rel.nameZh)}</strong>
-                    <span class="ds-badge">${esc(rel.rarity || "common")}</span>
+                const archTag = ARCH_ZH[rel.archetype] || rel.archetype || "通用";
+                const synergyHit = (Exp4.CROSS_ARCHETYPE_SETS || []).find((st) => (st.requires || []).includes(rel.archetype) && (st.requires || []).some((req) => req !== rel.archetype && ownedArchs.has(req)));
+                return `<button class="portal-mini-card exp-rarity-${esc(rel.rarity || "common")}" type="button" data-e4-pick="${esc(rid)}" style="text-align:left;cursor:pointer;border-width:2px;gap:6px;">
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <img src="/assets/icons/relics/${encodeURIComponent(rid)}.svg" alt="" style="width:34px;height:34px;border-radius:8px;flex-shrink:0;" />
+                    <div style="flex:1;min-width:0;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                        <strong style="font-size:12.5px;">${esc(en() ? rel.nameEn : rel.nameZh)}</strong>
+                        <span class="ds-badge">${esc(en() ? (rel.archetype || "core") : archTag)}</span>
+                      </div>
+                      <span style="font-size:11px;color:var(--text-muted);line-height:1.4;display:block;margin-top:2px;">${esc(en() ? rel.descEn : rel.descZh)}</span>
+                    </div>
                   </div>
-                  <span style="font-size:11px;color:var(--text-muted);line-height:1.4;">${esc(en() ? rel.descEn : rel.descZh)}</span>
+                  ${synergyHit ? `<div style="font-size:10.5px;font-weight:800;color:#fbbf24;">✦ ${en() ? `Activates Set: ${synergyHit.nameEn}` : `可激活跨流派套装「${synergyHit.nameZh || synergyHit.nameEn}」！`}</div>` : ""}
                 </button>`;
               }).join("")}
             </div>
@@ -559,6 +609,13 @@
                 <span class="exp-chronicle-lore">${esc(en() ? lore.loreEn : lore.loreZh)}</span>
               </div>
               <button class="btn-sec" id="e4OpenBrief" type="button" style="flex-shrink:0;font-size:11.5px;padding:6px 10px;">🎭 ${en() ? "New Setup" : "重选职业"}</button>
+            </div>
+            <div class="exp-act-stepper">
+              ${[1, 2, 3].map((aIdx) => {
+                const st = r.act > aIdx ? "is-done" : (r.act === aIdx ? "is-active" : "");
+                const al = ACT_LORE[aIdx];
+                return `<div class="exp-act-step ${st}">${r.act > aIdx ? "✓ " : ""}Act ${aIdx} · ${esc(en() ? al.titleEn : al.titleZh)}</div>`;
+              }).join("")}
             </div>
             <div class="exp-map-wrap">
               <svg class="exp-map-svg" aria-hidden="true"></svg>
@@ -751,12 +808,15 @@
           statusFlash = "";
           render();
         };
-        const cb = document.getElementById("e4Cast");
-        if (cb) cb.onclick = () => {
+        const doCast = () => {
           const res = Exp4.castRoleActiveSkill(r);
           statusFlash = res.ok ? (en() ? `Cast ${r.role.activeSkill.nameEn}!` : `已释放「${r.role.activeSkill.nameZh}」！`) : fmtExpErr(res.error);
           render();
         };
+        const cb = document.getElementById("e4Cast");
+        if (cb) cb.onclick = doCast;
+        const cbQ = document.getElementById("e4CastQuick");
+        if (cbQ) cbQ.onclick = doCast;
         const aiH = document.getElementById("e4AiHint");
         if (aiH && window.Game2048ModeAI) aiH.onclick = () => {
           const rec = window.Game2048ModeAI.recommendForExpedition(r);
@@ -835,20 +895,52 @@
       function renderAnalyzer() {
         const sample = completedRuns.length ? completedRuns : [expState];
         const an = Exp4.analyzeExpeditionBuilds(sample);
+        const archCounts = {};
+        for (const rid of (expState.relics || [])) {
+          const ar = Exp3.RELIC_BY_ID[rid]?.archetype;
+          if (ar) archCounts[ar] = (archCounts[ar] || 0) + 1;
+        }
+        const activeSets = Exp4.getActiveCrossArchetypeSets(expState);
+        const evoList = (Exp4.RELIC_EVOLUTIONS || []).filter((ev) => (expState.relics || []).includes(ev.fromId));
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>📊 ${en() ? "Causal Build & Telemetry Analyzer" : "因果构筑与触发遥测分析"}</h2>
-              <span class="ds-badge">n = ${an.sampleSize}</span>
+              <h2>📊 ${en() ? "Build Synergy & Evolution Dashboard" : "构筑流派与遗物进化总览"}</h2>
+              <span class="ds-badge">${en() ? `Runs: ${an.sampleSize}` : `统计 ${an.sampleSize} 局`}</span>
             </div>
             <div class="portal-kpi-row">
-              <span class="portal-kpi">${en() ? "Role" : "职业"} <strong>${esc(en() ? expState.role.nameEn : expState.role.nameZh)}</strong></span>
-              <span class="portal-kpi">${en() ? "Relics" : "遗物"} <strong>${expState.relics.length}</strong></span>
+              <span class="portal-kpi">${en() ? "Role" : "当前职业"} <strong>${esc(en() ? expState.role.nameEn : expState.role.nameZh)}</strong></span>
+              <span class="portal-kpi">${en() ? "Relics" : "遗物数"} <strong>${expState.relics.length}</strong></span>
               <span class="portal-kpi">${en() ? "Cleared" : "通关节点"} <strong>${expState.nodesCleared}</strong></span>
-              <span class="portal-kpi">${en() ? "Score" : "总分"} <strong>${expState.totalScore}</strong></span>
+              <span class="portal-kpi">${en() ? "Score" : "远征总分"} <strong>${expState.totalScore.toLocaleString()}</strong></span>
             </div>
-            <div class="ds-notice">${esc(an.epistemicNote)}</div>
-            <pre style="font-size:11px;margin:0;padding:8px;border-radius:8px;background:var(--bg-subtle);overflow:auto;max-height:300px;">${esc(JSON.stringify(an, null, 2))}</pre>
+            <div class="portal-mini-card" style="gap:8px;">
+              <strong style="font-size:13px;">🧩 ${en() ? "Archetype Balance" : "六大流派构筑分布"}</strong>
+              ${(Exp3.ARCHETYPES || []).map((a) => {
+                const cnt = archCounts[a.id] || 0;
+                const pct = Math.min(100, cnt * 25);
+                return `<div class="exp-arch-row">
+                  <div style="display:flex;justify-content:space-between;"><span>${esc(en() ? a.nameEn : a.nameZh)}</span><strong>${cnt} ${en() ? "relics" : "枚"}</strong></div>
+                  <div class="exp-arch-bar"><div style="width:${pct}%;"></div></div>
+                </div>`;
+              }).join("")}
+            </div>
+            <div class="portal-mini-card" style="gap:6px;">
+              <strong style="font-size:13px;">✦ ${en() ? "Active Sets & Relic Evolutions" : "已激活套装与进化进度"}</strong>
+              <div style="font-size:12px;color:#fbbf24;">${activeSets.length ? activeSets.map((s) => `✓ ${en() ? s.nameEn : (s.nameZh || s.nameEn)}`).join(" · ") : (en() ? "Collect relics from 2 matching archetypes to trigger a cross-archetype set." : "收集任意 2 个互补流派的遗物即可激活跨流派套装加成。")}</div>
+              ${evoList.length ? evoList.map((ev) => {
+                const cur = Number(expState.evolutionProgress?.[ev.condition.metric] || 0);
+                const done = (expState.evolvedRelics || []).includes(ev.evolvedId);
+                return `<div style="font-size:11.5px;display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);">
+                  <span>${done ? "✦ " : "⏳ "}${esc(en() ? ev.nameEn : ev.nameZh)}</span>
+                  <strong>${done ? (en() ? "EVOLVED" : "已进化") : `${cur}/${ev.condition.threshold}`}</strong>
+                </div>`;
+              }).join("") : `<div style="font-size:11.5px;color:var(--text-muted);">${en() ? "Pick evolvable relics in combat drafts to track their evolution milestones here." : "战斗选秀获得可进化遗物后，可在此实时追踪进化进度。"}</div>`}
+            </div>
+            <details style="padding:8px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);">
+              <summary style="cursor:pointer;font-size:11.5px;font-weight:700;color:var(--text-muted);">${en() ? "Raw Telemetry JSON ▾" : "查看原始构筑遥测数据（开发者）▾"}</summary>
+              <pre style="font-size:10.5px;margin:6px 0 0;max-height:220px;overflow:auto;">${esc(JSON.stringify(an, null, 2))}</pre>
+            </details>
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>🎭 ${en() ? "Six Expedition Roles" : "六大出征职业图鉴"}</h2></div>
