@@ -946,7 +946,7 @@
     const active = opts.active || "home";
     const activePillar = (active === "home" || active === "play" || active === "expedition" || active === "arena")
       ? active
-      : ((active === "puzzles" || active === "academy" || active === "workshop" || active === "create" || active === "lab") ? "play" : "explore");
+      : ((active === "puzzles" || active === "academy" || active === "workshop" || active === "create") ? "play" : "explore");
     const lang = getLang();
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;

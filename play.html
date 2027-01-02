@@ -493,36 +493,25 @@
         const favs = new Set(Reg.getFavorites());
         const hidden = new Set(Reg.getHiddenModes());
         const modes = Reg.queryModes({ category: catFilter, query: "", favoritesOnly: catFavOnly, includeHidden: catShowHidden });
-        const studioCards = [
-          { id: "workshop", icon: "workshop", tint: "rgba(244, 63, 94, 0.14)", fg: "#e11d48", zh: "创意工坊与沙盒", en: "Workshop & Sandbox" },
-          { id: "lab",      icon: "lab",      tint: "rgba(16, 185, 129, 0.14)", fg: "#059669", zh: "AI 实验室", en: "AI Lab" },
-          { id: "puzzles",  icon: "puzzles",  tint: "rgba(245, 158, 11, 0.14)", fg: "#d97706", zh: "残局解谜", en: "Puzzles" },
-          { id: "academy",  icon: "academy",  tint: "rgba(99, 102, 241, 0.14)", fg: "#4f46e5", zh: "策略学院", en: "Academy" },
-        ];
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
-          <div class="play-studios-grid">
-            ${studioCards.map((sc) => `
-              <a href="${esc(P.portalUrl(sc.id))}" class="portal-mini-card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;text-decoration:none;color:var(--text-strong);">
-                <span style="width:34px;height:34px;border-radius:10px;background:${sc.tint};color:${sc.fg};display:grid;place-items:center;flex-shrink:0;">${P.icon(sc.icon)}</span>
-                <strong style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(en() ? sc.en : sc.zh)}</strong>
-              </a>
-            `).join("")}
-          </div>
-          <div class="portal-panel-head">
-            <h2>${P.icon("play")} ${en() ? `All ${Reg.MODES.length} Modes` : `全部 ${Reg.MODES.length} 种玩法`}</h2>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button class="${catFavOnly ? "btn" : "btn-sec"}" id="catFav" type="button" style="padding:5px 9px;font-size:11.5px;">★ ${favs.size}</button>
-              <button class="${catShowHidden ? "btn" : "btn-sec"}" id="catHid" type="button" style="padding:5px 9px;font-size:11.5px;">👁 ${hidden.size}</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;flex:1;">
+              ${Reg.CATEGORIES.map((c) => `<button type="button" class="${catFilter === c.id ? "btn" : "btn-sec"}" data-c-cat="${c.id}" style="padding:5px 11px;font-size:11.5px;border-radius:999px;">${esc(en() ? c.en : c.zh)}</button>`).join("")}
             </div>
-          </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            ${Reg.CATEGORIES.map((c) => `<button type="button" class="${catFilter === c.id ? "btn" : "btn-sec"}" data-c-cat="${c.id}" style="padding:5px 11px;font-size:11.5px;border-radius:999px;">${esc(en() ? c.en : c.zh)}</button>`).join("")}
+            <div style="display:flex;gap:5px;align-items:center;">
+              <button class="${catFavOnly ? "btn" : "btn-sec"}" id="catFav" type="button" style="padding:4px 9px;font-size:11.5px;">★ ${favs.size}</button>
+              <button class="${catShowHidden ? "btn" : "btn-sec"}" id="catHid" type="button" style="padding:4px 9px;font-size:11.5px;">👁 ${hidden.size}</button>
+            </div>
           </div>
           <div class="portal-card-grid" id="catGrid">
             ${modes.length ? modes.map((m) => {
               const targetUrl = (m.id === "sandbox" || m.id === "workshop_rules")
                 ? P.portalUrl("workshop")
-                : (typeof P.modeUrl === "function" ? P.modeUrl(m.id) : `/mode/${encodeURIComponent(m.id)}`);
+                : (m.id === "puzzle_foundry" || m.id === "endgames" || m.id === "puzzlerush")
+                  ? P.portalUrl("puzzles")
+                  : (m.id === "campaign")
+                    ? P.portalUrl("academy")
+                    : (typeof P.modeUrl === "function" ? P.modeUrl(m.id) : `/mode/${encodeURIComponent(m.id)}`);
               return `<div class="portal-mini-card" style="padding:0;overflow:hidden;${hidden.has(m.id) ? "opacity:0.55;" : ""}">
                 <a href="${esc(targetUrl)}" style="display:block;position:relative;text-decoration:none;overflow:hidden;">
                   <img src="/assets/icons/modes/${encodeURIComponent(m.id)}.svg" alt="" loading="lazy" style="width:100%;height:74px;object-fit:cover;object-position:right center;display:block;" />
@@ -578,14 +567,18 @@
       P.mountPortalShell({
         active: "play",
         activeTab: currentTab,
-        tabs: [
-          { id: "catalog", zh: `🎮 全部 ${Reg.MODES.length} 玩法`, en: `🎮 All ${Reg.MODES.length} Modes` },
-          { id: "nexus", zh: "🔗 枢纽多棋盘", en: "🔗 Nexus Multi-Board" },
-          { id: "tactics", zh: "⚔ 战术对抗 24 技", en: "⚔ Tactics 24-Skill" },
-          { id: "worlds", zh: "🌍 动态世界", en: "🌍 Dynamic Worlds" },
-          { id: "expedition", zh: "🧭 肉鸽远征", en: "🧭 Expedition" },
+        tabs: currentTab === "catalog" ? [] : [
+          { id: "catalog", zh: "← 返回玩法", en: "← All Modes" },
+          { id: "nexus", zh: "🔗 枢纽多棋盘", en: "🔗 Nexus" },
+          { id: "tactics", zh: "⚔ 战术对抗", en: "⚔ Tactics" },
+          { id: "worlds", zh: "🌍 动态世界", en: "🌍 Worlds" },
         ],
-        onTabChange: (t) => { currentTab = t; render(); },
+        onTabChange: (t) => {
+          currentTab = t;
+          const sh = document.getElementById("portalSubbarHost");
+          if (sh && currentTab === "catalog") sh.innerHTML = "";
+          render();
+        },
       });
       render();
     })();

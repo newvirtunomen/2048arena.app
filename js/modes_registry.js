@@ -12,14 +12,14 @@
   const HIDDEN_KEY = "arena2048_hidden_modes_v4";
 
   const CATEGORIES = [
-    { id: "all", i18nKey: "play_cat_all", en: "All Modes", zh: "全部玩法" },
+    { id: "all", i18nKey: "play_cat_all", en: "All", zh: "全部" },
     { id: "classic", i18nKey: "play_cat_classic", en: "Classic", zh: "经典" },
     { id: "speed", i18nKey: "play_cat_speed", en: "Speed", zh: "极速" },
-    { id: "strategy", i18nKey: "play_cat_strategy", en: "Strategy", zh: "策略变体" },
-    { id: "adventure", i18nKey: "play_cat_adventure", en: "Adventure", zh: "冒险肉鸽" },
-    { id: "puzzle", i18nKey: "play_cat_puzzle", en: "Puzzle", zh: "残局战役" },
-    { id: "custom", i18nKey: "play_cat_custom", en: "Custom", zh: "自定义/沙盒" },
-    { id: "multiplayer", i18nKey: "play_cat_multi", en: "Multiplayer", zh: "多人竞技" },
+    { id: "strategy", i18nKey: "play_cat_strategy", en: "Strategy", zh: "策略" },
+    { id: "adventure", i18nKey: "play_cat_adventure", en: "Adventure", zh: "肉鸽" },
+    { id: "puzzle", i18nKey: "play_cat_puzzle", en: "Puzzles & Guide", zh: "残局与教程" },
+    { id: "custom", i18nKey: "play_cat_custom", en: "Workshop", zh: "工坊沙盒" },
+    { id: "multiplayer", i18nKey: "play_cat_multi", en: "Multiplayer", zh: "多人" },
   ];
 
   /** @type {Array<{id:string,category:string,titleEn:string,titleZh:string,descEn:string,descZh:string,rulesEn:string,rulesZh:string,difficulty:number,estMin:number,ranked:boolean,seedable:boolean,aiSupported:boolean,launch:string}>} */
@@ -35,7 +35,6 @@
     // Speed
     { id: "blitz", category: "speed", titleEn: "60s Blitz Sprint", titleZh: "60秒极速冲刺", descEn: "Score as high as possible in 60 seconds.", descZh: "60 秒倒计时内拼手速刷出最高分。", rulesEn: "60-second clock; fastest clean merges win.", rulesZh: "限时 60 秒，倒计时结束结算分数。", difficulty: 3, estMin: 1, ranked: true, seedable: true, aiSupported: false, launch: "builtin:blitz" },
     { id: "speeddeath", category: "speed", titleEn: "Speed-Death (Anti-2048)", titleZh: "极速死局", descEn: "Reach deadlock in the fewest possible moves!", descZh: "反其道而行之：用最少步数把棋盘填死！", rulesEn: "Fill all 16 cells with zero legal moves in minimal moves.", rulesZh: "零合法方向填满棋盘，步数越少排名越高。", difficulty: 4, estMin: 2, ranked: true, seedable: true, aiSupported: true, launch: "builtin:speeddeath" },
-    { id: "puzzlerush", category: "speed", titleEn: "Puzzle Rush", titleZh: "残局连闯 Rush", descEn: "Timed 3-minute / 3-life escalating endgame streak!", descZh: "限时 3 分钟 / 3 条命连续攻克递增难度残局！", rulesEn: "Solve back-to-back verified endgames before timer or 3 lives run out.", rulesZh: "在倒计时或 3 次失误前尽可能多地解开递增残局。", difficulty: 4, estMin: 3, ranked: true, seedable: false, aiSupported: false, launch: "puzzlerush" },
 
     // Strategy
     { id: "nexus", category: "strategy", titleEn: "Nexus (Multi-Board Linked)", titleZh: "Nexus · 多棋盘联动", descEn: "2–3 linked boards with 6 portal types, shared Energy, AP & cross-board fusions.", descZh: "多棋盘导管传送、共享能量/行动点/储备槽与跨盘融合。", rulesEn: "Transfer tiles across portals with energy & cooldown tradeoffs; strict tile conservation.", rulesZh: "通过 6 类受限传送门在多棋盘间调配并跨盘融合方块。", difficulty: 4, estMin: 10, ranked: true, seedable: true, aiSupported: true, launch: "horizons:nexus" },
@@ -64,14 +63,12 @@
     { id: "bomb", category: "adventure", titleEn: "Timed Bomb", titleZh: "定时拆弹", descEn: "Every 10 moves arms a 6-turn bomb tile; defuse by merging for +128 bonus.", descZh: "每 10 步激活 6 回合定时炸弹块，合并拆弹奖 +128 分，超时则封锁格子 4 回合。", rulesEn: "Balance long-term corner anchoring with urgent bomb defusal.", rulesZh: "在角位布局与紧急拆弹间做出战术取舍。", difficulty: 4, estMin: 7, ranked: false, seedable: true, aiSupported: true, launch: "builtin:bomb" },
     { id: "gravity", category: "adventure", titleEn: "Shifting Gravity", titleZh: "动态重力", descEn: "Gravity pulls every N moves in rotating directions.", descZh: "重力方向周期切换自动牵引棋盘。", rulesEn: "Automatic gravity shift every few turns.", rulesZh: "周期性自动施加额外重力方向滑动。", difficulty: 4, estMin: 8, ranked: false, seedable: true, aiSupported: true, launch: "builtin:gravity" },
 
-    // Puzzle (Campaign, Puzzle Foundry & Endgames)
-    { id: "puzzle_foundry", category: "puzzle", titleEn: "Puzzle Foundry (Auto-Verified)", titleZh: "残局工坊 · 程序化生成与求解", descEn: "9 puzzle archetypes solved by BFS/DFS/IDA*/DP with D4 symmetry deduplication.", descZh: "9 类残局自动生成，BFS/DFS/IDA*/DP 精确验证与 D4 对称去重。", rulesEn: "Explicitly distinguishes exact deterministic proofs from statistical estimates.", rulesZh: "严格区分确定性精确证明与随机统计估计。", difficulty: 4, estMin: 5, ranked: false, seedable: true, aiSupported: true, launch: "horizons:foundry" },
-    { id: "campaign", category: "puzzle", titleEn: "Campaign (6 Regions · 24 Stages)", titleZh: "策略世界战役 · 6 区域 24 关", descEn: "Foundations, Frozen Realm, Gravity Lab, Nexus, Tactical Citadel & Singularity.", descZh: "六大主题策略区域渐进解锁机制，含区域 Boss 与 3 星挑战。", rulesEn: "Clear each region's progressive stages & optional bonus for 3 stars.", rulesZh: "循序攻克六大区域并达成额外目标拿满 3 星。", difficulty: 3, estMin: 6, ranked: false, seedable: true, aiSupported: true, launch: "campaign" },
-    { id: "endgames", category: "puzzle", titleEn: "Verified Endgame Library (20+)", titleZh: "残局题库（20 关全验证）", descEn: "Beginner to Grandmaster & BFS-proven pure-logic puzzles.", descZh: "入门到宗师 16 关随机残局 + 4 关 BFS 最优解纯逻辑残局。", rulesEn: "Reach target tile within max moves; beat par for 3 stars.", rulesZh: "限定步数内合成目标块，低于标准步数获 3 星。", difficulty: 4, estMin: 4, ranked: false, seedable: true, aiSupported: true, launch: "academy:endgames" },
+    // Puzzle & Beginner Guide (Consolidated Endgames + Beginner Tutorial)
+    { id: "puzzle_foundry", category: "puzzle", titleEn: "Endgame Challenges", titleZh: "残局挑战合集", descEn: "20 verified endgames, daily tactical puzzle & procedural solver.", descZh: "合并 20 关精选残局、每日残局与随机残局生成，带提示与悔棋。", rulesEn: "Reach target tile within move limit; BFS hints & undo included.", rulesZh: "限定步数达成目标块，支持智能提示、悔棋与通关记录。", difficulty: 3, estMin: 5, ranked: false, seedable: true, aiSupported: true, launch: "horizons:foundry" },
+    { id: "campaign", category: "puzzle", titleEn: "Beginner Guide & Dojo", titleZh: "新手教程与实战道场", descEn: "Interactive corner-lock, snake-chain & recovery drills + 24-stage campaign.", descZh: "手把手交互式教学（角位锁定、蛇形长链、脱困）与 24 关渐进战役。", rulesEn: "Practice live with instant coach feedback and AI step demos.", rulesZh: "滑动实战演练，教练实时点评并支持 AI 演示一步。", difficulty: 1, estMin: 5, ranked: false, seedable: true, aiSupported: true, launch: "campaign" },
 
-    // Custom & Sandbox
-    { id: "sandbox", category: "custom", titleEn: "Advanced Sandbox", titleZh: "高级自由沙盒", descEn: "Edit any cell, tune spawn odds, rules, items & AI freely (unranked).", descZh: "自由摆块、调节出块率/规则/道具与 AI（严格隔离正式榜单）。", rulesEn: "Zero restrictions; sandbox runs never enter competitive leaderboards.", rulesZh: "完全自由实验环境，成绩绝不计入正式竞技榜。", difficulty: 1, estMin: 5, ranked: false, seedable: true, aiSupported: true, launch: "sandbox" },
-    { id: "workshop_rules", category: "custom", titleEn: "Custom Rule Workshop", titleZh: "可视化规则工坊", descEn: "Build, validate & publish no-code declarative rulesets.", descZh: "无代码组合规则、自动冲突校验与社区发布。", rulesEn: "Declarative RuleSet Schema v2 — zero untrusted user JS.", rulesZh: "声明式安全规则配置，禁止任意脚本执行。", difficulty: 2, estMin: 5, ranked: false, seedable: true, aiSupported: true, launch: "workshop" },
+    // Custom Workshop & Sandbox (Merged)
+    { id: "workshop_rules", category: "custom", titleEn: "Workshop & Sandbox", titleZh: "创意工坊与沙盒", descEn: "Custom board shapes (Cross/Diamond/Ring/Hex), free tile painter & no-code rules.", descZh: "自由摆块、7 种异形棋盘切换、无代码规则积木与社区发布。", rulesEn: "Design any shape board (3×3–6×6) and test-play immediately.", rulesZh: "支持 3×3~6×6 尺寸、7 种棋盘形状与实时试玩。", difficulty: 1, estMin: 5, ranked: false, seedable: true, aiSupported: true, launch: "workshop" },
 
     // Multiplayer
     { id: "tactics", category: "multiplayer", titleEn: "Tactics (Turn-Based 24-Skill Duel)", titleZh: "Tactics · 回合制战术对抗", descEn: "24 equally unlocked skills, Energy economy, telegraphed attacks & counterplay.", descZh: "24 种公平开放战术技能、能量博弈、强制提前预告与镜像反制。", rulesEn: "Play vs Tactics AI, Local Hotseat, or Async REST rooms with independent Glicko-2.", rulesZh: "支持人机、本地双人与异步在线回合制对抗，独立战术排位。", difficulty: 4, estMin: 8, ranked: true, seedable: true, aiSupported: true, launch: "horizons:tactics" },

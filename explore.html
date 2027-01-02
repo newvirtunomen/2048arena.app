@@ -265,8 +265,16 @@
             </a>
           </div>
 
-          <div class="me-sec-title">${en() ? "More & Open Source" : "更多与开源"}</div>
+          <div class="me-sec-title">${en() ? "AI Research & Open Source" : "AI 研究与开源"}</div>
           <div class="me-list-card">
+            <a class="me-row" href="${esc(P.portalUrl("lab"))}">
+              <span class="me-row-ico" style="background:rgba(16,185,129,0.14);color:#059669;" aria-hidden="true">${P.icon("lab")}</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "AI Lab & Model Trainer" : "AI 实验室"}</strong>
+                <small>${en() ? "1-click neural AI training · 11 algorithms · Live demo" : "一键训练专属 AI · 11 种算法评测 · 实战演练"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>
             <a class="me-row" href="${esc(P.portalUrl("developer"))}">
               <span class="me-row-ico is-slate" aria-hidden="true">${P.icon("developer")}</span>
               <span class="me-row-copy">

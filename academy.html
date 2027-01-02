@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Strategy Academy & Puzzle Foundry — 2048 Arena (academy.2048arena.app)</title>
+  <title>Beginner Guide & Strategy Dojo — 2048 Arena</title>
   <meta name="description" content="2048 Arena Academy: Procedural Puzzle Foundry (Exact Solvers + D4 Dedup), 6-Region Campaign, 12 Strategy Lessons & 20 Verified Endgames." />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/css/design_system.css?v=601" />
@@ -149,7 +149,7 @@
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🥋 ${en() ? "Interactive Strategy Dojo" : "交互式策略实战道场"}</h2>
+              <h2>🥋 ${en() ? "Beginner Guide & Strategy Dojo" : "新手教程 · 交互式实战道场"}</h2>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
                 ${DOJO_DRILLS.map((d, i) => `<button type="button" data-dojo-pick="${i}" class="${i === dojoIdx ? "btn" : "btn-sec"}" style="padding:4px 8px;font-size:11px;">${esc(en() ? d.en : d.zh)}</button>`).join("")}
               </div>
