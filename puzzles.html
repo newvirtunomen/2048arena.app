@@ -48,27 +48,61 @@
       let dailyMoves = 0;
 
       let egFilter = "all";
+      let playHistory = [];
+      let pzHintText = "";
+      const SOLVED_KEY = "arena2048_solved_puzzles_v1";
+      function getSolvedSet() {
+        try { return new Set(JSON.parse(localStorage.getItem(SOLVED_KEY) || "[]")); } catch { return new Set(); }
+      }
+      function markSolved(id) {
+        if (!id) return;
+        const s = getSolvedSet(); s.add(id);
+        try { localStorage.setItem(SOLVED_KEY, JSON.stringify([...s])); } catch {}
+      }
+      function computeSmartHint(grid, goalTile) {
+        const dirs = [0, 1, 2, 3];
+        const arrows = ["↑ 上", "↓ 下", "← 左", "→ 右"];
+        let bestDir = -1, bestVal = -Infinity;
+        for (const d of dirs) {
+          const r = Core.moveMatrixPure(grid, d, "normal");
+          if (!r.moved) continue;
+          const flat = r.grid.flat();
+          const mx = Math.max(...flat);
+          const emp = flat.filter((x) => x === 0).length;
+          const val = (mx >= goalTile ? 1e6 : 0) + mx * 4 + r.gain * 3 + emp * 18;
+          if (val > bestVal) { bestVal = val; bestDir = d; }
+        }
+        return bestDir >= 0 ? (en() ? `Recommended move: ${["↑ Up", "↓ Down", "← Left", "→ Right"][bestDir]}` : `💡 推荐方向：${arrows[bestDir]}`) : (en() ? "No legal moves left — try Undo or Reset." : "当前无合法步，请点「悔棋」或「重置」。");
+      }
 
-      function renderPlayable(curPuzzle, curGrid, curMoves, onMove, onReset, headerExtraHtml = "", footerExtraHtml = "") {
+      function renderPlayable(curPuzzle, curGrid, curMoves, onMove, onReset, headerExtraHtml = "", footerExtraHtml = "", onUndo = null, onNext = null) {
         const v = curPuzzle.verification || {};
         const maxTile = Math.max(...curGrid.flat());
         const solved = maxTile >= curPuzzle.goalTile;
+        if (solved) markSolved(curPuzzle.canonicalHashD4 || curPuzzle.id || curPuzzle.title);
+        const solvedCount = getSolvedSet().size;
         const badge = v.verificationStatus === "exact_proof" ? "✓ EXACT PROOF" : "≈ STATISTICAL ESTIMATE";
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
               <h2>🧩 ${esc(curPuzzle.title || (en() ? "Puzzle Foundry" : "残局工坊"))}</h2>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">${headerExtraHtml}<button class="btn-sec" id="pzReset" type="button" style="padding:4px 8px;font-size:11px;">↺ ${en() ? "Reset" : "重置"}</button></div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">${headerExtraHtml}
+                ${onUndo ? `<button class="btn-sec" id="pzUndo" type="button" ${!playHistory.length ? "disabled" : ""} style="padding:4px 8px;font-size:11px;">↶ ${en() ? "Undo" : "悔棋"}</button>` : ""}
+                <button class="btn-sec" id="pzHint" type="button" style="padding:4px 8px;font-size:11px;">💡 ${en() ? "Hint" : "提示"}</button>
+                <button class="btn-sec" id="pzReset" type="button" style="padding:4px 8px;font-size:11px;">↺ ${en() ? "Reset" : "重置"}</button>
+                ${onNext ? `<button class="btn" id="pzNext" type="button" style="padding:4px 9px;font-size:11px;">⏭ ${en() ? "Next" : "下一题"}</button>` : ""}
+              </div>
             </div>
             ${P.renderGridHtml(curGrid, { maxW: 340 })}
+            ${pzHintText ? `<div class="ds-notice" style="width:100%;text-align:center;font-weight:800;">${esc(pzHintText)}</div>` : ""}
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>🎯 ${en() ? "Goal & Proof" : "目标与求解校验"}</h2><span class="ds-badge ${solved ? "ds-badge-ok" : ""}">${solved ? "✓ SOLVED" : badge}</span></div>
+            <div class="portal-panel-head"><h2>🎯 ${en() ? "Goal & Proof" : "目标与求解校验"}</h2><span class="ds-badge ${solved ? "ds-badge-ok" : ""}">${solved ? (en() ? "✓ SOLVED!" : "✓ 通关成功！") : badge}</span></div>
             <div class="portal-kpi-row">
               <span class="portal-kpi">Goal <strong>${curPuzzle.goalTile}</strong></span>
               <span class="portal-kpi">Moves <strong>${curMoves}</strong></span>
               <span class="portal-kpi">Optimal <strong>${v.optimalMoves ?? v.moves ?? "?"}</strong></span>
-              <span class="portal-kpi">Tier <strong>${esc(curPuzzle.difficulty?.tier || "Balanced")}</strong></span>
+              <span class="portal-kpi">★ ${en() ? "Cleared" : "已通关"} <strong>${solvedCount}</strong></span>
             </div>
             ${P.renderControlHintHtml()}
             <div class="portal-controls-pad">
@@ -76,13 +110,19 @@
               <button class="btn" type="button" data-pz-d="2">←</button><button class="btn" type="button" data-pz-d="1">↓</button><button class="btn" type="button" data-pz-d="3">→</button>
             </div>
             ${footerExtraHtml}
-            <div id="pzMsg" class="ds-notice">D4 Hash: <code>${esc(curPuzzle.canonicalHashD4)}</code> · Solver: ${esc(v.solver || "bfs")} · Basis: ${esc(curPuzzle.difficulty?.difficultyBasis || "algorithm_estimated")}</div>
+            <div id="pzMsg" class="ds-notice">D4 Hash: <code>${esc(curPuzzle.canonicalHashD4)}</code> · Solver: ${esc(v.solver || "bfs")}</div>
           </aside>
         </div>`;
 
         const gridEl = main.querySelector(".h4-grid");
         if (gridEl) P.bindBoardSwipe(gridEl, onMove);
         document.getElementById("pzReset").onclick = onReset;
+        const hBtn = document.getElementById("pzHint");
+        if (hBtn) hBtn.onclick = () => { pzHintText = computeSmartHint(curGrid, curPuzzle.goalTile); render(); };
+        const uBtn = document.getElementById("pzUndo");
+        if (uBtn && onUndo) uBtn.onclick = onUndo;
+        const nBtn = document.getElementById("pzNext");
+        if (nBtn && onNext) nBtn.onclick = onNext;
         main.querySelectorAll("[data-pz-d]").forEach((b) => { b.onclick = () => onMove(Number(b.getAttribute("data-pz-d"))); });
       }
 
@@ -92,24 +132,31 @@
         </select>
         <button class="btn" id="pfGen" type="button" style="padding:4px 9px;font-size:11px;">⚙ ${en() ? "Generate" : "生成新残局"}</button>`;
         const ftr = `<button class="btn-sec" id="pfPub" type="button" style="padding:6px 10px;font-size:11.5px;">🌐 ${en() ? "Publish to Foundry (D4 Dedup)" : "发布至残局库（D4 去重）"}</button>`;
+        const nextPuzzle = () => {
+          const arch = document.getElementById("pfArch")?.value || puzzle.archetype;
+          puzzle = Pf.generateProceduralPuzzle(arch, `PF-${Date.now().toString(36)}`);
+          playGrid = puzzle.grid.map((r) => r.slice());
+          playMoves = 0; playHistory = []; pzHintText = "";
+          render();
+        };
         renderPlayable(
           puzzle,
           playGrid,
           playMoves,
           (dir) => {
             const mv = Core.moveMatrixPure(playGrid, dir, "normal");
-            if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
+            if (mv.moved) {
+              playHistory.push(playGrid.map((r) => r.slice()));
+              playGrid = mv.grid; playMoves++; pzHintText = ""; render();
+            }
           },
-          () => { playGrid = puzzle.grid.map((r) => r.slice()); playMoves = 0; render(); },
+          () => { playGrid = puzzle.grid.map((r) => r.slice()); playMoves = 0; playHistory = []; pzHintText = ""; render(); },
           hdr,
-          ftr
+          ftr,
+          () => { if (!playHistory.length) return; playGrid = playHistory.pop(); playMoves = Math.max(0, playMoves - 1); pzHintText = ""; render(); },
+          nextPuzzle
         );
-        document.getElementById("pfGen").onclick = () => {
-          puzzle = Pf.generateProceduralPuzzle(document.getElementById("pfArch").value, `PF-${Date.now().toString(36)}`);
-          playGrid = puzzle.grid.map((r) => r.slice());
-          playMoves = 0;
-          render();
-        };
+        document.getElementById("pfGen").onclick = nextPuzzle;
         const pubBtn = document.getElementById("pfPub");
         pubBtn.onclick = async () => {
           pubBtn.disabled = true;

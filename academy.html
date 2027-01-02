@@ -36,9 +36,28 @@
       const en = () => P.isEn();
       const main = document.getElementById("academyPortalMain");
 
-      let tab = new URLSearchParams(location.search).get("tab") || "foundry";
+      let tab = new URLSearchParams(location.search).get("tab") || "lessons";
       if (tab === "endgames") tab = "lessons";
-      if (!["foundry", "campaign", "lessons"].includes(tab)) tab = "foundry";
+      if (!["foundry", "campaign", "lessons"].includes(tab)) tab = "lessons";
+
+      const DOJO_DRILLS = [
+        { id: "corner", zh: "角位锁定", en: "Corner Lock", tipZh: "把最大块死锁在左上角，只用「左 / 上」主轴合并！", tipEn: "Anchor the max tile in top-left; prioritize Left & Up.", grid: [[256, 128, 32, 8], [64, 32, 16, 4], [16, 8, 4, 2], [4, 2, 0, 0]] },
+        { id: "snake",  zh: "蛇形长链", en: "Snake Chain", tipZh: "保持第一行从左到右递减、第二行从右到左递减，一口气连锁合成 512！", tipEn: "Keep an S-curve chain to trigger a cascading 512 merge!", grid: [[256, 128, 64, 32], [4, 8, 16, 32], [2, 2, 0, 0], [0, 0, 0, 0]] },
+        { id: "rescue", zh: "边缘脱困", en: "Edge Rescue", tipZh: "当最大块意外滑出角落时，先填满顶行再果断左移归位！", tipEn: "Fill the top row first, then slide Left to restore the corner!", grid: [[0, 256, 128, 64], [16, 32, 16, 8], [8, 4, 4, 2], [2, 0, 0, 0]] },
+      ];
+      let dojoIdx = 0;
+      let dojoGrid = DOJO_DRILLS[0].grid.map((r) => r.slice());
+      let dojoMoves = 0;
+      let dojoFeedback = "";
+
+      function evaluateDojoBoard(g) {
+        const flat = g.flat();
+        const maxV = Math.max(...flat);
+        const cornerOk = g[0][0] === maxV || g[0][3] === maxV || g[3][0] === maxV || g[3][3] === maxV;
+        const empty = flat.filter((v) => v === 0).length;
+        const mono = (g[0][0] >= g[0][1] && g[0][1] >= g[0][2] && g[0][2] >= g[0][3]);
+        return { maxV, cornerOk, empty, mono };
+      }
       let puzzle = Pf.generateProceduralPuzzle("unique_first_move", "ACAD-INIT");
       let playGrid = puzzle.grid.map((r) => r.slice());
       let playMoves = 0;
@@ -125,9 +144,31 @@
       function renderLessons() {
         const lessons = Tr?.STRATEGY_CURRICULUM || Tr?.LESSONS || [];
         const endgames = Tr?.TIERED_ENDGAMES || Tr?.ENDGAME_PUZZLES || [];
+        const drill = DOJO_DRILLS[dojoIdx] || DOJO_DRILLS[0];
+        const ev = evaluateDojoBoard(dojoGrid);
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
-            <div class="portal-panel-head"><h2>📚 ${en() ? `Interactive Strategy Lessons (${lessons.length})` : `交互式策略课程（${lessons.length} 课）`}</h2></div>
+            <div class="portal-panel-head">
+              <h2>🥋 ${en() ? "Interactive Strategy Dojo" : "交互式策略实战道场"}</h2>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                ${DOJO_DRILLS.map((d, i) => `<button type="button" data-dojo-pick="${i}" class="${i === dojoIdx ? "btn" : "btn-sec"}" style="padding:4px 8px;font-size:11px;">${esc(en() ? d.en : d.zh)}</button>`).join("")}
+              </div>
+            </div>
+            <div class="mode-stage-wrap" style="padding:12px;">
+              <div class="portal-kpi-row">
+                <span class="portal-kpi">${en() ? "Corner" : "角位"} <strong>${ev.cornerOk ? "✓ 稳锁" : "⚠ 偏移"}</strong></span>
+                <span class="portal-kpi">${en() ? "Top Monotonic" : "顶行单调"} <strong>${ev.mono ? "✓ 优" : "○ 一般"}</strong></span>
+                <span class="portal-kpi">${en() ? "Empty" : "空格"} <strong>${ev.empty}</strong></span>
+                <span class="portal-kpi">${en() ? "Max" : "最大"} <strong>${ev.maxV}</strong></span>
+              </div>
+              ${P.renderGridHtml(dojoGrid, { maxW: 300 })}
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+                <button class="btn" id="dojoAiStep" type="button" style="padding:5px 11px;font-size:11.5px;">🤖 ${en() ? "AI Demo Step" : "AI 演示一步"}</button>
+                <button class="btn-sec" id="dojoReset" type="button" style="padding:5px 10px;font-size:11.5px;">↺ ${en() ? "Reset" : "重置演练"}</button>
+              </div>
+              <div class="ds-notice" style="width:100%;font-size:11.5px;">${esc(dojoFeedback || (en() ? drill.tipEn : drill.tipZh))}</div>
+            </div>
+            <div class="portal-panel-head" style="margin-top:6px;"><h2>📚 ${en() ? `Strategy Lessons (${lessons.length})` : `策略百科课程（${lessons.length} 课）`}</h2></div>
             <div class="portal-card-grid">
               ${lessons.map((l, i) => `<div class="portal-mini-card">
                 <div>
@@ -153,6 +194,39 @@
             }).join("")}
           </aside>
         </div>`;
+        const doDojoMove = (dir) => {
+          const mv = Core.moveMatrixPure(dojoGrid, dir, "normal");
+          if (!mv.moved) return;
+          dojoGrid = mv.grid;
+          dojoMoves++;
+          const nextEv = evaluateDojoBoard(dojoGrid);
+          dojoFeedback = nextEv.cornerOk
+            ? (en() ? `✓ Great move! Corner locked (Max ${nextEv.maxV}, +${mv.gain} pts).` : `✓ 漂亮！最大块稳锁角落（+${mv.gain} 分，空格 ${nextEv.empty}）。`)
+            : (en() ? "⚠ Careful! Max tile left the corner — recover immediately." : "⚠ 注意：最大块滑离角落了，尽量只用左/上两个主方向！");
+          render();
+        };
+        const dojoEl = main.querySelector(".h4-grid");
+        if (dojoEl) P.bindBoardSwipe(dojoEl, doDojoMove);
+        main.querySelectorAll("[data-dojo-pick]").forEach((b) => {
+          b.onclick = () => {
+            dojoIdx = Number(b.getAttribute("data-dojo-pick"));
+            dojoGrid = DOJO_DRILLS[dojoIdx].grid.map((r) => r.slice());
+            dojoMoves = 0; dojoFeedback = "";
+            render();
+          };
+        });
+        document.getElementById("dojoReset").onclick = () => { dojoGrid = drill.grid.map((r) => r.slice()); dojoMoves = 0; dojoFeedback = ""; render(); };
+        document.getElementById("dojoAiStep").onclick = () => {
+          let bestDir = -1, bestVal = -Infinity;
+          for (const d of [2, 0, 3, 1]) {
+            const mv = Core.moveMatrixPure(dojoGrid, d, "normal");
+            if (!mv.moved) continue;
+            const e2 = evaluateDojoBoard(mv.grid);
+            const score = (e2.cornerOk ? 400 : 0) + (e2.mono ? 200 : 0) + e2.empty * 30 + mv.gain;
+            if (score > bestVal) { bestVal = score; bestDir = d; }
+          }
+          if (bestDir >= 0) doDojoMove(bestDir);
+        };
         main.querySelectorAll("[data-ac-lesson]").forEach((btn) => {
           btn.onclick = () => {
             const l = lessons.find((x) => x.id === btn.getAttribute("data-ac-lesson"));

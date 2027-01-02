@@ -123,6 +123,16 @@
     .mode-related-pill:hover { border-color: var(--btn-bg); }
     .cube3d-layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 460px; }
     .cube3d-layer { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border); }
+    .mode-void-cell { visibility: hidden !important; pointer-events: none !important; }
+    .mode-portal-cell { box-shadow: inset 0 0 0 2.5px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.55) !important; position: relative; }
+    .mode-portal-tag { position: absolute; top: 2px; right: 4px; font-size: 9px; font-weight: 900; color: #38bdf8; }
+    .mode-toroidal-grid { border: 2.5px dashed #f59e0b !important; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.16), 0 14px 34px -8px rgba(24, 24, 27, 0.32) !important; }
+    .mode-blackhole-cell { background: radial-gradient(circle, #09090b 35%, #4c1d95 78%, #7c3aed 100%) !important; color: #e9d5ff !important; box-shadow: 0 0 14px rgba(124, 58, 237, 0.65) !important; }
+    .mode-hex-grid { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 10px; border-radius: 22px; background: linear-gradient(160deg, #2b2724 0%, #1c1917 100%); border: 1px solid rgba(255,255,255,0.10); width: 100%; max-width: 350px; }
+    .mode-hex-row { display: flex; justify-content: center; gap: 5px; }
+    .mode-hex-cell { width: 54px; height: 60px; clip-path: polygon(50% 0%, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%); display: grid; place-items: center; font-weight: 900; font-size: 15px; background: rgba(255,255,255,0.09); color: #a8a29e; }
+    .mode-dual-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 560px; }
+    @media (max-width: 520px) { .mode-dual-wrap { grid-template-columns: 1fr; max-width: 310px; } }
   </style>
 </head>
 <body>
@@ -177,6 +187,7 @@
         puzzlerush: "puzzles",
         campaign: "academy",
         workshop_rules: "workshop",
+        sandbox: "workshop",
         pvp: "arena",
         async_challenge: "arena",
       };
@@ -224,7 +235,7 @@
         if (id === "threes") return { modeId: "threes", mergeRule: "threes", goalTile: 1536 };
         if (id === "toroidal") return { modeId: "toroidal", topology: "toroidal" };
         if (id === "portal") return { modeId: "portal", topology: "portal", portals: [[0, 3, 3, 0]] };
-        if (id === "hex6" || id === "hex") return { modeId: id, topology: "hex6" };
+        if (id === "hex6" || id === "hex") return { modeId: id, rows: 5, cols: 5, topology: "hex6", obstacles: [[0, 0], [0, 1], [1, 0], [3, 4], [4, 3], [4, 4]] };
         if (id === "obstacle") return { modeId: "obstacle", obstacles: [[1, 1], [2, 2]] };
         if (id === "cross_mask") return { modeId: "cross_mask", rows: 5, cols: 5, obstacles: [[0, 0], [0, 4], [4, 0], [4, 4]] };
         if (id === "blackhole") return { modeId: "blackhole", blackholes: [[1, 2]] };
@@ -270,6 +281,7 @@
 
       // Bespoke state for Nexus / Tactics / Dynamic Worlds / 3D / Standard Engine 6.0
       let sess = null;
+      let sessB = null;
       let nxState = null;
       let tacState = null;
       let dwState = null;
@@ -353,7 +365,11 @@
           dwState = DW.createDynamicWorldState("glacier_shift", currentSeed);
         } else if (modeId === "cube3d") {
           cube3d = init3DCube();
+        } else if (modeId === "dual") {
+          sess = E5.createSession({ seed: `${currentSeed}-A`, rules: { modeId: "dual", rows: 4, cols: 4 } });
+          sessB = E5.createSession({ seed: `${currentSeed}-B`, rules: { modeId: "dual", rows: 4, cols: 4 } });
         } else {
+          sessB = null;
           const effRules = practiceOverride ? Object.assign({}, baseRules, { competitive: false, allowAiAssist: true }) : baseRules;
           sess = E5.createSession({ seed: currentSeed, rules: effRules });
           if (baseRules.timeLimitSec > 0) {
@@ -371,20 +387,57 @@
       function renderCustomBoard(session) {
         const g = session.grid;
         const cols = g[0].length;
+        const topo = session.rules.topology || "";
+        // Hexagonal 19-cell honeycomb view for hex / hex6
+        if (topo === "hex6" || modeId === "hex" || modeId === "hex6") {
+          const hexRows = [
+            [[0,2],[0,3],[0,4]],
+            [[1,1],[1,2],[1,3],[1,4]],
+            [[2,0],[2,1],[2,2],[2,3],[2,4]],
+            [[3,0],[3,1],[3,2],[3,3]],
+            [[4,0],[4,1],[4,2]],
+          ];
+          return `<div class="mode-hex-grid" aria-label="Hexagonal 19-cell Board">
+            ${hexRows.map((coords) => `<div class="mode-hex-row">${coords.map(([r, c]) => {
+              const v = (g[r] && g[r][c] > 0) ? g[r][c] : 0;
+              return `<div class="h4-cell mode-hex-cell ${v > 0 ? "h4-cell-tile" : ""}" data-v="${v}">${v > 0 ? v : ""}</div>`;
+            }).join("")}</div>`).join("")}
+          </div>`;
+        }
+        // Dual synchronized boards view
+        if (modeId === "dual" && sessB) {
+          const renderOne = (s, lbl) => `<div class="h4-board-panel active" style="padding:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;margin-bottom:5px;">
+              <span>${lbl}</span><span>${s.score} · Max ${s.maxTile}</span>
+            </div>
+            ${P.renderGridHtml(s.grid, { maxW: 250 })}
+          </div>`;
+          return `<div class="mode-dual-wrap">${renderOne(session, en() ? "Board A" : "左盘 A")}${renderOne(sessB, en() ? "Board B" : "右盘 B")}</div>`;
+        }
         const fogMask = session.rules.fogEnabled ? E5.getFogVisibilityMask(session) : null;
         const convRow = session.rules.conveyorRow;
         const bomb = session.activeBomb;
+        const portalMap = new Map();
+        (session.rules.portals || []).forEach((pt, idx) => {
+          const tag = String.fromCharCode(65 + idx);
+          portalMap.set(`${pt[0]},${pt[1]}`, `🌀${tag}`);
+          portalMap.set(`${pt[2]},${pt[3]}`, `🌀${tag}`);
+        });
+        const isCross = modeId === "cross_mask";
+        const isToroidal = topo === "toroidal" || modeId === "toroidal";
         const cellFont = cols >= 6 ? 13 : (cols === 5 ? 15 : 18);
-        return `<div class="h4-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));max-width:${cols >= 5 ? 360 : 330}px;">
+        return `<div class="h4-grid ${isToroidal ? "mode-toroidal-grid" : ""}" style="grid-template-columns:repeat(${cols},minmax(0,1fr));max-width:${cols >= 5 ? 360 : 330}px;">
           ${g.map((row, r) => row.map((v, c) => {
+            const isVoid = v === -9 || (isCross && v === -1);
             const isFog = fogMask && !fogMask[r][c] && v > 0;
             const isConv = convRow === r;
             const isBomb = bomb && bomb.r === r && bomb.c === c;
-            const cls = `h4-cell ${isFog ? "mode-fog-cell" : ""} ${isConv ? "mode-conveyor-row" : ""} ${isBomb ? "mode-bomb-cell" : ""}`;
-            const label = isFog ? "?" : (v === -1 ? "■" : (v === -2 ? "●" : (v > 0 ? String(v) : "")));
-            const extra = isBomb ? `<sup style="font-size:9px;color:#ef4444;margin-left:1px;">💣${bomb.turnsLeft}</sup>` : "";
-            const clickAttr = modeId === "sandbox" ? `data-sb-cell="${r},${c}"` : "";
-            return `<div class="${cls}" data-v="${isFog ? 0 : v}" ${clickAttr} style="font-size:${cellFont}px;cursor:${modeId === "sandbox" ? "pointer" : "default"};">${label}${extra}</div>`;
+            const isHole = v === -2;
+            const pTag = portalMap.get(`${r},${c}`) || "";
+            const cls = `h4-cell ${v > 0 ? "h4-cell-tile" : ""} ${isVoid ? "mode-void-cell" : ""} ${isFog ? "mode-fog-cell" : ""} ${isConv ? "mode-conveyor-row" : ""} ${isBomb ? "mode-bomb-cell" : ""} ${isHole ? "mode-blackhole-cell" : ""} ${pTag ? "mode-portal-cell" : ""}`;
+            const label = isVoid ? "" : (isFog ? "?" : (v === -1 ? "■" : (v === -2 ? "●" : (v > 0 ? String(v) : ""))));
+            const extra = (pTag ? `<span class="mode-portal-tag">${pTag}</span>` : "") + (isBomb ? `<sup style="font-size:9px;color:#ef4444;margin-left:1px;">💣${bomb.turnsLeft}</sup>` : "");
+            return `<div class="${cls}" data-v="${isFog || isVoid ? 0 : v}" style="font-size:${cellFont}px;">${label}${extra}</div>`;
           }).join("")).join("")}
         </div>`;
       }
@@ -579,6 +632,12 @@
           else if (modeId === "tactics" && tacState) { Tac.applyTacticsMove(tacState, d); }
           else if (modeId === "dynamic_worlds" && dwState) { DW.applyDynamicWorldMove(dwState, d); }
           else if (modeId === "cube3d" && cube3d) { move3DCube(d); }
+          else if (modeId === "dual" && sess && sessB) {
+            E5.applyAction(sess, { type: "move", dir: d });
+            E5.applyAction(sessB, { type: "move", dir: d });
+            if (sessB.status !== "active" && sess.status === "active") { sess.status = sessB.status; sess.endReason = "board_b_deadlock"; }
+            setBest(sess.score + sessB.score);
+          }
           else if (sess) { E5.applyAction(sess, { type: "move", dir: d }); }
           render();
         };
@@ -624,15 +683,11 @@
         };
 
         main.querySelectorAll("[data-m-dir]").forEach((b) => { b.onclick = () => handleDir(Number(b.getAttribute("data-m-dir"))); });
-        if (modeId === "cube3d") {
+        if (modeId === "cube3d" || modeId === "dual") {
           main.querySelectorAll(".h4-grid").forEach((gEl) => P.bindBoardSwipe(gEl, (d) => handleDir(d)));
         } else {
-          const gridEl = main.querySelector(".h4-grid");
+          const gridEl = main.querySelector(".h4-grid, .mode-hex-grid");
           if (gridEl && modeId !== "sandbox") P.bindBoardSwipe(gridEl, (d) => handleDir(d));
-          if (modeId === "sandbox") {
-            const padEl = main.querySelector(".portal-controls-pad");
-            if (padEl) padEl.style.display = "grid";
-          }
         }
 
         main.querySelectorAll("[data-sb-brush]").forEach((b) => { b.onclick = () => { sandboxBrush = Number(b.getAttribute("data-sb-brush")); render(); }; });

@@ -204,7 +204,7 @@
       const en = () => P.isEn();
       const main = document.getElementById("exploreMain");
 
-      let userState = { signedIn: false, name: en() ? "Guest" : "游客" };
+      let userState = P.getLocalUser ? P.getLocalUser() : { signedIn: false, name: en() ? "Guest" : "游客", avatar: "tile2048" };
 
       function readLocalStats() {
         let bestScore = 0, bestTile = 2, games = 0;
@@ -231,7 +231,7 @@
         main.innerHTML = `<div class="me-wrap">
           <section class="me-hero">
             <div class="me-hero-top">
-              <div class="me-ava-ring" aria-hidden="true">${P.icon("profile")}</div>
+              <div class="me-ava-ring" aria-hidden="true">${P.renderMyAvatarHtml ? P.renderMyAvatarHtml(56, userState.avatar) : P.icon("profile")}</div>
               <div class="me-identity">
                 <strong>${esc(userState.name)}</strong>
                 <span>${userState.signedIn ? (en() ? "2048 Arena Player" : "2048 Arena 棋手") : (en() ? "Local Guest · Sync anytime" : "本地游客 · 随时登录云同步")}</span>

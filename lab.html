@@ -44,13 +44,17 @@
       const en = () => P.isEn();
       const main = document.getElementById("labPortalMain");
 
-      let tab = new URLSearchParams(location.search).get("tab") || "explorer";
+      let tab = new URLSearchParams(location.search).get("tab") || "training";
       let trSession = null;
       let trMsg = "";
       let trArch = "light_4x4";
       let trAlgo = "tc";
       let trSch = "cosine_anneal";
       let trEps = 12;
+      let trRunningPreset = false;
+      let trDemoGrid = null;
+      let trDemoScore = 0;
+      let trDemoMoves = 0;
       let bmAlgoId = "expectimax";
       let bmModeId = "normal";
       let bmGamesCnt = 4;
@@ -175,25 +179,43 @@
       function renderTraining() {
         const models = reg.listModels();
         const lastPt = trSession && trSession.history.length ? trSession.history[trSession.history.length - 1] : null;
+        const pct = trSession && trSession.config.episodes ? Math.min(100, Math.round(((lastPt ? lastPt.episode : 0) / trSession.config.episodes) * 100)) : 0;
+        const presets = [
+          { id: "quick",  eps: 24,  arch: "light_4x4",    algo: "tc",        zh: "⚡ 极速入门", en: "⚡ Quick Start",  subZh: "24 局 · ~2 秒", subEn: "24 eps · ~2s" },
+          { id: "pro",    eps: 60,  arch: "light_4x4",    algo: "tc",        zh: "🔥 进阶冲分", en: "🔥 Pro Trainer",  subZh: "60 局 · ~6 秒", subEn: "60 eps · ~6s" },
+          { id: "master", eps: 150, arch: "standard_6x4", algo: "td_lambda", zh: "👑 大师强化", en: "👑 Master RL",    subZh: "150 局 · 更强棋力", subEn: "150 eps · Stronger" },
+        ];
         main.innerHTML = `<div class="portal-split" style="max-width:960px;width:100%;margin:0 auto;align-items:start;">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>${en() ? "N-Tuple RL Trainer" : "强化学习训练台"}</h2>
-              <span class="ds-badge">${trSession ? esc(trSession.status) : "IDLE"}</span>
+              <h2>${en() ? "Train Your Own AI (1-Click)" : "一键训练专属 AI"}</h2>
+              <span class="ds-badge">${trRunningPreset ? (en() ? "TRAINING..." : "训练中…") : (trSession ? esc(trSession.status) : "READY")}</span>
             </div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+              ${presets.map((pr) => `<button type="button" class="portal-mini-card" data-tr-preset="${pr.id}" ${trRunningPreset ? "disabled" : ""} style="text-align:left;cursor:pointer;padding:10px;border:1.5px solid var(--border);">
+                <strong style="font-size:12.5px;color:var(--text-strong);">${esc(en() ? pr.en : pr.zh)}</strong>
+                <small style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${esc(en() ? pr.subEn : pr.subZh)}</small>
+              </button>`).join("")}
+            </div>
+            ${trSession ? `<div class="ds-bar-track"><div class="ds-bar-fill" style="width:${pct}%;"></div></div>` : ""}
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn" id="tStart" type="button" style="padding:7px 14px;font-size:12.5px;">▶ ${en() ? "Train Batch (+6)" : "训练一批 (+6 局)"}</button>
+              <button class="btn" id="tStart" type="button" ${trRunningPreset ? "disabled" : ""} style="padding:7px 14px;font-size:12.5px;">▶ ${en() ? "Train Batch (+6)" : "继续训练 (+6 局)"}</button>
+              <button class="btn-sec" id="tDemo" type="button" ${!trSession || !trSession.net || trRunningPreset ? "disabled" : ""} style="padding:7px 12px;font-size:12px;">🎮 ${en() ? "Watch AI Play" : "看我的 AI 实战"}</button>
               <button class="btn-sec" id="tReg" type="button" style="padding:7px 12px;font-size:12px;">${en() ? "Save Model" : "保存模型"}</button>
               <button class="btn-sec" id="tPause" type="button" style="padding:7px 10px;font-size:12px;">${en() ? "Pause" : "暂停"}</button>
               <button class="btn-sec" id="tCancel" type="button" style="padding:7px 10px;font-size:12px;">${en() ? "Reset" : "重置"}</button>
             </div>
             ${lastPt ? `<div class="portal-kpi-row">
-              <span class="portal-kpi">${en() ? "Episodes" : "已训局数"} <strong>${lastPt.episode}</strong></span>
+              <span class="portal-kpi">${en() ? "Episodes" : "已训局数"} <strong>${lastPt.episode}/${trSession.config.episodes}</strong></span>
               <span class="portal-kpi">${en() ? "Train Avg" : "训练均分"} <strong>${lastPt.avgScore}</strong></span>
               <span class="portal-kpi">${en() ? "Max Tile" : "最高块"} <strong>${lastPt.maxTile}</strong></span>
               <span class="portal-kpi">${en() ? "Val Avg" : "验证均分"} <strong>${lastPt.valAvg !== null ? lastPt.valAvg : "—"}</strong></span>
             </div>` : ""}
-            <div id="tMsg" class="ds-notice" style="font-size:11.5px;">${esc(trMsg || (en() ? "Click Train Batch to run real N-Tuple TD/TC updates right in your browser." : "点击「训练一批」即可在本地实时运行 N-Tuple 强化学习并保存安全模型。"))}</div>
+            <div id="tMsg" class="ds-notice" style="font-size:11.5px;">${esc(trMsg || (en() ? "Pick any preset above to train your own N-Tuple neural AI right on your device, then watch it play!" : "点上方任意预设即可一键训练你的专属强化学习 AI，练完直接看它上场打 2048！"))}</div>
+            ${trDemoGrid ? `<div class="mode-stage-wrap" style="padding:10px;">
+              <div style="font-size:11.5px;font-weight:800;">🤖 ${en() ? "Your Trained AI Live Demo" : "你的专属 AI 实战演示"} · ${en() ? "Score" : "得分"} ${trDemoScore} · ${trDemoMoves} ${en() ? "moves" : "步"}</div>
+              ${P.renderGridHtml(trDemoGrid, { maxW: 250 })}
+            </div>` : ""}
             <details style="padding:8px 11px;border-radius:11px;background:var(--bg-subtle);border:1px solid var(--border);">
               <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-strong);">${en() ? "Advanced Hyperparameters ▾" : "高级训练参数（架构 / 算法 / 学习率）▾"}</summary>
               <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;">
@@ -209,13 +231,51 @@
             ${models.length ? models.map((m) => `<div class="portal-mini-card">
               <strong>${esc(m.name)} (v${m.version})</strong>
               <span style="font-size:11px;color:var(--text-muted);">${esc(m.arch)} / ${esc(m.algorithm)} · ${m.episodes} eps</span>
-            </div>`).join("") : `<div class="ds-empty">${en() ? "Train a batch and click Save Model to store a checkpoint here." : "训练完成后点击「保存模型」，模型会自动存入这里。"}</div>`}
+            </div>`).join("") : `<div class="ds-empty">${en() ? "Train a preset above and click Save Model to store your personal AI here." : "点击左侧任意预设一键训练，完成后点「保存模型」即可存入这里。"}</div>`}
           </aside>
         </div>`;
         document.getElementById("tArch").onchange = (e) => { trArch = e.target.value; };
         document.getElementById("tAlgo").onchange = (e) => { trAlgo = e.target.value; };
         document.getElementById("tSch").onchange = (e) => { trSch = e.target.value; };
         document.getElementById("tEps").oninput = (e) => { trEps = Math.max(6, Math.min(500, Number(e.target.value) || 12)); };
+        main.querySelectorAll("[data-tr-preset]").forEach((btn) => {
+          btn.onclick = () => {
+            const p = presets.find((x) => x.id === btn.getAttribute("data-tr-preset"));
+            if (!p) return;
+            trArch = p.arch; trAlgo = p.algo; trEps = p.eps;
+            trSession = L4.createTrainingSession({ arch: trArch, algorithm: trAlgo, lrSchedule: trSch, episodes: trEps });
+            trRunningPreset = true;
+            const runChunk = () => {
+              if (!trSession || trSession.status === "paused" || trSession.status === "cancelled" || trSession.status === "completed") {
+                trRunningPreset = false;
+                if (tab === "training") render();
+                return;
+              }
+              const r = L4.stepTrainingSession(trSession, 6);
+              trMsg = r.ok ? `Progress ${r.progressPct}% · Train Avg=${r.point.avgScore} · Max=${r.point.maxTile} · Val=${r.point.valAvg ?? "pending"} · LR=${r.point.lr}` : r.status;
+              if (tab === "training") render();
+              if (r.ok && r.progressPct < 100 && trSession.status === "running") setTimeout(runChunk, 20);
+              else { trRunningPreset = false; if (tab === "training") render(); }
+            };
+            render();
+            setTimeout(runChunk, 20);
+          };
+        });
+        const demoBtn = document.getElementById("tDemo");
+        if (demoBtn) demoBtn.onclick = () => {
+          if (!trSession || !trSession.net) return;
+          const s = E5.createSession({ seed: `DEMO-${Date.now().toString(36)}`, rules: { rows: 4, cols: 4 } });
+          for (let k = 0; k < 60 && s.status === "active"; k++) {
+            const mv = window.Game2048NTuple && typeof window.Game2048NTuple.chooseBestMove === "function"
+              ? window.Game2048NTuple.chooseBestMove(trSession.net, s.grid)
+              : { dir: E5.getLegalDirectionsForGrid(s.grid, s.rules)[0] };
+            const d = (mv && mv.dir >= 0) ? mv.dir : E5.getLegalDirectionsForGrid(s.grid, s.rules)[0];
+            if (d === undefined || d < 0) break;
+            E5.applyAction(s, { type: "move", dir: d });
+          }
+          trDemoGrid = s.grid; trDemoScore = s.score; trDemoMoves = s.moves;
+          render();
+        };
         document.getElementById("tStart").onclick = () => {
           trArch = document.getElementById("tArch").value;
           trAlgo = document.getElementById("tAlgo").value;

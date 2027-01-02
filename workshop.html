@@ -36,17 +36,51 @@
 
       let tab = new URLSearchParams(location.search).get("tab") || "level";
 
-      // --- Level Studio State (Visual Editor + Undo/Redo + Live EngineV5 Test-Play) ---
+      // --- Unified Sandbox & Level Studio State (Custom Board Shapes + Undo/Redo + Live Test-Play) ---
       let lvlSize = 4;
+      let lvlShape = "square";
       let lvlGoal = 128;
       let lvlMoveLimit = 20;
       let lvlTitle = "Obsidian Corner Drill";
-      let lvlBrush = 16; // number (-2,-1,0,2,4,8,16,32,64)
+      let lvlBrush = 16; // number (-9,-2,-1,0,2,4,8,16,32,64,128,256)
       let lvlGrid = [[32, 16, 0, 0], [8, 8, 0, -1], [4, 0, 0, 0], [0, 0, 0, 0]];
       let lvlUndo = [];
       let lvlRedo = [];
       let lvlPlaySess = null;
       let lvlStatusMsg = "";
+
+      const BOARD_SHAPES = [
+        { id: "square",    zh: "⬜ 方形",     en: "⬜ Square" },
+        { id: "cross",     zh: "✚ 十字形",   en: "✚ Cross" },
+        { id: "diamond",   zh: "◆ 菱形",     en: "◆ Diamond" },
+        { id: "ring",      zh: "◎ 环形中空", en: "◎ Ring" },
+        { id: "hex",       zh: "⬡ 六边形",   en: "⬡ Hexagon" },
+        { id: "lshape",    zh: "◿ L 形",     en: "◿ L-Shape" },
+        { id: "hourglass", zh: "⏳ 沙漏形",  en: "⏳ Hourglass" },
+      ];
+
+      function buildShapedGrid(size, shape) {
+        const g = Array.from({ length: size }, () => new Array(size).fill(0));
+        const mid = (size - 1) / 2;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (shape === "cross" && (r === 0 || r === size - 1) && (c === 0 || c === size - 1)) g[r][c] = -9;
+            else if (shape === "diamond" && (Math.abs(r - mid) + Math.abs(c - mid) > mid + 0.5)) g[r][c] = -9;
+            else if (shape === "ring" && size >= 4 && r >= 1 && r <= size - 2 && c >= 1 && c <= size - 2) g[r][c] = -9;
+            else if (shape === "hex" && ((r === 0 && c <= 1) || (r === 1 && c === 0) || (r === size - 1 && c >= size - 2) || (r === size - 2 && c === size - 1))) g[r][c] = -9;
+            else if (shape === "lshape" && r < Math.floor(size / 2) && c >= Math.ceil(size / 2)) g[r][c] = -9;
+            else if (shape === "hourglass" && r >= 1 && r <= size - 2 && (c === 0 || c === size - 1)) g[r][c] = -9;
+          }
+        }
+        // Place two starter tiles on first available playable cells
+        let placed = 0;
+        for (let r = 0; r < size && placed < 2; r++) {
+          for (let c = 0; c < size && placed < 2; c++) {
+            if (g[r][c] === 0) { g[r][c] = placed === 0 ? 4 : 4; placed++; }
+          }
+        }
+        return g;
+      }
 
       function pushLvlUndo() {
         lvlUndo.push(lvlGrid.map((r) => r.slice()));
@@ -59,10 +93,13 @@
         main.innerHTML = `<div class="portal-split" style="max-width:980px;width:100%;margin:0 auto;align-items:start;">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>${en() ? "Level Painter" : "可视化关卡画板"}</h2>
+              <h2>${en() ? "Sandbox & Board Studio" : "自定义沙盒与棋盘工坊"}</h2>
               <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
                 <select id="lvSz" class="theme-select" style="font-size:11.5px;padding:4px 7px;" aria-label="Board size">
-                  ${[3, 4, 5].map((s) => `<option value="${s}" ${s === lvlSize ? "selected" : ""}>${s}×${s}</option>`).join("")}
+                  ${[3, 4, 5, 6].map((s) => `<option value="${s}" ${s === lvlSize ? "selected" : ""}>${s}×${s}</option>`).join("")}
+                </select>
+                <select id="lvShape" class="theme-select" style="font-size:11.5px;padding:4px 7px;" aria-label="Board shape">
+                  ${BOARD_SHAPES.map((sh) => `<option value="${sh.id}" ${sh.id === lvlShape ? "selected" : ""}>${esc(en() ? sh.en : sh.zh)}</option>`).join("")}
                 </select>
                 <button class="btn-sec" id="lvUndo" type="button" ${!lvlUndo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11.5px;" title="Undo">↶</button>
                 <button class="btn-sec" id="lvRedo" type="button" ${!lvlRedo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11.5px;" title="Redo">↷</button>
@@ -75,12 +112,12 @@
               <span class="portal-kpi">Moves <strong>${lvlPlaySess.moves}/${lvlMoveLimit}</strong></span>
               <span class="ds-badge">${esc(lvlPlaySess.status.toUpperCase())}</span>
             </div>` : `<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
-              ${[[0, en() ? "Erase" : "擦除"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"], [-1, en() ? "■ Wall" : "■ 障碍"], [-2, en() ? "● Hole" : "● 黑洞"]].map(([val, lbl]) =>
-                `<button type="button" data-lv-b="${val}" class="${lvlBrush === val ? "btn" : "btn-sec"}" style="padding:4px 9px;font-size:11.5px;border-radius:8px;">${esc(lbl)}</button>`
+              ${[[0, en() ? "Erase" : "擦除"], [-9, en() ? "∅ Cut" : "∅ 挖空形状"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"], [128, "128"], [256, "256"], [-1, en() ? "■ Wall" : "■ 障碍"], [-2, en() ? "● Hole" : "● 黑洞"]].map(([val, lbl]) =>
+                `<button type="button" data-lv-b="${val}" class="${lvlBrush === val ? "btn" : "btn-sec"}" style="padding:4px 8px;font-size:11px;border-radius:8px;">${esc(lbl)}</button>`
               ).join("")}
             </div>`}
             <div class="mode-stage-wrap" style="width:100%;padding:12px;">
-              ${P.renderGridHtml(displayGrid, { clickAttr: lvlPlaySess ? "" : "data-lv-cell", maxW: 320 })}
+              ${P.renderGridHtml(displayGrid, { clickAttr: lvlPlaySess ? "" : "data-lv-cell", editMode: !lvlPlaySess, maxW: lvlSize >= 5 ? 350 : 320 })}
             </div>
             ${lvlPlaySess ? `${P.renderControlHintHtml()}<div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-lv-d="0">↑</button><span></span>
@@ -106,8 +143,14 @@
         </div>`;
         document.getElementById("lvSz").onchange = (e) => {
           lvlSize = Number(e.target.value);
-          lvlGrid = Array.from({ length: lvlSize }, () => new Array(lvlSize).fill(0));
-          lvlGrid[0][0] = 4; lvlGrid[0][1] = 4;
+          lvlGrid = buildShapedGrid(lvlSize, lvlShape);
+          lvlPlaySess = null; lvlUndo = []; lvlRedo = [];
+          render();
+        };
+        document.getElementById("lvShape").onchange = (e) => {
+          lvlShape = e.target.value;
+          if (lvlShape !== "square" && lvlSize < 5) lvlSize = 5;
+          lvlGrid = buildShapedGrid(lvlSize, lvlShape);
           lvlPlaySess = null; lvlUndo = []; lvlRedo = [];
           render();
         };

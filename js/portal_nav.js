@@ -25,6 +25,56 @@
     wifiOff:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5a15 15 0 0 1 11.3 3.8"/></svg>`,
   });
 
+  const AVATAR_PRESET_MAP = Object.freeze({
+    tile2048: { bg: "linear-gradient(135deg,#fbbf24,#ea580c)", glyph: "2048" },
+    crown:    { bg: "linear-gradient(135deg,#f59e0b,#b45309)", glyph: "♛" },
+    fox:      { bg: "linear-gradient(135deg,#fb923c,#dc2626)", glyph: "🦊" },
+    cat:      { bg: "linear-gradient(135deg,#f472b6,#db2777)", glyph: "🐱" },
+    robot:    { bg: "linear-gradient(135deg,#38bdf8,#2563eb)", glyph: "🤖" },
+    dragon:   { bg: "linear-gradient(135deg,#ef4444,#991b1b)", glyph: "🐉" },
+    owl:      { bg: "linear-gradient(135deg,#a78bfa,#6d28d9)", glyph: "🦉" },
+    astronaut:{ bg: "linear-gradient(135deg,#60a5fa,#1d4ed8)", glyph: "👩‍🚀" },
+    ninja:    { bg: "linear-gradient(135deg,#475569,#0f172a)", glyph: "🥷" },
+    wizard:   { bg: "linear-gradient(135deg,#8b5cf6,#4c1d95)", glyph: "🧙" },
+    star:     { bg: "linear-gradient(135deg,#facc15,#d97706)", glyph: "★" },
+    diamond:  { bg: "linear-gradient(135deg,#2dd4bf,#0d9488)", glyph: "◆" },
+  });
+
+  function getLocalUser() {
+    let name = "";
+    let signedIn = false;
+    let avatar = "tile2048";
+    try {
+      const av = localStorage.getItem("game2048_avatar_v1");
+      if (av) avatar = av;
+    } catch {}
+    try {
+      const raw = localStorage.getItem("game2048_sync_creds_v1");
+      if (raw) {
+        const c = JSON.parse(raw);
+        if (c && c.name) {
+          name = String(c.name);
+          signedIn = true;
+          if (c.avatar) avatar = c.avatar;
+        }
+      }
+    } catch {}
+    return { signedIn, name: name || tShell("guest"), avatar };
+  }
+
+  function renderMyAvatarHtml(size = 26, avatarOverride = null) {
+    const av = avatarOverride || getLocalUser().avatar || "tile2048";
+    if (root.Game2048Avatar && typeof root.Game2048Avatar.renderAvatarHtml === "function") {
+      return root.Game2048Avatar.renderAvatarHtml(av, size);
+    }
+    if (typeof av === "string" && av.startsWith("data:image/")) {
+      return `<img src="${esc(av)}" alt="" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;display:block;" />`;
+    }
+    const p = AVATAR_PRESET_MAP[av] || AVATAR_PRESET_MAP.tile2048;
+    const fs = p.glyph.length > 2 ? Math.max(8, Math.round(size * 0.34)) : Math.round(size * 0.56);
+    return `<span style="width:${size}px;height:${size}px;border-radius:50%;background:${p.bg};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:${fs}px;font-weight:900;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,0.3);">${esc(p.glyph)}</span>`;
+  }
+
   function icon(name) {
     const svg = SVG_ICONS[name] || SVG_ICONS.grid;
     return `<span class="ds-icon" aria-hidden="true">${svg}</span>`;
@@ -532,11 +582,12 @@
           : (tc.type !== "normal"
             ? `<span class="h4-ter-badge" title="${esc(tc.type)}">${tMeta.icon}${tc.dir !== undefined ? ["↑", "↓", "←", "→"][tc.dir] : (tc.ttl !== undefined ? tc.ttl : (tc.stored ? `:${tc.stored}` : ""))}</span>`
             : (pTag ? `<span class="h4-ter-badge h4-portal-badge">🌀${esc(pTag)}</span>` : ""));
-        const label = v === -1 ? (opts.frostObstacle ? "❄" : "■") : (v === -2 ? "●" : (v === -9 ? "✕" : (v > 0 ? v : "")));
+        const label = v === -9 ? (opts.editMode ? "∅" : "") : (v === -1 ? (opts.frostObstacle ? "❄" : "■") : (v === -2 ? "●" : (v > 0 ? v : "")));
         const valTier = v >= 4096 ? "4096" : String(v);
+        const voidStyle = v === -9 ? (opts.editMode ? "opacity:0.28;border:1.5px dashed rgba(255,255,255,0.35);background:transparent;" : "visibility:hidden;pointer-events:none;") : "";
         const cls = `h4-cell h4-ter-${tc.type}${v < 0 ? " h4-cell-block" : (v > 0 ? " h4-cell-tile" : "")}${tg ? ` h4-cell-telegraph h4-tg-${tg.kind || "warn"}` : ""}`;
         const fs = C >= 5 ? (v >= 1024 ? 10 : 12) : (v >= 1024 ? 14 : (v >= 128 ? 16 : 19));
-        return `<div class="${cls}" data-v="${esc(valTier)}" ${clickAttr ? `${clickAttr}="${key}"` : ""} style="font-size:${fs}px;">${badge}<span>${label}</span></div>`;
+        return `<div class="${cls}" data-v="${esc(valTier)}" ${clickAttr ? `${clickAttr}="${key}"` : ""} style="font-size:${fs}px;${voidStyle}">${badge}<span>${label}</span></div>`;
       }).join("")).join("")}
     </div>`;
   }
@@ -907,13 +958,14 @@
 
     const headerHost = document.getElementById("portalTopbarHost");
     if (headerHost) {
+      const localUser = getLocalUser();
       headerHost.innerHTML = `
         <a class="skip-link" href="#mainPortalLandmark">${esc(tShell("skip"))}</a>
         <div class="ds-offline-banner" id="portalOfflineBar" role="status">${icon("wifiOff")}<span>${esc(tShell("offline"))}</span></div>
         <header class="portal-topbar">
-          <a class="portal-user-pill" id="portalTopUserPill" href="${esc(portalUrl("home", "login=1"))}" title="${esc(tShell("guest"))}">
-            <span class="portal-user-ava" aria-hidden="true">${icon("profile")}</span>
-            <span class="portal-user-name" id="portalTopUserName">${esc(tShell("guest"))}</span>
+          <a class="portal-user-pill" id="portalTopUserPill" href="${esc(portalUrl("home", "login=1"))}" title="${esc(localUser.name)}">
+            <span class="portal-user-ava" id="portalTopUserAva" aria-hidden="true">${renderMyAvatarHtml(26, localUser.avatar)}</span>
+            <span class="portal-user-name" id="portalTopUserName">${esc(localUser.name)}</span>
           </a>
           <nav class="portal-nav" aria-label="2048 Arena Primary Pillars">
             ${NAV_PILLARS.map((p) => {
@@ -982,6 +1034,7 @@
         const pill = document.getElementById("portalAuthPill");
         const topName = document.getElementById("portalTopUserName");
         const topPill = document.getElementById("portalTopUserPill");
+        const topAva = document.getElementById("portalTopUserAva");
         if (d && d.signedIn && d.name) {
           if (pill) {
             pill.textContent = `👤 ${d.name}`;
@@ -989,6 +1042,7 @@
           }
           if (topName) topName.textContent = d.name;
           if (topPill) topPill.title = `${d.name} (${d.userKey})`;
+          if (topAva && d.avatar) topAva.innerHTML = renderMyAvatarHtml(26, d.avatar);
         }
       }).catch(() => {});
     }
@@ -1207,6 +1261,8 @@
     BOARD_THEMES,
     PROD_ROOT,
     icon,
+    getLocalUser,
+    renderMyAvatarHtml,
     tShell,
     announce,
     renderSkeleton,
