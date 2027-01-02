@@ -74,7 +74,8 @@ html, body {
   gap: 8px;
   text-decoration: none;
   color: var(--text-strong, #2c2621);
-  flex-shrink: 0;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .portal-logo {
   width: 32px;
@@ -103,16 +104,24 @@ html, body {
   display: flex;
   flex-direction: column;
   line-height: 1.1;
+  min-width: 0;
+  overflow: hidden;
 }
 .portal-brand-text strong {
   font-size: 14.5px;
   font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .portal-host-tag {
   font-size: 10px;
   font-weight: 700;
   color: var(--arena-gold, #b45309);
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Primary 4-Pillar Global Navigation Strip (Play | Arena | Create | AI Lab) */
@@ -671,8 +680,30 @@ html[data-show-dpad="1"] .portal-swipe-hint {
     gap: 5px;
   }
   .portal-topbar {
-    padding: 5px 9px;
+    padding: 5px 8px;
+    gap: 6px;
     border-radius: 11px;
+    overflow: hidden;
+  }
+  .portal-right {
+    gap: 4px;
+  }
+  .portal-auth-pill {
+    max-width: 88px;
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+  .portal-logo {
+    width: 28px;
+    height: 28px;
+    font-size: 8.5px;
+    flex-shrink: 0;
+  }
+  .portal-brand-text strong {
+    font-size: 13px;
+  }
+  .portal-host-tag {
+    font-size: 9.5px;
   }
   .portal-nav {
     position: fixed;
