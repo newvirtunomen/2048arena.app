@@ -8220,3 +8220,53 @@ body.minimal-home #modPaneHome {
   --tile-tint: rgba(82, 82, 91, 0.09);
   --tile-ring: rgba(82, 82, 91, 0.18);
 }
+
+/* =====================================================================
+ * CLASSIC 2048 GAME VIEW (#gameView) — ARCHITECTURAL HUD & TACTILE BOARD
+ * ===================================================================== */
+:root[data-theme="classic"] #gameView .score-box,
+:root[data-theme="system"] #gameView .score-box,
+:root:not([data-theme]) #gameView .score-box {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+  color: var(--text-strong) !important;
+}
+:root[data-theme="classic"] #gameView .score-label,
+:root[data-theme="system"] #gameView .score-label,
+:root:not([data-theme]) #gameView .score-label {
+  color: var(--text-muted) !important;
+}
+:root[data-theme="classic"] #gameView .score-value,
+:root[data-theme="system"] #gameView .score-value,
+:root:not([data-theme]) #gameView .score-value {
+  color: var(--text-strong) !important;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme="classic"] #gameView .endgame-badge,
+:root[data-theme="system"] #gameView .endgame-badge,
+:root:not([data-theme]) #gameView .endgame-badge {
+  background: rgba(217, 119, 6, 0.08) !important;
+  border: 1px solid rgba(217, 119, 6, 0.24) !important;
+  color: #92400e !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+}
+:root[data-theme="classic"] #gameView .board,
+:root[data-theme="system"] #gameView .board,
+:root:not([data-theme]) #gameView .board {
+  background: linear-gradient(160deg, #2b2724 0%, #1c1917 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 14px 34px -8px rgba(24, 24, 27, 0.30), inset 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+:root[data-theme="classic"] #gameView .cell,
+:root[data-theme="system"] #gameView .cell,
+:root:not([data-theme]) #gameView .cell {
+  background: rgba(255, 255, 255, 0.075) !important;
+}
+@media (max-width: 959px) {
+  #gameView #m3HudBar {
+    display: none !important;
+  }
+}

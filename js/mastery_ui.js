@@ -88,7 +88,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
         <span style="font-size:11px;font-weight:800;color:var(--text-muted);" data-i18n="m3_hud_density_lbl">${esc(T("m3_hud_density_lbl", "HUD Density"))}</span>
         <div style="display:flex;gap:4px;" role="group" aria-label="HUD Density">
-          ${["minimal", "standard", "advanced"].map((d) => `<button type="button" class="${hudDensity === d ? "btn" : "btn-sec"}" data-m3-hud="${d}" style="padding:2px 7px;font-size:10.5px;">${d}</button>`).join("")}
+          ${[["minimal", isEn() ? "Minimal" : "极简"], ["standard", isEn() ? "Standard" : "标准"], ["advanced", isEn() ? "Advanced" : "详细"]].map(([d, lbl]) => `<button type="button" class="${hudDensity === d ? "btn" : "btn-sec"}" data-m3-hud="${d}" style="padding:2px 8px;font-size:10.5px;">${lbl}</button>`).join("")}
         </div>
       </div>
       <div id="m3HudTelemetry" style="display:flex;gap:8px;flex-wrap:wrap;font-size:11px;margin-top:4px;color:var(--text-main);"></div>
