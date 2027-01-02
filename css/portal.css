@@ -228,13 +228,16 @@ html, body {
   border-color: var(--btn-bg, #7a6654);
 }
 
-/* Main Workspace (Single-Viewport Flex Canvas) */
+/* Main Workspace (Single-Viewport Flex Canvas with Safe Native Scroll) */
 .portal-main {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 .portal-split {
   flex: 1 1 auto;
@@ -243,6 +246,10 @@ html, body {
   grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
   gap: 10px;
   overflow: hidden;
+}
+.portal-split > .portal-panel {
+  max-height: 100%;
+  overflow-y: auto;
 }
 .portal-panel {
   min-height: 0;
@@ -745,19 +752,35 @@ html[data-show-dpad="1"] .portal-swipe-hint {
     font-size: 11px;
     flex-shrink: 0;
   }
+  .portal-main {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 18px;
+  }
   .portal-split {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-bottom: 4px;
+    gap: 10px;
+    flex: 0 0 auto;
+    overflow: visible !important;
+    padding-bottom: 8px;
   }
   .portal-panel {
-    flex: 0 0 auto;
-    overflow: visible;
-    padding: 8px 10px;
-    gap: 6px;
+    flex: 0 0 auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .explore-wrap,
+  .mode-focus-shell {
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+  }
+  .portal-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
   .portal-panel .h4-multi-boards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
