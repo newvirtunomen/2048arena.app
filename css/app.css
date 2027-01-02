@@ -8981,6 +8981,17 @@ body.minimal-home #homeView .home-account-bar {
   padding: 6px 14px 2px !important;
   color: #f8fafc !important;
 }
+body.minimal-home #homeView .home-account-bar strong,
+body.minimal-home #homeView .home-account-bar b,
+body.minimal-home #homeView .home-account-bar #homeAccountName {
+  color: #fde68a !important;
+  font-weight: 800;
+}
+body.minimal-home #homeView .home-account-bar small,
+body.minimal-home #homeView .home-account-bar .home-account-sub,
+body.minimal-home #homeView .home-account-bar .home-rank-chip {
+  color: rgba(226, 232, 240, 0.84) !important;
+}
 body.minimal-home #homeView .home-account-bar .btn-sec {
   background: rgba(255, 255, 255, 0.10) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
