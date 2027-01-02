@@ -937,17 +937,9 @@ body[data-exp-act="4"] .exp-chronicle-banner {
 .portal-topbar {
   padding: 8px 14px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(24, 24, 27, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
-}
-[data-theme="dark"] .portal-topbar,
-[data-theme="obsidian"] .portal-topbar,
-[data-theme="midnight"] .portal-topbar,
-[data-theme="cyber"] .portal-topbar,
-[data-theme="oled"] .portal-topbar {
-  background: rgba(20, 20, 24, 0.88);
-  border-color: rgba(255, 255, 255, 0.10);
 }
 
 .portal-logo {
@@ -1159,12 +1151,7 @@ body[data-exp-act="4"] .exp-chronicle-banner {
   .portal-nav {
     padding: 4px 6px max(4px, env(safe-area-inset-bottom, 0px));
     border-radius: 16px 16px 0 0;
-    background: rgba(255, 255, 255, 0.98);
-  }
-  [data-theme="dark"] .portal-nav,
-  [data-theme="obsidian"] .portal-nav,
-  [data-theme="oled"] .portal-nav {
-    background: rgba(18, 18, 22, 0.94);
+    background: var(--bg-surface);
   }
   .portal-panel {
     padding: 12px;

@@ -8216,9 +8216,18 @@ body.minimal-home #modPaneHome {
   color: var(--text-strong);
 }
 .minimal-portal-tile[data-portal-tile="explore"] {
-  --tile-color: #52525b;
-  --tile-tint: rgba(82, 82, 91, 0.09);
-  --tile-ring: rgba(82, 82, 91, 0.18);
+  --tile-color: #71717a;
+  --tile-tint: rgba(113, 113, 122, 0.12);
+  --tile-ring: rgba(113, 113, 122, 0.24);
+}
+[data-theme="dark"] .minimal-portal-tile[data-portal-tile="explore"],
+[data-theme="obsidian"] .minimal-portal-tile[data-portal-tile="explore"],
+[data-theme="midnight"] .minimal-portal-tile[data-portal-tile="explore"],
+[data-theme="cyber"] .minimal-portal-tile[data-portal-tile="explore"],
+[data-theme="oled"] .minimal-portal-tile[data-portal-tile="explore"] {
+  --tile-color: #d4d4d8;
+  --tile-tint: rgba(212, 212, 216, 0.12);
+  --tile-ring: rgba(212, 212, 216, 0.24);
 }
 
 /* =====================================================================
