@@ -52,6 +52,10 @@
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>✨ ${en() ? "Quick Social Actions" : "社区快捷入口"}</h2></div>
+            <a class="portal-mini-card" href="${esc(P.portalUrl("home", "mode=daily"))}" style="text-decoration:none;border-color:rgba(249,115,22,0.42)!important;">
+              <strong style="font-size:13px;color:#fff;">🔥 ${en() ? "Today's Global Seed" : "今日全服同种子打卡"}</strong>
+              <span style="font-size:11px;color:var(--text-muted);">${esc(new Date().toISOString().slice(0, 10))} · ${en() ? "Same spawns worldwide — tap to play!" : "全球同一出块序列，点此直接开打！"}</span>
+            </a>
             <a class="portal-mini-card" href="${esc(P.portalUrl("arena"))}" style="text-decoration:none;border-color:rgba(251,191,36,0.38)!important;">
               <strong style="font-size:13px;color:#fff;">🏆 ${en() ? "Competitive Arena" : "竞技场与排行榜"}</strong>
               <span style="font-size:11px;color:var(--text-muted);">${en() ? "Daily Seed Cup, Tactics 1v1 & AI League" : "每日同种子杯、战术 1v1 与 AI 刷分榜"}</span>

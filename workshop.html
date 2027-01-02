@@ -171,8 +171,9 @@
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
               <button class="btn-sec" id="lvDraft" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Save Draft" : "存草稿"}</button>
               <button class="btn-sec" id="lvLoadDraft" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Load Draft" : "载入草稿"}</button>
+              <button class="btn-sec" id="lvRandomize" type="button" style="padding:6px 8px;font-size:11.5px;">🎲 ${en() ? "Random Shape" : "随机创意盘"}</button>
               <button class="btn-sec" id="lvExport" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Export JSON" : "导出 JSON"}</button>
-              <button class="btn-sec" id="lvClear" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Clear Board" : "清空棋盘"}</button>
+              <button class="btn-sec" id="lvClear" type="button" style="grid-column:span 2;padding:6px 8px;font-size:11.5px;">${en() ? "Clear Board" : "清空棋盘"}</button>
             </div>
             <div id="lvMsg" class="ds-notice" style="font-size:11.5px;">${esc(lvlStatusMsg || (en() ? "Tap cells to paint tiles, then press Test-Play to verify." : "点击棋盘格放置方块或障碍，点「实时试玩」验证可解性。"))}</div>
           </aside>
@@ -277,10 +278,31 @@
         main.querySelectorAll("[data-lv-d]").forEach((b) => {
           b.onclick = () => { if (!lvlPlaySess) return; E5.applyAction(lvlPlaySess, { type: "move", dir: Number(b.getAttribute("data-lv-d")) }); render(); };
         });
+        document.getElementById("lvRandomize").onclick = () => {
+          const shapes = ["cross", "diamond", "ring", "lshape", "hourglass", "hex"];
+          pushLvlUndo();
+          lvlSize = 5;
+          lvlShape = shapes[Math.floor(Math.random() * shapes.length)];
+          lvlGrid = buildShapedGrid(lvlSize, lvlShape);
+          const playable = [];
+          for (let r = 0; r < lvlSize; r++) for (let c = 0; c < lvlSize; c++) if (lvlGrid[r][c] === 0) playable.push([r, c]);
+          const seeds = [2, 4, 8, 16, 32, 64, 16, 8];
+          for (let i = 0; i < Math.min(seeds.length, playable.length); i++) {
+            const pick = playable.splice(Math.floor(Math.random() * playable.length), 1)[0];
+            lvlGrid[pick[0]][pick[1]] = seeds[i];
+          }
+          lvlPlaySess = null;
+          lvlStatusMsg = en() ? `Generated random "${lvlShape}" board — tap Test-Play to try it!` : `已随机生成「${lvlShape}」创意异形盘面，点「实时试玩」马上体验！`;
+          render();
+        };
         document.getElementById("lvDraft").onclick = () => {
-          const payload = { title: lvlTitle, rows: lvlSize, cols: lvlSize, goalTile: lvlGoal, moveLimit: lvlMoveLimit, grid: lvlGrid };
+          const payload = {
+            title: lvlTitle, rows: lvlSize, cols: lvlSize, shape: lvlShape,
+            mergeRule: lvlMergeRule, topology: lvlTopology, fog: lvlFog, conveyor: lvlConveyor, bomb: lvlBomb,
+            goalTile: lvlGoal, moveLimit: lvlMoveLimit, grid: lvlGrid,
+          };
           try { localStorage.setItem("arena2048_level_draft_v5", JSON.stringify(payload)); } catch {}
-          lvlStatusMsg = en() ? `Draft saved locally (${lvlTitle}, ${lvlSize}×${lvlSize}).` : `已保存本地草稿「${lvlTitle}」（${lvlSize}×${lvlSize}）。`;
+          lvlStatusMsg = en() ? `Draft saved locally (${lvlTitle}, ${lvlSize}×${lvlSize}).` : `已保存完整草稿「${lvlTitle}」（含形状与规则）。`;
           render();
         };
         document.getElementById("lvLoadDraft").onclick = () => {
@@ -289,11 +311,17 @@
             if (raw && Array.isArray(raw.grid) && raw.grid.length >= 3) {
               lvlTitle = raw.title || lvlTitle;
               lvlSize = raw.grid.length;
+              if (raw.shape) lvlShape = raw.shape;
+              if (raw.mergeRule) lvlMergeRule = raw.mergeRule;
+              if (raw.topology) lvlTopology = raw.topology;
+              lvlFog = Boolean(raw.fog);
+              lvlConveyor = Boolean(raw.conveyor);
+              lvlBomb = Boolean(raw.bomb);
               lvlGoal = Number(raw.goalTile) || 128;
               lvlMoveLimit = Number(raw.moveLimit) || 20;
               lvlGrid = raw.grid.map((r) => r.slice());
               lvlPlaySess = null;
-              lvlStatusMsg = en() ? `Loaded draft "${lvlTitle}".` : `已恢复本地草稿「${lvlTitle}」。`;
+              lvlStatusMsg = en() ? `Loaded draft "${lvlTitle}".` : `已恢复本地草稿「${lvlTitle}」（含形状与规则）。`;
             } else {
               lvlStatusMsg = en() ? "No saved local draft found." : "未找到已保存的本地草稿。";
             }
