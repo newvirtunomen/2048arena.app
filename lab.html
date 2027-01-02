@@ -44,7 +44,7 @@
       const en = () => P.isEn();
       const main = document.getElementById("labPortalMain");
 
-      let tab = new URLSearchParams(location.search).get("tab") || "training";
+      let tab = new URLSearchParams(location.search).get("tab") || "explorer";
       let trSession = null;
       let trMsg = "";
       let trArch = "light_4x4";
@@ -71,52 +71,54 @@
       const reg = L4.createModelRegistry(loadSavedModels());
 
       function renderBenchmark() {
-        main.innerHTML = `<div class="portal-split">
-          <section class="portal-panel">
+        main.innerHTML = `<div style="max-width:860px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-bottom:8px;">
+          <section class="portal-panel" style="flex:0 0 auto;">
             <div class="portal-panel-head">
-              <h2>⚡ ${en() ? "Benchmark Studio · 11 Verified Algorithms" : "基准评测台 · 11 种真实算法对比"}</h2>
-              <span class="ds-badge">Disjoint Test Seeds</span>
+              <h2>${en() ? "Algorithm Benchmark" : "AI 算法基准评测"}</h2>
+              <span class="ds-badge">${en() ? "11 Verified Agents" : "11 种真实算法"}</span>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <label style="font-size:11px;">Algo <select id="bmAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="bmAlgo" class="theme-select" style="font-size:12px;padding:6px 9px;" aria-label="Algorithm">
                 ${AG5.AGENTS_V5.map((a) => `<option value="${esc(a.id)}" ${a.id === bmAlgoId ? "selected" : ""}>${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
-              </select></label>
-              <label style="font-size:11px;">Mode <select id="bmMode" class="theme-select" style="font-size:11px;padding:3px 6px;">
+              </select>
+              <select id="bmMode" class="theme-select" style="font-size:12px;padding:6px 9px;" aria-label="Mode">
                 <option value="normal" ${bmModeId === "normal" ? "selected" : ""}>Classic 4×4</option>
                 <option value="5x5" ${bmModeId === "5x5" ? "selected" : ""}>Master 5×5</option>
                 <option value="fibonacci" ${bmModeId === "fibonacci" ? "selected" : ""}>Fibonacci</option>
                 <option value="threes" ${bmModeId === "threes" ? "selected" : ""}>Threes</option>
-              </select></label>
-              <label style="font-size:11px;">Games <input id="bmGames" type="number" class="lb-input" value="${bmGamesCnt}" min="1" max="30" style="width:54px;padding:3px 5px;font-size:11px;" /></label>
-              <button class="btn" id="bmRun" type="button" ${benchRunning ? "disabled" : ""} style="padding:5px 11px;font-size:11.5px;">▶ ${benchRunning ? (en() ? `Running ${benchProgress.done}/${benchProgress.total}...` : `评测中 ${benchProgress.done}/${benchProgress.total}...`) : (en() ? "Run Benchmark" : "运行真实评测")}</button>
-              ${benchRunning ? `<button class="btn-sec" id="bmCancel" type="button" style="padding:5px 9px;font-size:11px;">✕ ${en() ? "Cancel" : "取消"}</button>` : ""}
-              ${benchOut && benchOut.ok ? `<button class="btn-sec" id="bmJson" type="button" style="padding:5px 9px;font-size:11px;">⬇ JSON</button>` : ""}
+              </select>
+              <label style="font-size:12px;display:inline-flex;align-items:center;gap:5px;">${en() ? "Games" : "局数"} <input id="bmGames" type="number" class="lb-input" value="${bmGamesCnt}" min="1" max="30" style="width:56px;padding:5px 7px;font-size:12px;" /></label>
+              <button class="btn" id="bmRun" type="button" ${benchRunning ? "disabled" : ""} style="padding:6px 14px;font-size:12.5px;">▶ ${benchRunning ? (en() ? `${benchProgress.done}/${benchProgress.total}...` : `评测中 ${benchProgress.done}/${benchProgress.total}...`) : (en() ? "Run Benchmark" : "开始评测")}</button>
+              ${benchRunning ? `<button class="btn-sec" id="bmCancel" type="button" style="padding:6px 10px;font-size:12px;">${en() ? "Cancel" : "取消"}</button>` : ""}
+              ${benchOut && benchOut.ok ? `<button class="btn-sec" id="bmJson" type="button" style="padding:6px 10px;font-size:12px;">JSON</button>` : ""}
             </div>
-            ${benchRunning ? `<div class="ds-bar-track" style="margin:6px 0;"><div class="ds-bar-fill" style="width:${Math.round((benchProgress.done / Math.max(1, benchProgress.total)) * 100)}%;"></div></div>` : ""}
+            ${benchRunning ? `<div class="ds-bar-track"><div class="ds-bar-fill" style="width:${Math.round((benchProgress.done / Math.max(1, benchProgress.total)) * 100)}%;"></div></div>` : ""}
             <div id="bmRes">
               ${benchOut ? (benchOut.ok ? `
-                <div class="portal-kpi-row" style="margin:6px 0;">
-                  <span class="portal-kpi">Mean <strong>${benchOut.scoreStats.mean}</strong></span>
-                  <span class="portal-kpi">Median <strong>${benchOut.scoreStats.median}</strong></span>
-                  <span class="portal-kpi">Max <strong>${benchOut.scoreStats.max}</strong></span>
-                  <span class="portal-kpi">Latency <strong>${benchOut.avgLatencyMs}ms</strong></span>
+                <div class="portal-kpi-row" style="margin-bottom:8px;">
+                  <span class="portal-kpi">${en() ? "Mean" : "均分"} <strong>${benchOut.scoreStats.mean}</strong></span>
+                  <span class="portal-kpi">${en() ? "Median" : "中位数"} <strong>${benchOut.scoreStats.median}</strong></span>
+                  <span class="portal-kpi">${en() ? "Max" : "最高"} <strong>${benchOut.scoreStats.max}</strong></span>
+                  <span class="portal-kpi">${en() ? "Latency" : "耗时"} <strong>${benchOut.avgLatencyMs}ms</strong></span>
                   <span class="portal-kpi">Nodes/s <strong>${benchOut.nodesPerSec}</strong></span>
                 </div>
                 <table class="portal-table">
-                  <thead><tr><th>Seed</th><th>Score</th><th>Max Tile</th><th>Moves</th><th>Hash</th></tr></thead>
-                  <tbody>${benchOut.perGame.map((g) => `<tr><td><code>${esc(g.seed)}</code></td><td>${g.score}</td><td>${g.maxTile}</td><td>${g.moves}</td><td><code>${esc(g.hash)}</code></td></tr>`).join("")}</tbody>
+                  <thead><tr><th>Seed</th><th>Score</th><th>Max</th><th>Moves</th></tr></thead>
+                  <tbody>${benchOut.perGame.map((g) => `<tr><td><code>${esc(g.seed)}</code></td><td><strong>${g.score}</strong></td><td>${g.maxTile}</td><td>${g.moves}</td></tr>`).join("")}</tbody>
                 </table>
-                <div class="ds-notice" style="margin-top:6px;">${esc(benchOut.epistemicNote)}</div>
-              ` : `<div class="ds-error">✕ ${esc(benchOut.error)} — Supported rules for ${esc(benchOut.agentId)}: ${esc((benchOut.supportedRules || []).join(", "))}</div>`) : `<div class="ds-empty">${en() ? "Select an algorithm and mode to run a real deterministic benchmark (zero synthetic numbers)." : "选择算法与规则运行真实确定性基准测试（绝不使用模拟数据）。"}</div>`}
+              ` : `<div class="ds-error">✕ ${esc(benchOut.error)} — Supported: ${esc((benchOut.supportedRules || []).join(", "))}</div>`) : `<div class="ds-empty">${en() ? "Pick an algorithm and press Run Benchmark to measure real deterministic scores." : "选好算法与规则，点击「开始评测」即可跑出真实确定性成绩。"}</div>`}
             </div>
           </section>
-          <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>📋 ${en() ? "11-Algorithm Capability Matrix" : "11 种算法规则兼容矩阵"}</h2></div>
-            <table class="portal-table">
+          <details class="portal-panel" style="flex:0 0 auto;">
+            <summary style="cursor:pointer;font-size:13px;font-weight:800;color:var(--text-strong);list-style:none;display:flex;justify-content:space-between;align-items:center;">
+              <span>${en() ? "11-Algorithm Compatibility Matrix" : "查看 11 种算法规则兼容矩阵"}</span>
+              <span class="ds-badge">▾</span>
+            </summary>
+            <table class="portal-table" style="margin-top:10px;">
               <thead><tr><th>Agent</th><th>Category</th><th>Supported Rules</th></tr></thead>
-              <tbody>${AG5.AGENTS_V5.map((a) => `<tr><td><strong>${esc(a.id)}</strong></td><td>${esc(a.category)}</td><td style="font-size:10.5px;">${esc(a.supportedRules.slice(0, 5).join(", "))}${a.supportedRules.length > 5 ? "…" : ""}</td></tr>`).join("")}</tbody>
+              <tbody>${AG5.AGENTS_V5.map((a) => `<tr><td><strong>${esc(a.id)}</strong></td><td>${esc(a.category)}</td><td style="font-size:11px;">${esc(a.supportedRules.slice(0, 5).join(", "))}${a.supportedRules.length > 5 ? "…" : ""}</td></tr>`).join("")}</tbody>
             </table>
-          </aside>
+          </details>
         </div>`;
         document.getElementById("bmAlgo").onchange = (e) => { bmAlgoId = e.target.value; };
         document.getElementById("bmMode").onchange = (e) => { bmModeId = e.target.value; };
@@ -173,38 +175,41 @@
       function renderTraining() {
         const models = reg.listModels();
         const lastPt = trSession && trSession.history.length ? trSession.history[trSession.history.length - 1] : null;
-        main.innerHTML = `<div class="portal-split">
+        main.innerHTML = `<div class="portal-split" style="max-width:960px;width:100%;margin:0 auto;align-items:start;">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🧠 ${en() ? "Training Studio · N-Tuple TD(0) / TD(λ) / TC" : "N-Tuple 强化学习训练台"}</h2>
+              <h2>${en() ? "N-Tuple RL Trainer" : "强化学习训练台"}</h2>
               <span class="ds-badge">${trSession ? esc(trSession.status) : "IDLE"}</span>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <label style="font-size:11px;">Arch <select id="tArch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="light_4x4" ${trArch === "light_4x4" ? "selected" : ""}>Light 4×4</option><option value="standard_6x4" ${trArch === "standard_6x4" ? "selected" : ""}>Standard 6×4</option></select></label>
-              <label style="font-size:11px;">Algo <select id="tAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="tc" ${trAlgo === "tc" ? "selected" : ""}>Temporal Coherence</option><option value="td_lambda" ${trAlgo === "td_lambda" ? "selected" : ""}>TD(λ)</option><option value="td0" ${trAlgo === "td0" ? "selected" : ""}>TD(0)</option></select></label>
-              <label style="font-size:11px;">Schedule <select id="tSch" class="theme-select" style="font-size:11px;padding:3px 6px;"><option value="cosine_anneal" ${trSch === "cosine_anneal" ? "selected" : ""}>Cosine</option><option value="linear_decay" ${trSch === "linear_decay" ? "selected" : ""}>Linear</option><option value="constant" ${trSch === "constant" ? "selected" : ""}>Constant</option></select></label>
-              <label style="font-size:11px;">Episodes <input id="tEps" type="number" class="lb-input" value="${trEps}" min="6" max="500" style="width:62px;padding:3px 6px;font-size:11px;" /></label>
-            </div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button class="btn" id="tStart" type="button" style="padding:5px 11px;font-size:11.5px;">▶ ${en() ? "Train Batch (+6)" : "训练一批 (+6 局)"}</button>
-              <button class="btn-sec" id="tPause" type="button" style="padding:5px 9px;font-size:11px;">⏸ ${en() ? "Pause" : "暂停"}</button>
-              <button class="btn-sec" id="tCancel" type="button" style="padding:5px 9px;font-size:11px;">✕ ${en() ? "Cancel & Free" : "取消释放"}</button>
-              <button class="btn-sec" id="tReg" type="button" style="padding:5px 9px;font-size:11px;">💾 ${en() ? "Register Model" : "存入安全模型库"}</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn" id="tStart" type="button" style="padding:7px 14px;font-size:12.5px;">▶ ${en() ? "Train Batch (+6)" : "训练一批 (+6 局)"}</button>
+              <button class="btn-sec" id="tReg" type="button" style="padding:7px 12px;font-size:12px;">${en() ? "Save Model" : "保存模型"}</button>
+              <button class="btn-sec" id="tPause" type="button" style="padding:7px 10px;font-size:12px;">${en() ? "Pause" : "暂停"}</button>
+              <button class="btn-sec" id="tCancel" type="button" style="padding:7px 10px;font-size:12px;">${en() ? "Reset" : "重置"}</button>
             </div>
             ${lastPt ? `<div class="portal-kpi-row">
-              <span class="portal-kpi">Episodes <strong>${lastPt.episode}</strong></span>
-              <span class="portal-kpi">Train Avg <strong>${lastPt.avgScore}</strong></span>
-              <span class="portal-kpi">Max Tile <strong>${lastPt.maxTile}</strong></span>
-              <span class="portal-kpi">Val Avg <strong>${lastPt.valAvg !== null ? lastPt.valAvg : "—"}</strong></span>
+              <span class="portal-kpi">${en() ? "Episodes" : "已训局数"} <strong>${lastPt.episode}</strong></span>
+              <span class="portal-kpi">${en() ? "Train Avg" : "训练均分"} <strong>${lastPt.avgScore}</strong></span>
+              <span class="portal-kpi">${en() ? "Max Tile" : "最高块"} <strong>${lastPt.maxTile}</strong></span>
+              <span class="portal-kpi">${en() ? "Val Avg" : "验证均分"} <strong>${lastPt.valAvg !== null ? lastPt.valAvg : "—"}</strong></span>
             </div>` : ""}
-            <div id="tMsg" class="ds-notice">${esc(trMsg || (en() ? "Runs real afterstate TD/TC updates with disjoint validation seeds and zero-code model hashing." : "真实运行后继状态 TD/TC 训练，独立验证种子集评分，模型零代码哈希入库。"))}</div>
+            <div id="tMsg" class="ds-notice" style="font-size:11.5px;">${esc(trMsg || (en() ? "Click Train Batch to run real N-Tuple TD/TC updates right in your browser." : "点击「训练一批」即可在本地实时运行 N-Tuple 强化学习并保存安全模型。"))}</div>
+            <details style="padding:8px 11px;border-radius:11px;background:var(--bg-subtle);border:1px solid var(--border);">
+              <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-strong);">${en() ? "Advanced Hyperparameters ▾" : "高级训练参数（架构 / 算法 / 学习率）▾"}</summary>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;">
+                <label style="font-size:11.5px;">Arch <select id="tArch" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:4px 6px;"><option value="light_4x4" ${trArch === "light_4x4" ? "selected" : ""}>Light 4×4</option><option value="standard_6x4" ${trArch === "standard_6x4" ? "selected" : ""}>Standard 6×4</option></select></label>
+                <label style="font-size:11.5px;">Algo <select id="tAlgo" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:4px 6px;"><option value="tc" ${trAlgo === "tc" ? "selected" : ""}>Temporal Coherence</option><option value="td_lambda" ${trAlgo === "td_lambda" ? "selected" : ""}>TD(λ)</option><option value="td0" ${trAlgo === "td0" ? "selected" : ""}>TD(0)</option></select></label>
+                <label style="font-size:11.5px;">Schedule <select id="tSch" class="theme-select" style="width:100%;margin-top:3px;font-size:11.5px;padding:4px 6px;"><option value="cosine_anneal" ${trSch === "cosine_anneal" ? "selected" : ""}>Cosine</option><option value="linear_decay" ${trSch === "linear_decay" ? "selected" : ""}>Linear</option><option value="constant" ${trSch === "constant" ? "selected" : ""}>Constant</option></select></label>
+                <label style="font-size:11.5px;">Episodes <input id="tEps" type="number" class="lb-input" value="${trEps}" min="6" max="500" style="width:100%;margin-top:3px;padding:4px 6px;font-size:11.5px;" /></label>
+              </div>
+            </details>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>📦 ${en() ? `Safe Model Registry (${models.length})` : `安全模型注册表（${models.length}）`}</h2><span class="ds-badge">Zero-Code Hash</span></div>
+            <div class="portal-panel-head"><h2>${en() ? `Saved Models (${models.length})` : `我的模型库（${models.length}）`}</h2><span class="ds-badge">Zero-Code</span></div>
             ${models.length ? models.map((m) => `<div class="portal-mini-card">
               <strong>${esc(m.name)} (v${m.version})</strong>
-              <span style="font-size:10.5px;color:var(--text-muted);">${esc(m.arch)} / ${esc(m.algorithm)} · ${m.episodes} eps · <code>${esc(m.modelHash)}</code></span>
-            </div>`).join("") : `<div class="ds-empty">${en() ? "Train a batch on the left and click Register Model to store a verified zero-code checkpoint." : "在左侧完成一批训练后点击“存入安全模型库”。"}</div>`}
+              <span style="font-size:11px;color:var(--text-muted);">${esc(m.arch)} / ${esc(m.algorithm)} · ${m.episodes} eps</span>
+            </div>`).join("") : `<div class="ds-empty">${en() ? "Train a batch and click Save Model to store a checkpoint here." : "训练完成后点击「保存模型」，模型会自动存入这里。"}</div>`}
           </aside>
         </div>`;
         document.getElementById("tArch").onchange = (e) => { trArch = e.target.value; };
@@ -252,42 +257,43 @@
         };
         const ag = AG5.createAgent(expAlgo, { seed: "EXPLORER-6" });
         const ex = ag.explain(obs, { depth: 2, maxNodes: 1200 });
-        main.innerHTML = `<div class="portal-split">
+        main.innerHTML = `<div class="portal-split" style="max-width:960px;width:100%;margin:0 auto;align-items:start;">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🔎 ${en() ? "Interactive AI Playground · Edit Board & Compare" : "交互式 AI 游乐场 · 点击改盘与多算法对比"}</h2>
-              <select id="exAlgo" class="theme-select" style="font-size:11px;padding:3px 6px;">
+              <h2>${en() ? "AI Playground" : "交互式 AI 游乐场"}</h2>
+              <select id="exAlgo" class="theme-select" style="font-size:12px;padding:4px 8px;">
                 ${AG5.AGENTS_V5.map((a) => `<option value="${esc(a.id)}" ${a.id === expAlgo ? "selected" : ""}>${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
               </select>
             </div>
-            <div style="font-size:11px;color:var(--text-muted);">${en() ? "Tip: Click any tile to cycle its value (0 -> 2 -> ... -> 2048)." : "提示：点击任意棋盘格可循环修改数值（0 → 2 → … → 2048），实时刷新估值。"}</div>
-            ${P.renderGridHtml(expBoard, { maxW: 300, clickAttr: "data-ex-cell" })}
-            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-              <button class="btn" id="exStep" type="button" style="padding:5px 11px;font-size:11.5px;">▶ ${en() ? "Step AI Move" : "AI 单步推演"}</button>
-              <button class="btn-sec" id="exCmp" type="button" style="padding:5px 10px;font-size:11px;">⚖ ${en() ? "Compare 3 Algos" : "三算法同盘对比"}</button>
-              <button class="btn-sec" id="exReset" type="button" style="padding:5px 10px;font-size:11px;">↺ ${en() ? "Reset" : "重置示例盘"}</button>
+            <div style="font-size:11.5px;color:var(--text-muted);">${en() ? "Tap any cell to change its tile value and watch AI recommendations update live." : "点击任意格子修改数值，实时查看 AI 走法估值与推荐方向。"}</div>
+            <div class="mode-stage-wrap" style="width:100%;padding:12px;">
+              ${P.renderGridHtml(expBoard, { maxW: 300, clickAttr: "data-ex-cell" })}
             </div>
-            <div class="portal-kpi-row">
-              <span class="portal-kpi">Empty <strong>${ex.currentFeatures.empty}</strong></span>
-              <span class="portal-kpi">Danger <strong>${Math.round(ex.currentFeatures.dangerRatio * 100)}%</strong></span>
-              <span class="portal-kpi">Corner Anchor <strong>${ex.currentFeatures.maxInCorner ? "✓" : "✕"}</strong></span>
-              <span class="portal-kpi">Latency <strong>${ex.latencyMs}ms</strong></span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+              <button class="btn" id="exStep" type="button" style="padding:6px 13px;font-size:12px;">▶ ${en() ? "Step AI Move" : "AI 走一步"}</button>
+              <button class="btn-sec" id="exCmp" type="button" style="padding:6px 11px;font-size:12px;">${en() ? "Compare 3 Algos" : "三算法对比"}</button>
+              <button class="btn-sec" id="exReset" type="button" style="padding:6px 11px;font-size:12px;">${en() ? "Reset" : "重置"}</button>
             </div>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>📊 ${en() ? "Candidate Actions & Multi-Agent Comparison" : "候选方向估值与多算法对比"}</h2></div>
+            <div class="portal-panel-head"><h2>${en() ? "Move Valuation" : "各方向估值分析"}</h2><span class="ds-badge">${ex.latencyMs}ms</span></div>
+            <div class="portal-kpi-row">
+              <span class="portal-kpi">${en() ? "Empty" : "空格"} <strong>${ex.currentFeatures.empty}</strong></span>
+              <span class="portal-kpi">${en() ? "Risk" : "危险度"} <strong>${Math.round(ex.currentFeatures.dangerRatio * 100)}%</strong></span>
+              <span class="portal-kpi">${en() ? "Corner" : "守角"} <strong>${ex.currentFeatures.maxInCorner ? "✓" : "✕"}</strong></span>
+            </div>
             <table class="portal-table">
-              <thead><tr><th>Dir</th><th>Valuation</th><th>Gain</th><th>ΔEmpty</th><th>Risk</th></tr></thead>
+              <thead><tr><th>${en() ? "Dir" : "方向"}</th><th>${en() ? "Score" : "估值"}</th><th>${en() ? "Gain" : "收益"}</th><th>${en() ? "Risk" : "风险"}</th></tr></thead>
               <tbody>${ex.branches.map((b, i) => `<tr>
                 <td><strong>${i === 0 ? "★ " : ""}${esc(b.dirLabel)}</strong></td>
-                <td>${b.valuation}</td><td>+${b.immediateGain}</td><td>${b.emptyDelta >= 0 ? "+" : ""}${b.emptyDelta}</td><td>${Math.round(b.dangerRatio * 100)}%</td>
+                <td>${b.valuation}</td><td>+${b.immediateGain}</td><td>${Math.round(b.dangerRatio * 100)}%</td>
               </tr>`).join("")}</tbody>
             </table>
             ${expCompareOut ? `<div class="portal-mini-card" style="gap:4px;">
-              <strong>⚖ ${en() ? "Multi-Algorithm Consensus" : "多算法同盘推荐对比"}</strong>
-              ${expCompareOut.map((c) => `<div style="font-size:11px;display:flex;justify-content:space-between;"><span>${esc(c.algo)}</span><strong>${esc(c.bestDir)} (${c.val}, ${c.ms}ms)</strong></div>`).join("")}
+              <strong>${en() ? "3-Algorithm Consensus" : "三算法同盘对比"}</strong>
+              ${expCompareOut.map((c) => `<div style="font-size:11.5px;display:flex;justify-content:space-between;"><span>${esc(c.algo)}</span><strong>${esc(c.bestDir)} (${c.val})</strong></div>`).join("")}
             </div>` : ""}
-            <div class="ds-notice"><strong>${ex.explainable ? "✓ Explainable Search" : "⚠ Opaque Learned Weights"}:</strong> ${esc(ex.epistemicLimitation)}</div>
+            <div class="ds-notice" style="font-size:11.5px;padding:7px 10px;"><strong>${ex.explainable ? "✓ Explainable Search" : "⚠ Learned Weights"}:</strong> ${esc(ex.epistemicLimitation)}</div>
           </aside>
         </div>`;
         document.getElementById("exAlgo").onchange = (e) => { expAlgo = e.target.value; expCompareOut = null; render(); };

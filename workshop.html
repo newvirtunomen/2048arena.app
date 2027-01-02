@@ -34,7 +34,7 @@
       const en = () => P.isEn();
       const main = document.getElementById("wsPortalMain");
 
-      let tab = new URLSearchParams(location.search).get("tab") || "arl";
+      let tab = new URLSearchParams(location.search).get("tab") || "level";
 
       // --- Level Studio State (Visual Editor + Undo/Redo + Live EngineV5 Test-Play) ---
       let lvlSize = 4;
@@ -56,50 +56,52 @@
 
       function renderLevelStudio() {
         const displayGrid = lvlPlaySess ? lvlPlaySess.grid : lvlGrid;
-        main.innerHTML = `<div class="portal-split">
+        main.innerHTML = `<div class="portal-split" style="max-width:980px;width:100%;margin:0 auto;align-items:start;">
           <section class="portal-panel" style="align-items:center;">
             <div class="portal-panel-head" style="width:100%;">
-              <h2>🎨 ${en() ? "Level Studio · Visual Board & Live Test-Play" : "关卡工坊 · 可视化编辑与实时试玩"}</h2>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                <select id="lvSz" class="theme-select" style="font-size:11px;padding:3px 6px;" aria-label="Board size">
+              <h2>${en() ? "Level Painter" : "可视化关卡画板"}</h2>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <select id="lvSz" class="theme-select" style="font-size:11.5px;padding:4px 7px;" aria-label="Board size">
                   ${[3, 4, 5].map((s) => `<option value="${s}" ${s === lvlSize ? "selected" : ""}>${s}×${s}</option>`).join("")}
                 </select>
-                <button class="btn-sec" id="lvUndo" type="button" ${!lvlUndo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11px;">↶</button>
-                <button class="btn-sec" id="lvRedo" type="button" ${!lvlRedo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11px;">↷</button>
-                <button class="${lvlPlaySess ? "btn-sec" : "btn"}" id="lvTogglePlay" type="button" style="padding:4px 10px;font-size:11px;">${lvlPlaySess ? (en() ? "✏ Edit Mode" : "✏ 返回编辑") : (en() ? "▶ Live Test-Play" : "▶ 实时试玩")}</button>
+                <button class="btn-sec" id="lvUndo" type="button" ${!lvlUndo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11.5px;" title="Undo">↶</button>
+                <button class="btn-sec" id="lvRedo" type="button" ${!lvlRedo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11.5px;" title="Redo">↷</button>
+                <button class="${lvlPlaySess ? "btn-sec" : "btn"}" id="lvTogglePlay" type="button" style="padding:5px 12px;font-size:12px;">${lvlPlaySess ? (en() ? "Edit Board" : "返回编辑") : (en() ? "▶ Test-Play" : "▶ 实时试玩")}</button>
               </div>
             </div>
             ${lvlPlaySess ? `<div class="portal-kpi-row">
-              <span class="portal-kpi">Score <strong>${lvlPlaySess.score}</strong></span>
-              <span class="portal-kpi">Max <strong>${lvlPlaySess.maxTile}/${lvlGoal}</strong></span>
+              <span class="portal-kpi">${en() ? "Score" : "得分"} <strong>${lvlPlaySess.score}</strong></span>
+              <span class="portal-kpi">${en() ? "Max" : "最大"} <strong>${lvlPlaySess.maxTile}/${lvlGoal}</strong></span>
               <span class="portal-kpi">Moves <strong>${lvlPlaySess.moves}/${lvlMoveLimit}</strong></span>
               <span class="ds-badge">${esc(lvlPlaySess.status.toUpperCase())}</span>
-            </div>` : `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;">
-              ${[[0, "Erase"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"], [-1, "■ Wall"], [-2, "● Hole"]].map(([val, lbl]) =>
-                `<button type="button" data-lv-b="${val}" class="${lvlBrush === val ? "btn" : "btn-sec"}" style="padding:4px 8px;font-size:11px;">${esc(lbl)}</button>`
+            </div>` : `<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
+              ${[[0, en() ? "Erase" : "擦除"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"], [-1, en() ? "■ Wall" : "■ 障碍"], [-2, en() ? "● Hole" : "● 黑洞"]].map(([val, lbl]) =>
+                `<button type="button" data-lv-b="${val}" class="${lvlBrush === val ? "btn" : "btn-sec"}" style="padding:4px 9px;font-size:11.5px;border-radius:8px;">${esc(lbl)}</button>`
               ).join("")}
             </div>`}
-            ${P.renderGridHtml(displayGrid, { clickAttr: lvlPlaySess ? "" : "data-lv-cell", maxW: 320 })}
+            <div class="mode-stage-wrap" style="width:100%;padding:12px;">
+              ${P.renderGridHtml(displayGrid, { clickAttr: lvlPlaySess ? "" : "data-lv-cell", maxW: 320 })}
+            </div>
             ${lvlPlaySess ? `${P.renderControlHintHtml()}<div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-lv-d="0">↑</button><span></span>
               <button class="btn" type="button" data-lv-d="2">←</button><button class="btn" type="button" data-lv-d="1">↓</button><button class="btn" type="button" data-lv-d="3">→</button>
             </div>` : ""}
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>⚙ ${en() ? "Level Parameters & Export" : "关卡目标与导出"}</h2></div>
-            <label style="font-size:11.5px;">${en() ? "Title" : "标题"} <input class="lb-input" id="lvTitle" value="${esc(lvlTitle)}" style="width:100%;margin-top:3px;" /></label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-              <label style="font-size:11px;">Goal Tile <input class="lb-input" id="lvGoal" type="number" value="${lvlGoal}" min="16" max="4096" style="width:100%;" /></label>
-              <label style="font-size:11px;">Move Limit <input class="lb-input" id="lvMoves" type="number" value="${lvlMoveLimit}" min="3" max="200" style="width:100%;" /></label>
+            <div class="portal-panel-head"><h2>${en() ? "Goal & Publish" : "关卡设定与发布"}</h2></div>
+            <label style="font-size:12px;font-weight:700;">${en() ? "Level Title" : "关卡名称"} <input class="lb-input" id="lvTitle" value="${esc(lvlTitle)}" style="width:100%;margin-top:4px;padding:6px 10px;" /></label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="font-size:11.5px;font-weight:700;">${en() ? "Goal Tile" : "目标方块"} <input class="lb-input" id="lvGoal" type="number" value="${lvlGoal}" min="16" max="4096" style="width:100%;margin-top:3px;padding:6px 8px;" /></label>
+              <label style="font-size:11.5px;font-weight:700;">${en() ? "Move Limit" : "步数上限"} <input class="lb-input" id="lvMoves" type="number" value="${lvlMoveLimit}" min="3" max="200" style="width:100%;margin-top:3px;padding:6px 8px;" /></label>
             </div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button class="btn-sec" id="lvDraft" type="button" style="padding:5px 9px;font-size:11px;">💾 ${en() ? "Save Draft" : "存草稿"}</button>
-              <button class="btn-sec" id="lvLoadDraft" type="button" style="padding:5px 9px;font-size:11px;">📂 ${en() ? "Load Draft" : "载入草稿"}</button>
-              <button class="btn" id="lvPub" type="button" style="padding:5px 9px;font-size:11px;">🌐 ${en() ? "Publish Level" : "发布到社区"}</button>
-              <button class="btn-sec" id="lvExport" type="button" style="padding:5px 9px;font-size:11px;">⬇ JSON</button>
-              <button class="btn-sec" id="lvClear" type="button" style="padding:5px 9px;font-size:11px;">🧹 ${en() ? "Clear" : "清空"}</button>
+            <button class="btn" id="lvPub" type="button" style="width:100%;padding:9px 12px;font-size:13px;">${en() ? "Publish to Community" : "发布到社区工坊"}</button>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+              <button class="btn-sec" id="lvDraft" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Save Draft" : "存草稿"}</button>
+              <button class="btn-sec" id="lvLoadDraft" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Load Draft" : "载入草稿"}</button>
+              <button class="btn-sec" id="lvExport" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Export JSON" : "导出 JSON"}</button>
+              <button class="btn-sec" id="lvClear" type="button" style="padding:6px 8px;font-size:11.5px;">${en() ? "Clear Board" : "清空棋盘"}</button>
             </div>
-            <div id="lvMsg" class="ds-notice">${esc(lvlStatusMsg || (en() ? "Click cells to paint tiles, obstacles or blackholes, then press Live Test-Play to verify solvability." : "点击棋盘格放置方块、障碍或黑洞，点击「实时试玩」即可测试可解性。"))}</div>
+            <div id="lvMsg" class="ds-notice" style="font-size:11.5px;">${esc(lvlStatusMsg || (en() ? "Tap cells to paint tiles, then press Test-Play to verify." : "点击棋盘格放置方块或障碍，点「实时试玩」验证可解性。"))}</div>
           </aside>
         </div>`;
         document.getElementById("lvSz").onchange = (e) => {
@@ -199,43 +201,62 @@
         return ARL.compileGraphToARL(arlNodes, arlEdges, { meta: { title: arlTitle } });
       }
 
+      function describeNode(n) {
+        const c = n.config || {};
+        if (n.type === "trigger") return en() ? `When: ${c.trigger || "on_merge"}` : (c.trigger === "on_move" ? "触发：每次移动时" : "触发：每次合并时");
+        if (n.type === "condition") return en() ? `If: ${c.metric || "merges"} ≥ ${c.value ?? 2}` : `条件：单步合并 ≥ ${c.value ?? 2} 次`;
+        const effMap = {
+          bonus_score: en() ? `Bonus +${c.amount || 40} Score` : `额外得分 +${c.amount || 40}`,
+          gain_energy: en() ? `Gain +${c.amount || 1} Energy` : `获得 +${c.amount || 1} 能量`,
+          place_terrain: en() ? `Place ${c.terrain || "energy"} tile` : `放置「${c.terrain || "能量"}」地形格`,
+          clear_smallest_tile: en() ? "Clear smallest tile" : "自动清除最小杂块",
+          skip_next_spawn: en() ? "Skip next random spawn" : "跳过下一次随机出块",
+        };
+        return effMap[c.type] || JSON.stringify(c);
+      }
+
       function renderARL() {
         const comp = buildDoc();
-        main.innerHTML = `<div class="portal-split">
+        main.innerHTML = `<div class="portal-split" style="max-width:980px;width:100%;margin:0 auto;align-items:start;">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🛠 ${en() ? "ARL Rule Studio · Visual Safe DAG" : "ARL 规则工坊 · 可视化零代码安全沙盒"}</h2>
-              <span class="ds-badge ${comp.ok ? "ds-badge-ok" : "ds-badge-err"}">${comp.ok ? "✓ VALID DAG" : "✕ INVALID"}</span>
+              <h2>${en() ? "Visual Rule Builder" : "零代码规则积木"}</h2>
+              <span class="ds-badge ${comp.ok ? "ds-badge-ok" : "ds-badge-err"}">${comp.ok ? (en() ? "✓ Safe" : "✓ 校验通过") : "✕ Invalid"}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <input class="lb-input" id="wsTitle" value="${esc(arlTitle)}" style="flex:1;min-width:160px;font-size:12px;" aria-label="Rule title" />
-              <select id="wsNewEff" class="theme-select" style="font-size:11px;padding:4px 6px;" aria-label="New effect type">
-                <option value="bonus_score" ${arlNewEffType === "bonus_score" ? "selected" : ""}>+ Bonus Score (40)</option>
-                <option value="gain_energy" ${arlNewEffType === "gain_energy" ? "selected" : ""}>+ Gain Energy (1)</option>
-                <option value="place_terrain" ${arlNewEffType === "place_terrain" ? "selected" : ""}>+ Place Terrain (Energy)</option>
-                <option value="clear_smallest_tile" ${arlNewEffType === "clear_smallest_tile" ? "selected" : ""}>+ Clear Smallest Tile</option>
-                <option value="skip_next_spawn" ${arlNewEffType === "skip_next_spawn" ? "selected" : ""}>+ Skip Next Spawn</option>
-              </select>
-              <button class="btn-sec" id="wsAdd" type="button" style="padding:4px 9px;font-size:11px;">+ ${en() ? "Add Effect" : "添加效果"}</button>
-              <button class="btn" id="wsEval" type="button" style="padding:4px 10px;font-size:11px;">🤖 ${en() ? "AI Playtest" : "AI 试玩评估"}</button>
-              <button class="btn-sec" id="wsDbg" type="button" style="padding:4px 9px;font-size:11px;">🔍 ${en() ? "Step Debug" : "步进调试"}</button>
+              <input class="lb-input" id="wsTitle" value="${esc(arlTitle)}" style="flex:1;min-width:160px;font-size:12.5px;padding:6px 10px;" aria-label="Rule title" />
+              <button class="btn" id="wsEval" type="button" style="padding:6px 12px;font-size:12px;">${en() ? "AI Playtest" : "AI 试玩评估"}</button>
+              <button class="btn-sec" id="wsDbg" type="button" style="padding:6px 10px;font-size:12px;">${en() ? "Step Test" : "单步测试"}</button>
             </div>
-            <div class="portal-card-grid">
-              ${arlNodes.map((n) => `<div class="portal-mini-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${esc(n.id)} · ${esc(n.type.toUpperCase())}</strong>
-                  ${n.type === "effect" && arlNodes.filter((x) => x.type === "effect").length > 1 ? `<button type="button" data-arl-del="${esc(n.id)}" style="background:none;border:none;cursor:pointer;font-size:11px;" aria-label="Remove ${esc(n.id)}">✕</button>` : ""}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <select id="wsNewEff" class="theme-select" style="flex:1;min-width:150px;font-size:12px;padding:5px 8px;" aria-label="New effect type">
+                <option value="bonus_score" ${arlNewEffType === "bonus_score" ? "selected" : ""}>${en() ? "+ Bonus Score (40)" : "+ 额外得分 (+40)"}</option>
+                <option value="gain_energy" ${arlNewEffType === "gain_energy" ? "selected" : ""}>${en() ? "+ Gain Energy (1)" : "+ 获得能量 (+1)"}</option>
+                <option value="place_terrain" ${arlNewEffType === "place_terrain" ? "selected" : ""}>${en() ? "+ Place Energy Terrain" : "+ 生成能量地形"}</option>
+                <option value="clear_smallest_tile" ${arlNewEffType === "clear_smallest_tile" ? "selected" : ""}>${en() ? "+ Clear Smallest Tile" : "+ 清除最小杂块"}</option>
+                <option value="skip_next_spawn" ${arlNewEffType === "skip_next_spawn" ? "selected" : ""}>${en() ? "+ Skip Next Spawn" : "+ 跳过下次出块"}</option>
+              </select>
+              <button class="btn-sec" id="wsAdd" type="button" style="padding:5px 11px;font-size:12px;">+ ${en() ? "Add Effect" : "添加效果"}</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              ${arlNodes.map((n) => `<div class="portal-mini-card" style="flex-direction:row;align-items:center;justify-content:space-between;padding:9px 12px;">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <span class="ds-badge">${esc(n.type === "trigger" ? (en() ? "WHEN" : "触发") : (n.type === "condition" ? (en() ? "IF" : "条件") : (en() ? "DO" : "效果")))}</span>
+                  <strong style="font-size:12.5px;">${esc(describeNode(n))}</strong>
                 </div>
-                <code style="font-size:10.5px;word-break:break-all;">${esc(JSON.stringify(n.config))}</code>
+                ${n.type === "effect" && arlNodes.filter((x) => x.type === "effect").length > 1 ? `<button type="button" data-arl-del="${esc(n.id)}" style="background:none;border:none;cursor:pointer;font-size:12px;color:var(--text-muted);" aria-label="Remove ${esc(n.id)}">✕</button>` : ""}
               </div>`).join("")}
             </div>
-            <div id="wsOut" class="ds-notice">${comp.ok ? (en() ? `Compiled ${(comp.arl.rules || []).length} sandboxed rules · Static cycle & token guards passed.` : `已安全编译 ${(comp.arl.rules || []).length} 条沙盒规则 · 无环与防注入静态校验通过。`) : esc(JSON.stringify(comp.validation?.errors || []))}</div>
+            <div id="wsOut" class="ds-notice" style="font-size:11.5px;">${comp.ok ? (en() ? `Ready: ${(comp.arl.rules || []).length} sandboxed rules compiled.` : `已就绪：共 ${(comp.arl.rules || []).length} 条安全规则，点上方「AI 试玩评估」查看效果。`) : esc(JSON.stringify(comp.validation?.errors || []))}</div>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>🚀 ${en() ? "Publish & Sandbox Guards" : "发布与沙盒防线"}</h2></div>
-            <button class="btn" id="wsPub" type="button">🌐 ${en() ? "Publish ARL Rule to Community" : "发布规则到社区工坊"}</button>
-            <button class="btn-sec" id="wsJson" type="button">⬇ ${en() ? "Export ARL JSON" : "导出 ARL JSON"}</button>
-            <div class="ds-notice">${en() ? "Security Sandbox: No eval(), Function(), network, or DOM access permitted. Enforced both client-side and server-side with bounded step budgets." : "安全沙盒：禁止任意代码执行、网络请求与 DOM 访问，前后端双重强校验与步数上限保护。"}</div>
+            <div class="portal-panel-head"><h2>${en() ? "Publish & Export" : "发布与导出"}</h2></div>
+            <button class="btn" id="wsPub" type="button" style="width:100%;padding:9px 12px;font-size:13px;">${en() ? "Publish Rule to Community" : "发布规则到社区"}</button>
+            <button class="btn-sec" id="wsJson" type="button" style="width:100%;padding:7px 12px;font-size:12px;">${en() ? "Export ARL JSON" : "导出规则 JSON"}</button>
+            <details style="font-size:11.5px;color:var(--text-muted);padding:8px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);">
+              <summary style="cursor:pointer;font-weight:700;color:var(--text-strong);">${en() ? "Safety Sandbox Info" : "安全沙盒说明"}</summary>
+              <div style="margin-top:6px;line-height:1.5;">${en() ? "Declarative rules only — zero arbitrary JS execution, enforced client & server-side." : "所有规则均为声明式积木，禁止任意代码执行、网络请求或 DOM 访问，前后端双重校验。"}</div>
+            </details>
           </aside>
         </div>`;
         document.getElementById("wsTitle").oninput = (e) => { arlTitle = e.target.value; };

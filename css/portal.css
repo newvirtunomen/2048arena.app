@@ -888,7 +888,7 @@ body[data-exp-act="4"] .exp-chronicle-banner {
 }
 
 .portal-shell {
-  width: min(1320px, 98vw);
+  width: min(1140px, 96vw);
   gap: 10px;
 }
 
