@@ -138,12 +138,16 @@
       let showCreateAi = false;
       let farmSess = null;
       let farmTimer = null;
+      let farmBatchRunning = false;
+      let farmBatchCancelled = false;
       let farmStatusMsg = "";
-      let farmSpeedMs = 85;
+      let farmSpeedMs = 45;
       const aiLiveSessions = new Map(); // per-AI in-memory trained N-Tuple session
 
       function stopFarmTimer() {
         if (farmTimer) { clearInterval(farmTimer); farmTimer = null; }
+        farmBatchCancelled = true;
+        farmBatchRunning = false;
       }
       function getActiveAi() {
         return myAis.find((a) => a.id === activeAiId) || myAis[0];
@@ -212,8 +216,11 @@
         main.innerHTML = `<div class="portal-split" style="max-width:1060px;width:100%;margin:0 auto;align-items:start;">
           <section class="portal-panel">
             <div class="portal-panel-head">
-              <h2>🤖 ${en() ? "Train & Tune Your Own AI" : "自研 AI · 自主训练与参数调优"}</h2>
+              <h2>🤖 ${en() ? "Train, Tune & Dispatch Your AI" : "自研 AI · 调参、训练与无限步刷分"}</h2>
               <button class="btn" id="aiToggleCreate" type="button" style="padding:5px 11px;font-size:11.5px;">+ ${en() ? "New AI" : "新建 AI"}</button>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-muted);line-height:1.45;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border);">
+              ${en() ? "3 easy steps: ① Tune how far your AI thinks & its play style → ② Let it practice games to learn → ③ Dispatch it to play full uncapped games and climb the AI Leaderboard!" : "3 步上手：① 调好思考步数与性格偏好 → ② 让 AI 自己练几十局积累经验 → ③ 派它打完整局刷高分冲榜（不限步数，一直打到自然结束）！"}
             </div>
             ${showCreateAi ? `<div class="portal-mini-card" style="gap:8px;border-color:rgba(251,191,36,0.45)!important;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -254,52 +261,55 @@
 
               <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;font-size:11.5px;">
                 <label style="display:flex;flex-direction:column;gap:3px;">
-                  <span>${en() ? "Search Depth" : "搜索深度"}: <strong id="lblDepth">${p.depth}</strong></span>
+                  <span>🧠 ${en() ? "Lookahead Steps" : "思考步数（往前看几步）"}: <strong id="lblDepth">${p.depth}</strong></span>
                   <input type="range" id="rngDepth" min="1" max="4" step="1" value="${p.depth}" />
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;">
-                  <span>${en() ? "Node Budget" : "节点算力预算"}: <strong id="lblNodes">${p.maxNodes}</strong></span>
+                  <span>⚡ ${en() ? "Compute per Move" : "每步算力上限"}: <strong id="lblNodes">${p.maxNodes}</strong></span>
                   <input type="range" id="rngNodes" min="200" max="4000" step="200" value="${p.maxNodes}" />
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;">
-                  <span>${en() ? "Corner Weight" : "角位锁定权重"}: <strong id="lblCorner">${p.wCorner}</strong></span>
+                  <span>📌 ${en() ? "Corner Focus" : "守角落倾向"}: <strong id="lblCorner">${p.wCorner}</strong></span>
                   <input type="range" id="rngCorner" min="0" max="5" step="0.5" value="${p.wCorner}" />
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;">
-                  <span>${en() ? "Monotonicity" : "单调蛇形权重"}: <strong id="lblMono">${p.wMono}</strong></span>
+                  <span>🐍 ${en() ? "Neat Order" : "整齐排列倾向"}: <strong id="lblMono">${p.wMono}</strong></span>
                   <input type="range" id="rngMono" min="0" max="5" step="0.5" value="${p.wMono}" />
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;">
-                  <span>${en() ? "Empty Cells" : "空格生存权重"}: <strong id="lblEmpty">${p.wEmpty}</strong></span>
+                  <span>🛡️ ${en() ? "Keep Spaces" : "留空格保命"}: <strong id="lblEmpty">${p.wEmpty}</strong></span>
                   <input type="range" id="rngEmpty" min="0" max="5" step="0.5" value="${p.wEmpty}" />
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;">
-                  <span>${en() ? "Merge Reward" : "即时合并权重"}: <strong id="lblMerge">${p.wMerge}</strong></span>
+                  <span>💥 ${en() ? "Merge Aggression" : "优先消除合并"}: <strong id="lblMerge">${p.wMerge}</strong></span>
                   <input type="range" id="rngMerge" min="0" max="5" step="0.5" value="${p.wMerge}" />
                 </label>
               </div>
 
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-top:6px;border-top:1px solid var(--border);">
-                <select id="aiRlAlgo" class="theme-select" style="padding:5px 8px;font-size:11.5px;">
-                  <option value="tc" ${p.rlAlgo === "tc" ? "selected" : ""}>TC 强化学习</option>
-                  <option value="td_lambda" ${p.rlAlgo === "td_lambda" ? "selected" : ""}>TD(λ) 资格迹</option>
-                  <option value="td0" ${p.rlAlgo === "td0" ? "selected" : ""}>TD(0) 基础</option>
+                <select id="aiRlAlgo" class="theme-select" style="padding:5px 8px;font-size:11.5px;" title="学习方式">
+                  <option value="tc" ${p.rlAlgo === "tc" ? "selected" : ""}>${en() ? "Balanced Learning (Recommended)" : "稳健学习（推荐）"}</option>
+                  <option value="td_lambda" ${p.rlAlgo === "td_lambda" ? "selected" : ""}>${en() ? "Long-Term Planning" : "长远规划（高分向）"}</option>
+                  <option value="td0" ${p.rlAlgo === "td0" ? "selected" : ""}>${en() ? "Fast Starter" : "快速入门"}</option>
                 </select>
-                <label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;">α
-                  <input id="aiLrIn" type="number" class="lb-input" min="0.02" max="0.3" step="0.02" value="${p.lr || 0.1}" style="width:62px;padding:4px 6px;font-size:11.5px;" />
-                </label>
-                <button class="btn-sec" id="aiTrain20" type="button" style="padding:6px 10px;font-size:11.5px;">🧠 ${en() ? "Train +18 Eps" : "自行训练 +18 局"}</button>
-                <button class="btn-sec" id="aiTrain60" type="button" style="padding:6px 10px;font-size:11.5px;">🔥 ${en() ? "Deep Train +48 Eps" : "深度训练 +48 局"}</button>
+                <select id="aiLrIn" class="theme-select" style="padding:5px 8px;font-size:11.5px;" title="学习速度">
+                  <option value="0.05" ${Number(p.lr) <= 0.06 ? "selected" : ""}>${en() ? "Pace: Careful" : "学习步幅：慢而稳"}</option>
+                  <option value="0.1" ${Number(p.lr) > 0.06 && Number(p.lr) < 0.16 ? "selected" : ""}>${en() ? "Pace: Balanced" : "学习步幅：均衡"}</option>
+                  <option value="0.2" ${Number(p.lr) >= 0.16 ? "selected" : ""}>${en() ? "Pace: Fast" : "学习步幅：学得快"}</option>
+                </select>
+                <button class="btn-sec" id="aiTrain20" type="button" style="padding:6px 10px;font-size:11.5px;">🧠 ${en() ? "Practice +18 Games" : "让 AI 练习 +18 局"}</button>
+                <button class="btn-sec" id="aiTrain60" type="button" style="padding:6px 10px;font-size:11.5px;">🔥 ${en() ? "Deep Practice +48 Games" : "深度特训 +48 局"}</button>
               </div>
             </div>
 
             <div class="portal-mini-card" style="align-items:center;gap:10px;">
               <div style="width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-                <strong style="font-size:13.5px;">🚀 ${en() ? "Dispatch Trained AI to Farm & Rank" : "派这个自研 AI 上场刷分冲榜"}</strong>
+                <strong style="font-size:13.5px;">🚀 ${en() ? "Full Uncapped AI Score Farming" : "派 AI 打完整局刷分（不限步数）"}</strong>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                  <button class="btn" id="aiFarmWatch" type="button" style="padding:6px 12px;font-size:12px;">${farmTimer ? (en() ? "⏹ Stop" : "⏹ 停止") : (en() ? "▶ Live Watch" : "▶ 实时观战刷分")}</button>
-                  <button class="btn-sec" id="aiFarmFast1" type="button" style="padding:6px 10px;font-size:11.5px;">⚡ ${en() ? "Instant 1 Run" : "极速 1 局"}</button>
-                  <button class="btn-sec" id="aiFarmFast5" type="button" style="padding:6px 10px;font-size:11.5px;">🔥 ${en() ? "5-Run Sprint" : "5 局连刷冲榜"}</button>
+                  <button class="btn" id="aiFarmWatch" type="button" ${farmBatchRunning ? "disabled" : ""} style="padding:6px 12px;font-size:12px;">${farmTimer ? (en() ? "⏹ Stop" : "⏹ 停止") : (en() ? "▶ Live Watch" : "▶ 实时观战刷分")}</button>
+                  <button class="btn-sec" id="aiFarmFast1" type="button" ${farmBatchRunning ? "disabled" : ""} style="padding:6px 10px;font-size:11.5px;">⚡ ${en() ? "Full 1 Game" : "完整跑完 1 局"}</button>
+                  <button class="btn-sec" id="aiFarmFast5" type="button" ${farmBatchRunning ? "disabled" : ""} style="padding:6px 10px;font-size:11.5px;">🔥 ${en() ? "Full 5 Games" : "5 局完整连刷"}</button>
+                  ${farmBatchRunning ? `<button class="btn-sec" id="aiFarmAbort" type="button" style="padding:6px 10px;font-size:11.5px;">⏹ ${en() ? "Stop" : "中止"}</button>` : ""}
                 </div>
               </div>
               ${farmSess ? `<div class="portal-kpi-row">
@@ -402,10 +412,10 @@
 
         document.getElementById("aiFarmWatch").onclick = () => {
           if (farmTimer) { stopFarmTimer(); render(); return; }
-          farmSess = E5.createSession({ seed: `FARM-${Date.now().toString(36)}`, rules: { rows: 4, cols: 4 } });
-          farmStatusMsg = en() ? `${ai.name} is farming live with your tuned parameters...` : `${ai.name} 正以你设定的参数实时刷分中…`;
+          farmSess = E5.createSession({ seed: `FARM-${Date.now().toString(36)}`, rules: { rows: 4, cols: 4, endlessAfterGoal: true } });
+          farmStatusMsg = en() ? `${ai.name} is playing an uncapped game live...` : `${ai.name} 正在无步数限制实时刷分中（打到自然结束）…`;
           farmTimer = setInterval(() => {
-            if (!farmSess || farmSess.status !== "active" || farmSess.moves >= 240) {
+            if (!farmSess || farmSess.status !== "active") {
               stopFarmTimer();
               if (farmSess) finalizeFarmRun(ai, farmSess);
               if (tab === "studio") render();
@@ -418,27 +428,51 @@
           }, farmSpeedMs);
           render();
         };
+        const abortBtn = document.getElementById("aiFarmAbort");
+        if (abortBtn) abortBtn.onclick = () => { stopFarmTimer(); farmStatusMsg = en() ? "Batch stopped." : "已中止连刷。"; render(); };
         const runInstantBatch = (count) => {
           stopFarmTimer();
+          farmBatchRunning = true;
+          farmBatchCancelled = false;
+          let gIdx = 0;
           let bestRun = null;
-          for (let g = 0; g < count; g++) {
-            const s = E5.createSession({ seed: `SPRINT-${Date.now().toString(36)}-${g}`, rules: { rows: 4, cols: 4 } });
-            for (let m = 0; m < 180 && s.status === "active"; m++) {
-              const d = chooseCustomAiMove(ai, s);
-              if (d < 0) break;
-              E5.applyAction(s, { type: "move", dir: d });
+          let curSess = E5.createSession({ seed: `SPRINT-${Date.now().toString(36)}-0`, rules: { rows: 4, cols: 4, endlessAfterGoal: true } });
+          farmSess = curSess;
+          const stepChunk = () => {
+            if (farmBatchCancelled) { farmBatchRunning = false; if (tab === "studio") render(); return; }
+            // Run 20 real moves per frame chunk until natural Game Over — ZERO move cap!
+            for (let k = 0; k < 20 && curSess.status === "active"; k++) {
+              const d = chooseCustomAiMove(ai, curSess);
+              if (d < 0) { curSess.status = "lost"; break; }
+              E5.applyAction(curSess, { type: "move", dir: d });
             }
-            if (!bestRun || s.score > bestRun.score) bestRun = s;
-            ai.runs = (ai.runs || 0) + 1;
-            if (s.score > (ai.bestScore || 0)) ai.bestScore = s.score;
-            if (s.maxTile > (ai.bestTile || 0)) ai.bestTile = s.maxTile;
-          }
-          saveMyAis(myAis);
-          farmSess = bestRun;
-          farmStatusMsg = en()
-            ? `${count}-Run Sprint done! Best ${bestRun.score.toLocaleString()} (Max ${bestRun.maxTile}) — Leaderboard updated!`
-            : `${count} 局连刷完成！最高 ${bestRun.score.toLocaleString()} 分（最高块 ${bestRun.maxTile}）· 已按当前参数记录入榜！`;
+            farmSess = curSess;
+            farmStatusMsg = en()
+              ? `Game ${gIdx + 1}/${count} · Move ${curSess.moves} · Score ${curSess.score.toLocaleString()} (Max ${curSess.maxTile})…`
+              : `正在跑第 ${gIdx + 1}/${count} 局 · 第 ${curSess.moves} 步 · 当前 ${curSess.score.toLocaleString()} 分（最大块 ${curSess.maxTile}）…`;
+            if (curSess.status !== "active") {
+              if (!bestRun || curSess.score > bestRun.score) bestRun = curSess;
+              ai.runs = (ai.runs || 0) + 1;
+              if (curSess.score > (ai.bestScore || 0)) ai.bestScore = curSess.score;
+              if (curSess.maxTile > (ai.bestTile || 0)) ai.bestTile = curSess.maxTile;
+              saveMyAis(myAis);
+              gIdx++;
+              if (gIdx >= count) {
+                farmBatchRunning = false;
+                farmSess = bestRun;
+                farmStatusMsg = en()
+                  ? `Finished ${count} full uncapped game(s)! Best ${bestRun.score.toLocaleString()} (Max ${bestRun.maxTile}, ${bestRun.moves} moves) — Leaderboard updated!`
+                  : `已完成 ${count} 局完整对局（不限步数）！最高 ${bestRun.score.toLocaleString()} 分（最高块 ${bestRun.maxTile} · ${bestRun.moves} 步），已更新 AI 排行榜！`;
+                if (tab === "studio") render();
+                return;
+              }
+              curSess = E5.createSession({ seed: `SPRINT-${Date.now().toString(36)}-${gIdx}`, rules: { rows: 4, cols: 4, endlessAfterGoal: true } });
+            }
+            if (tab === "studio") render();
+            setTimeout(stepChunk, 0);
+          };
           render();
+          setTimeout(stepChunk, 0);
         };
         document.getElementById("aiFarmFast1").onclick = () => runInstantBatch(1);
         document.getElementById("aiFarmFast5").onclick = () => runInstantBatch(5);
@@ -852,10 +886,10 @@ obs, info = env.reset(seed="BENCH-1")</pre>
         active: "lab",
         activeTab: tab,
         tabs: [
-          { id: "studio", zh: "🤖 我的 AI 刷分", en: "🤖 My AI Squad" },
-          { id: "training", zh: "🧠 神经网络训练", en: "🧠 Neural Train" },
-          { id: "benchmark", zh: "⚡ 算法评测", en: "⚡ Benchmark" },
-          { id: "explorer", zh: "🔎 决策透视", en: "🔎 Explorer" },
+          { id: "studio", zh: "🤖 AI 训练与刷分", en: "🤖 Train & Farm" },
+          { id: "training", zh: "🧠 批量训练台", en: "🧠 Batch Train" },
+          { id: "benchmark", zh: "📊 算法对比", en: "📊 Compare" },
+          { id: "explorer", zh: "🔎 思路透视", en: "🔎 Insights" },
         ],
         onTabChange: (t) => { stopFarmTimer(); tab = t; render(); },
       });

@@ -49,7 +49,9 @@
       let nexusState = Nx.createNexusState({ presetId: "dual_conduit" });
       let worldState = Dw.createDynamicWorldState({ presetId: "frost_glacier" });
       let tacticsState = Tac.createTacticsMatch({ matchType: "vs_ai", p1Name: en() ? "You" : "你", p2Name: "Tactics AI" });
+      if (tacticsState?.extra?.players?.[0]) tacticsState.extra.players[0].energy = Math.max(4, tacticsState.extra.players[0].energy || 0);
       let tacticsView = "play";
+      let tacticsFastFlow = false;
       let tacticsDraft = tacticsState.extra.players[0].deck.slice();
       let expState = Exp4.createExpeditionV4Run({ roleId: "architect", seed: `EXP4-${Date.now().toString(36)}` });
       let catFilter = "all", catQuery = "", catFavOnly = false, catShowHidden = false;
@@ -196,6 +198,7 @@
                   <option value="vs_ai" ${st.extra.matchType === "vs_ai" ? "selected" : ""}>vs Tactics AI</option>
                   <option value="hotseat" ${st.extra.matchType === "hotseat" ? "selected" : ""}>Local 2P Hotseat</option>
                 </select>
+                <button class="${tacticsFastFlow ? "btn" : "btn-sec"}" id="tacFastTog" type="button" style="padding:4px 9px;font-size:11px;">⚡ ${tacticsFastFlow ? (en() ? "Fast Turn: ON" : "极速自动回合：开") : (en() ? "Fast Turn: OFF" : "极速自动回合：关")}</button>
                 <button class="btn-sec" id="tacDeck" type="button" style="padding:4px 8px;font-size:11px;">🃏 ${en() ? "Deck (24)" : "卡组 (24 技)"}</button>
                 <button class="btn-sec" id="tacNew" type="button" style="padding:4px 8px;font-size:11px;">🔄 ${en() ? "New" : "重开"}</button>
               </div>
@@ -216,9 +219,19 @@
                 </div>`;
               }).join("")}
             </div>
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px;">
+              ${activeP.deck.map((sid) => {
+                const sk = Tac.SKILL_BY_ID[sid];
+                const chk = Tac.canCastTacticsSkill(st, ap, sid);
+                const cd = activeP.cooldowns[sid] || 0;
+                return `<button class="${chk.ok ? "btn" : "btn-sec"}" type="button" data-tac-cast="${sid}" ${chk.ok ? "" : "disabled"} style="padding:6px 5px;font-size:10.5px;text-align:center;line-height:1.25;">
+                  <strong>${esc(en() ? sk.nameEn : sk.nameZh)}</strong><br/>⚡${sk.cost}${cd ? ` · CD${cd}` : ""}
+                </button>`;
+              }).join("")}
+            </div>
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>🎯 ${en() ? "Turn Controls & 4-Card Hand" : "回合操作与手牌"}</h2></div>
+            <div class="portal-panel-head"><h2>🎯 ${en() ? "Turn Controls" : "回合操控"}</h2></div>
             ${P.renderControlHintHtml()}
             <div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-tac-d="0" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>↑</button><span></span>
@@ -227,32 +240,30 @@
               <button class="btn" type="button" data-tac-d="3" ${st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>→</button>
             </div>
             <button class="btn" id="tacEnd" type="button" ${!st.extra.moveDoneThisTurn || st.status !== "active" ? "disabled" : ""}>⏭ ${en() ? "End Turn" : "结束回合"}</button>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-              ${activeP.deck.map((sid) => {
-                const sk = Tac.SKILL_BY_ID[sid];
-                const chk = Tac.canCastTacticsSkill(st, ap, sid);
-                const cd = activeP.cooldowns[sid] || 0;
-                return `<button class="${chk.ok ? "btn" : "btn-sec"}" type="button" data-tac-cast="${sid}" ${chk.ok ? "" : "disabled"} style="padding:6px;font-size:11px;text-align:left;">
-                  <strong>${esc(en() ? sk.nameEn : sk.nameZh)}</strong><br/>⚡${sk.cost}${cd ? ` · CD ${cd}` : ""}
-                </button>`;
-              }).join("")}
-            </div>
             <button class="btn-sec" id="tacVerify" type="button" style="padding:5px 9px;font-size:11px;">✓ ${en() ? "Verify ReplayV4" : "校验对局回放"}</button>
-            <div id="tacMsg" class="share-tip" style="text-align:left;">${en() ? "All offensive abilities telegraph 1 full turn ahead for guaranteed counterplay." : "所有进攻干扰均提前 1 回合强制预告，保证完整反制窗口。"}</div>
+            <div id="tacMsg" class="share-tip" style="text-align:left;">${en() ? "Tip: Turn on Fast Turn (⚡) so every swipe automatically ends your turn & lets AI reply instantly! Cast skills directly from the 4-card bar below the board." : "提示：开启上方「⚡ 极速自动回合」后，每次滑动直接自动过回合、AI 秒速应战，彻底告别反复点结束回合！"}</div>
           </aside>
         </div>`;
-        document.getElementById("tacMode").onchange = (e) => { tacticsState = Tac.createTacticsMatch({ matchType: e.target.value, p1Deck: tacticsDraft }); render(); };
+        document.getElementById("tacMode").onchange = (e) => { tacticsState = Tac.createTacticsMatch({ matchType: e.target.value, p1Deck: tacticsDraft }); if (tacticsState?.extra?.players?.[0]) tacticsState.extra.players[0].energy = 4; render(); };
+        document.getElementById("tacFastTog").onclick = () => { tacticsFastFlow = !tacticsFastFlow; render(); };
         document.getElementById("tacDeck").onclick = () => { tacticsView = "deck"; render(); };
-        document.getElementById("tacNew").onclick = () => { tacticsState = Tac.createTacticsMatch({ matchType: st.extra.matchType, p1Deck: tacticsDraft, seed: `TAC-${Date.now().toString(36)}` }); render(); };
+        document.getElementById("tacNew").onclick = () => { tacticsState = Tac.createTacticsMatch({ matchType: st.extra.matchType, p1Deck: tacticsDraft, seed: `TAC-${Date.now().toString(36)}` }); if (tacticsState?.extra?.players?.[0]) tacticsState.extra.players[0].energy = 4; render(); };
+        const performTacMove = (dir) => {
+          if (st.extra.moveDoneThisTurn || st.status !== "active") return;
+          const r = Tac.stepTactics(st, { type: "move", player: ap, dir });
+          if (r && r.ok && tacticsFastFlow && st.status === "active") {
+            Tac.stepTactics(st, { type: "end_turn", player: ap });
+            if (st.extra.matchType === "vs_ai" && st.adversarial.activePlayer === 1 && st.status === "active") {
+              Tac.runTacticsAiTurn(st, 1);
+            }
+          }
+          render();
+        };
         const activeTacPanel = main.querySelector(".h4-board-panel.active");
         if (activeTacPanel) {
-          P.bindBoardSwipe(activeTacPanel, (dir) => {
-            if (st.extra.moveDoneThisTurn || st.status !== "active") return;
-            Tac.stepTactics(st, { type: "move", player: ap, dir });
-            render();
-          }, { canSwipe: () => !st.extra.moveDoneThisTurn && st.status === "active" });
+          P.bindBoardSwipe(activeTacPanel, performTacMove, { canSwipe: () => !st.extra.moveDoneThisTurn && st.status === "active" });
         }
-        main.querySelectorAll("[data-tac-d]").forEach((b) => { b.onclick = () => { Tac.stepTactics(st, { type: "move", player: ap, dir: Number(b.getAttribute("data-tac-d")) }); render(); }; });
+        main.querySelectorAll("[data-tac-d]").forEach((b) => { b.onclick = () => performTacMove(Number(b.getAttribute("data-tac-d"))); });
         main.querySelectorAll("[data-tac-cast]").forEach((b) => { b.onclick = () => { Tac.stepTactics(st, { type: "cast_skill", player: ap, skillId: b.getAttribute("data-tac-cast") }); render(); }; });
         document.getElementById("tacEnd").onclick = () => {
           Tac.stepTactics(st, { type: "end_turn", player: ap });
