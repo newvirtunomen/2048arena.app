@@ -454,24 +454,31 @@
         main.querySelectorAll("[data-e4-shop]").forEach((b) => { b.onclick = () => { Exp3.resolveShopAction(r, b.getAttribute("data-e4-shop")); render(); }; });
         main.querySelectorAll("[data-e4-rest]").forEach((b) => { b.onclick = () => { Exp3.resolveRestAction(r, b.getAttribute("data-e4-rest")); render(); }; });
         main.querySelectorAll("[data-e4-ev]").forEach((b) => { b.onclick = () => { Exp3.resolveEventChoice(r, b.getAttribute("data-e4-ev")); render(); }; });
+        const fmtE4Err = (code) => ({
+          NOT_IN_ENCOUNTER: en() ? "Only available during an active battle." : "仅可在战斗对局中使用。",
+          INSUFFICIENT_ENERGY: en() ? "Not enough Energy yet." : "能量不足。",
+          COOLDOWN_ACTIVE: en() ? "Skill is on cooldown." : "技能冷却中。",
+          NO_ELIGIBLE_RELIC: en() ? "No upgradable Lv.1 relic owned." : "当前没有可升级的 Lv.1 遗物。",
+          INSUFFICIENT_GOLD: en() ? "Not enough Gold." : "金币不足。",
+        }[code] || (en() ? "Action unavailable right now." : "当前状态下无法执行该操作。"));
         const upg = document.getElementById("e4Upg");
         if (upg) upg.onclick = () => {
           const target = r.relics.find((rid) => (r.relicLevels[rid] || 1) < 2);
           const res = target ? Exp4.upgradeOwnedRelic(r, target) : { ok: false, error: "NO_ELIGIBLE_RELIC" };
           render();
-          if (!res.ok) document.getElementById("e4Msg").textContent = res.error;
+          if (!res.ok) document.getElementById("e4Msg").textContent = fmtE4Err(res.error);
         };
         const retryBtn = document.getElementById("e4Retry");
         if (retryBtn) retryBtn.onclick = () => { expState = Exp4.createExpeditionV4Run({ roleId: r.roleId, seed: `EXP4-${Date.now().toString(36)}` }); render(); };
         const cb = document.getElementById("e4Cast");
-        if (cb) cb.onclick = () => { const res = Exp4.castRoleActiveSkill(r); render(); if (!res.ok) document.getElementById("e4Msg").textContent = res.error; };
+        if (cb) cb.onclick = () => { const res = Exp4.castRoleActiveSkill(r); render(); if (!res.ok) document.getElementById("e4Msg").textContent = fmtE4Err(res.error); };
         main.querySelectorAll("[data-e4-c]").forEach((b) => { b.onclick = () => { Exp4.useConsumable(r, b.getAttribute("data-e4-c")); render(); }; });
         const eb = document.getElementById("e4Endl"); if (eb) eb.onclick = () => { Exp4.enterEndlessLoop(r); render(); };
         document.getElementById("e4Chain").onclick = () => {
           const res = Exp4.resolveChainedEventOption(r, "chain_clockmaker_1", "fund_clockmaker");
           const msg = res.ok
             ? (en() ? "Clockmaker Arc Stage 1 funded! Complete Stage 3 to unlock the Secret Boss." : "钟表匠剧情第 1 幕已资助！完成第 3 幕后解锁隐藏终局 Boss。")
-            : (res.error || "Already resolved.");
+            : fmtE4Err(res.error);
           render();
           const elM = document.getElementById("e4Msg");
           if (elM) elM.textContent = msg;
