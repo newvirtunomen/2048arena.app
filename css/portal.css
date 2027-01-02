@@ -1011,9 +1011,7 @@ body[data-exp-act="4"] .exp-chronicle-banner {
   gap: 8px;
 }
 .portal-kpi {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  display: inline-block;
   padding: 6px 11px;
   border-radius: 10px;
   background: var(--bg-subtle);

@@ -60,6 +60,53 @@
       color: var(--text-strong);
       line-height: 1.25;
     }
+    .mode-focus-shell {
+      width: min(660px, 100%);
+      margin: 0 auto;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-bottom: 6px;
+    }
+    .mode-action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .mode-more-drawer {
+      width: 100%;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .mode-more-drawer summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      list-style: none;
+    }
+    .mode-more-drawer summary::-webkit-details-marker { display: none; }
+    .mode-more-drawer[open] summary {
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mode-drawer-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
     .mode-fog-cell {
       background: repeating-linear-gradient(45deg, #3f3a35, #3f3a35 6px, #4b453f 6px, #4b453f 12px) !important;
       color: rgba(255,255,255,0.55) !important;
@@ -467,59 +514,63 @@
           </div>`;
         }
 
-        main.innerHTML = `<div class="portal-split">
-          <section class="portal-panel" style="align-items:stretch;">
-            ${heroHtml}
-            <div class="mode-stage-wrap">
+        const aiProf = ModeAI ? ModeAI.getModeAiProfile(modeId) : { nameZh: "专属 AI", nameEn: "Mode AI", stratZh: "", stratEn: "" };
+        const aiLocked = Boolean(sess && sess.rules && sess.rules.competitive && !sess.rules.allowAiAssist);
+        const aiBarHtml = aiLocked
+          ? `<button class="btn-sec" id="mAiUnlockPractice" type="button" style="padding:5px 10px;font-size:11.5px;">${en() ? "Practice Seed (Unlock AI)" : "练习种子（解锁 AI）"}</button>`
+          : `<button class="btn-sec" id="mAiHint" type="button" style="padding:5px 10px;font-size:11.5px;">${en() ? "AI Hint" : "AI 推荐"}</button>
+             <button class="btn-sec" id="mAiStep" type="button" style="padding:5px 10px;font-size:11.5px;">${en() ? "AI Step" : "AI 走一步"}</button>
+             <button class="${aiAutoTimer ? "btn" : "btn-sec"}" id="mAiAuto" type="button" style="padding:5px 10px;font-size:11.5px;">${aiAutoTimer ? (en() ? "Stop Auto" : "暂停托管") : (en() ? "Auto-Play" : "自动托管")}</button>
+             <select id="mAiSpd" class="theme-select" style="padding:4px 7px;font-size:11px;" aria-label="AI speed">
+               <option value="350" ${aiSpeedMs === 350 ? "selected" : ""}>${en() ? "Slow" : "慢速"}</option>
+               <option value="180" ${aiSpeedMs === 180 ? "selected" : ""}>${en() ? "Normal" : "标准"}</option>
+               <option value="65" ${aiSpeedMs === 65 ? "selected" : ""}>${en() ? "Fast" : "极速"}</option>
+             </select>`;
+
+        main.innerHTML = `<div class="mode-focus-shell">
+          ${heroHtml}
+          <section class="portal-panel" style="align-items:center;flex:0 0 auto;">
+            <div class="mode-stage-wrap" style="width:100%;">
               ${kpiHtml}
               ${stageHtml}
+              <div class="mode-action-bar">
+                ${controlsHtml}
+                ${aiBarHtml}
+              </div>
+              ${aiHintData ? `<div class="ds-notice" style="width:100%;max-width:440px;font-size:11.5px;padding:7px 10px;">
+                <strong>${esc(en() ? (aiHintData.reasonEn || "") : (aiHintData.reasonZh || ""))}</strong>
+                ${aiHintData.branches && aiHintData.branches.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:10.5px;">${aiHintData.branches.map((b, i) => `<span>${i === 0 ? "★" : ""}${esc(b.dirLabel)}:${b.valuation}</span>`).join(" · ")}</div>` : ""}
+              </div>` : ""}
+              ${flashMsg ? `<div class="ds-notice" style="width:100%;max-width:440px;font-size:11.5px;">${esc(flashMsg)}</div>` : ""}
             </div>
           </section>
-          <aside class="portal-panel">
-            <div class="portal-panel-head">
-              <h2>${P.icon("play")} ${en() ? "Controls & Rules" : "操控与规则说明"}</h2>
-              <span class="ds-badge">${modeMeta.ranked ? (en() ? "Ranked" : "排位") : (en() ? "Casual" : "自由")}</span>
-            </div>
-            ${controlsHtml}
-            <div class="portal-mini-card" style="gap:4px;">
-              <strong>📖 ${en() ? "Mode Rules" : "专属规则"}</strong>
-              <span style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">${esc(en() ? (modeMeta.rulesEn || modeMeta.descEn) : (modeMeta.rulesZh || modeMeta.descZh))}</span>
-            </div>
-            ${(() => {
-              const aiProf = ModeAI ? ModeAI.getModeAiProfile(modeId) : { nameZh: "专属 AI", nameEn: "Mode AI", stratZh: "", stratEn: "" };
-              const aiLocked = Boolean(sess && sess.rules && sess.rules.competitive && !sess.rules.allowAiAssist);
-              return `<div class="portal-mini-card" style="gap:6px;border-color:var(--btn-bg);">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-                  <strong style="font-size:12px;">🤖 ${esc(en() ? aiProf.nameEn : aiProf.nameZh)}</strong>
-                  <span class="ds-badge">${aiLocked ? (en() ? "Ranked Lock" : "排位锁定") : (aiAutoTimer ? (en() ? "AUTO ON" : "托管中") : "AI Ready")}</span>
+          <details class="mode-more-drawer">
+            <summary>
+              <span>${en() ? "Rules, Seed Studio & Related Modes" : "规则说明 · 种子设定 · 专属 AI 详情 · 相关玩法"}</span>
+              <span class="ds-badge">${modeMeta.ranked ? (en() ? "Ranked" : "排位") : (en() ? "Casual" : "自由")} ▾</span>
+            </summary>
+            <div class="mode-drawer-body">
+              <div class="portal-mini-card" style="gap:4px;">
+                <strong>${en() ? "Mode Rules" : "专属规则"}</strong>
+                <span style="font-size:12px;color:var(--text-muted);line-height:1.5;">${esc(en() ? (modeMeta.rulesEn || modeMeta.descEn) : (modeMeta.rulesZh || modeMeta.descZh))}</span>
+              </div>
+              <div class="portal-mini-card" style="gap:4px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>${esc(en() ? aiProf.nameEn : aiProf.nameZh)}</strong>
+                  <span class="ds-badge">${aiLocked ? (en() ? "Ranked Lock" : "排位锁定") : "AI Ready"}</span>
                 </div>
-                <span style="font-size:11px;color:var(--text-muted);line-height:1.4;">${esc(en() ? aiProf.stratEn : aiProf.stratZh)}</span>
-                ${aiLocked ? `<button class="btn-sec" id="mAiUnlockPractice" type="button" style="padding:4px 9px;font-size:11px;">🧪 ${en() ? "Switch to Practice Seed (Enable AI)" : "切换练习种子（启用专属 AI）"}</button>` : `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-                  <button class="btn-sec" id="mAiHint" type="button" style="padding:4px 9px;font-size:11px;">💡 ${en() ? "Hint" : "AI 推荐"}</button>
-                  <button class="btn-sec" id="mAiStep" type="button" style="padding:4px 9px;font-size:11px;">⏭ ${en() ? "Step 1" : "AI 走一步"}</button>
-                  <button class="${aiAutoTimer ? "btn" : "btn-sec"}" id="mAiAuto" type="button" style="padding:4px 9px;font-size:11px;">${aiAutoTimer ? (en() ? "⏸ Stop Auto" : "⏸ 暂停托管") : (en() ? "▶ Auto-Play" : "▶ 自动托管")}</button>
-                  <select id="mAiSpd" class="theme-select" style="padding:3px 6px;font-size:10.5px;" aria-label="AI speed">
-                    <option value="350" ${aiSpeedMs === 350 ? "selected" : ""}>${en() ? "Slow" : "慢速"}</option>
-                    <option value="180" ${aiSpeedMs === 180 ? "selected" : ""}>${en() ? "Normal" : "标准"}</option>
-                    <option value="65" ${aiSpeedMs === 65 ? "selected" : ""}>${en() ? "Fast" : "极速"}</option>
-                  </select>
-                </div>`}
-                ${aiHintData ? `<div class="ds-notice" style="font-size:11px;padding:6px 8px;">
-                  <strong>${esc(en() ? (aiHintData.reasonEn || "") : (aiHintData.reasonZh || ""))}</strong>
-                  ${aiHintData.branches && aiHintData.branches.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:10.5px;">${aiHintData.branches.map((b, i) => `<span>${i === 0 ? "★" : ""}${esc(b.dirLabel)}:${b.valuation}</span>`).join(" · ")}</div>` : ""}
-                </div>` : ""}
-              </div>`;
-            })()}
-            <div style="display:flex;gap:5px;align-items:center;">
-              <input class="lb-input" id="mSeedIn" value="${esc(currentSeed)}" style="flex:1;font-size:11.5px;padding:4px 8px;" aria-label="Seed" />
-              <button class="btn-sec" id="mSeedApply" type="button" style="padding:4px 9px;font-size:11px;">🌱 ${en() ? "Apply Seed" : "应用种子"}</button>
+                <span style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">${esc(en() ? aiProf.stratEn : aiProf.stratZh)}</span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input class="lb-input" id="mSeedIn" value="${esc(currentSeed)}" style="flex:1;font-size:12px;padding:5px 9px;" aria-label="Seed" />
+                <button class="btn-sec" id="mSeedApply" type="button" style="padding:5px 11px;font-size:11.5px;">${en() ? "Apply Seed" : "应用种子"}</button>
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:800;margin-bottom:6px;color:var(--text-muted);">${en() ? "Related Modes" : "同类独立玩法页"}</div>
+                ${related}
+              </div>
             </div>
-            ${flashMsg ? `<div class="ds-notice" style="font-size:11.5px;">${esc(flashMsg)}</div>` : ""}
-            <div>
-              <div style="font-size:11px;font-weight:800;margin-bottom:5px;color:var(--text-muted);">${en() ? "Related Modes" : "同类独立玩法页"}</div>
-              ${related}
-            </div>
-          </aside>
+          </details>
         </div>`;
 
         const handleDir = (d) => {

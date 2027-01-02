@@ -243,28 +243,43 @@
 
         <div class="minimal-portal-section">
           <div class="minimal-portal-head">
-            <span>${enUi ? "Explore Dedicated Studios" : "探索独立专区"}</span>
-            <span class="minimal-portal-count">${subPortals.length} ${enUi ? "Studios" : "大专区"}</span>
+            <span>${enUi ? "Core Game Modes" : "核心游戏入口"}</span>
+            <span class="minimal-portal-count">${enUi ? "Choose a dedicated page" : "独立子页面"}</span>
           </div>
-          <div class="minimal-portal-grid" id="minimalPortalGrid">
-            ${subPortals.map((sp) => {
-              const title = sp[lang] || (enUi ? sp.en : sp.zh);
-              const desc = enUi ? sp.subEn : sp.subZh;
-              const href = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl(sp.id) : `/${sp.id}`;
-              const hostHint = `${sp.sub}.${Portal?.PROD_ROOT || "2048arena.app"}`;
-              const svgIco = PORTAL_SVG_ICONS[sp.id] || PORTAL_SVG_ICONS.play;
-              return `<a class="minimal-portal-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
-                <div class="minimal-portal-top">
+          <div class="minimal-portal-grid minimal-portal-grid-tiered" id="minimalPortalGrid">
+            ${(() => {
+              const primaryIds = new Set(["play", "expedition", "arena", "puzzles"]);
+              const ordered = [
+                ...subPortals.filter((sp) => primaryIds.has(sp.id)),
+                ...subPortals.filter((sp) => !primaryIds.has(sp.id)),
+              ];
+              return ordered.map((sp) => {
+                const isPrimary = primaryIds.has(sp.id);
+                const title = sp[lang] || (enUi ? sp.en : sp.zh);
+                const desc = enUi ? sp.subEn : sp.subZh;
+                const href = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl(sp.id) : `/${sp.id}`;
+                const svgIco = PORTAL_SVG_ICONS[sp.id] || PORTAL_SVG_ICONS.play;
+                if (isPrimary) {
+                  return `<a class="minimal-portal-tile is-primary-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
+                    <div class="minimal-portal-top">
+                      <span class="minimal-portal-ico-badge" aria-hidden="true">${svgIco}</span>
+                      <span class="minimal-portal-arrow" aria-hidden="true">→</span>
+                    </div>
+                    <span class="minimal-portal-copy">
+                      <strong>${esc(title)}</strong>
+                      <small>${esc(desc)}</small>
+                    </span>
+                  </a>`;
+                }
+                return `<a class="minimal-portal-tile is-compact-tile" href="${esc(href)}" data-portal-tile="${esc(sp.id)}">
                   <span class="minimal-portal-ico-badge" aria-hidden="true">${svgIco}</span>
+                  <span class="minimal-portal-copy">
+                    <strong>${esc(title)}</strong>
+                  </span>
                   <span class="minimal-portal-arrow" aria-hidden="true">→</span>
-                </div>
-                <span class="minimal-portal-copy">
-                  <strong>${esc(title)}</strong>
-                  <small>${esc(desc)}</small>
-                </span>
-                <span class="minimal-portal-host" aria-hidden="true">${esc(hostHint)}</span>
-              </a>`;
-            }).join("")}
+                </a>`;
+              }).join("");
+            })()}
           </div>
         </div>
       </div>

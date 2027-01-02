@@ -7964,3 +7964,65 @@ body.minimal-home #modPaneHome {
     display: none !important;
   }
 }
+
+/* Tiered Minimal Home Grid: 4 Spacious Primary Cards + 5 Compact Utility Chips */
+.minimal-portal-grid-tiered {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 11px;
+}
+.minimal-portal-tile.is-primary-tile {
+  grid-column: span 5;
+  padding: 16px 17px;
+  gap: 12px;
+}
+.minimal-portal-tile.is-compact-tile {
+  grid-column: span 4;
+  flex-direction: row;
+  align-items: center;
+  padding: 10px 12px;
+  gap: 9px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.86);
+}
+[data-theme="dark"] .minimal-portal-tile.is-compact-tile,
+[data-theme="obsidian"] .minimal-portal-tile.is-compact-tile,
+[data-theme="oled"] .minimal-portal-tile.is-compact-tile {
+  background: var(--bg-surface);
+}
+.minimal-portal-tile.is-compact-tile .minimal-portal-ico-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.minimal-portal-tile.is-compact-tile .minimal-portal-ico-badge svg {
+  width: 14px;
+  height: 14px;
+}
+.minimal-portal-tile.is-compact-tile .minimal-portal-copy {
+  flex: 1 1 auto;
+}
+.minimal-portal-tile.is-compact-tile .minimal-portal-copy strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (max-width: 959px) {
+  .minimal-portal-grid-tiered {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .minimal-portal-tile.is-primary-tile {
+    grid-column: span 1;
+    padding: 11px 12px;
+    gap: 8px;
+  }
+  .minimal-portal-tile.is-compact-tile {
+    grid-column: span 1;
+    padding: 8px 10px;
+    gap: 7px;
+  }
+  .minimal-portal-tile.is-compact-tile:last-child {
+    grid-column: span 2;
+    justify-content: center;
+  }
+}
