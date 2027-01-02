@@ -82,11 +82,11 @@ function modeMotifSvg(id, accent, light) {
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
       const bit = (h >> ((r * 3 + c) % 24)) & 1;
-      const x = 122 + c * 22;
-      const y = 18 + r * 22;
+      const x = 132 + c * 18;
+      const y = 23 + r * 18;
       const fill = bit ? accent : light;
       const op = bit ? (0.45 + ((r + c) * 0.1)) : 0.14;
-      cells.push(`<rect x="${x}" y="${y}" width="17" height="17" rx="4" fill="${fill}" fill-opacity="${Math.min(0.95, op).toFixed(2)}" stroke="${light}" stroke-opacity=".25" stroke-width="1"/>`);
+      cells.push(`<rect x="${x}" y="${y}" width="14" height="14" rx="3.5" fill="${fill}" fill-opacity="${Math.min(0.95, op).toFixed(2)}" stroke="${light}" stroke-opacity=".28" stroke-width="1"/>`);
     }
   }
   return cells.join("");

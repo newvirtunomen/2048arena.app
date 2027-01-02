@@ -502,7 +502,7 @@
             ${modes.length ? modes.map((m) => {
               const targetUrl = typeof P.modeUrl === "function" ? P.modeUrl(m.id) : `/mode/${encodeURIComponent(m.id)}`;
               return `<div class="portal-mini-card" style="${hidden.has(m.id) ? "opacity:0.55;" : ""}">
-                <img src="/assets/icons/modes/${encodeURIComponent(m.id)}.svg" alt="" loading="lazy" style="width:100%;height:56px;object-fit:cover;border-radius:8px;margin-bottom:4px;display:block;" />
+                <img src="/assets/icons/modes/${encodeURIComponent(m.id)}.svg" alt="" loading="lazy" style="width:100%;height:68px;object-fit:cover;object-position:right center;border-radius:8px;margin-bottom:4px;display:block;" />
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <strong style="font-size:12px;">${esc(en() ? m.titleEn : m.titleZh)}</strong>
