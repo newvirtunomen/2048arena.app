@@ -145,11 +145,12 @@
 
       function renderEndgames() {
         const all = Tr?.TIERED_ENDGAMES || Tr?.ENDGAME_PUZZLES || [];
-        const list = egFilter === "exact" ? all.filter((x) => x.deterministic)
-          : (egFilter === "stochastic" ? all.filter((x) => !x.deterministic) : all);
+        const isDet = (x) => Boolean(x.deterministic || x.kind === "deterministic");
+        const list = egFilter === "exact" ? all.filter(isDet)
+          : (egFilter === "stochastic" ? all.filter((x) => !isDet(x)) : all);
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
           <div class="portal-panel-head">
-            <h2>♟ ${en() ? `Verified Endgame Library (${list.length}/${all.length})` : `精选残局题库（${list.length}/${all.length} 题）`}</h2>
+            <h2>${en() ? `Verified Endgame Library (${list.length}/${all.length})` : `精选残局题库（${list.length}/${all.length} 题）`}</h2>
             <div style="display:flex;gap:4px;">
               ${[["all", en() ? "All" : "全部"], ["exact", "BFS Exact"], ["stochastic", en() ? "Stochastic" : "随机出块"]].map(([id, lbl]) =>
                 `<button type="button" class="${egFilter === id ? "btn" : "btn-sec"}" data-eg-f="${id}" style="padding:4px 8px;font-size:11px;">${esc(lbl)}</button>`
@@ -157,16 +158,21 @@
             </div>
           </div>
           <div class="portal-card-grid">
-            ${list.map((eg) => `<div class="portal-mini-card">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-                  <strong style="font-size:12px;">${esc(en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id))}</strong>
-                  <span class="ds-badge">${eg.deterministic ? "BFS" : "MC"}</span>
+            ${list.map((eg) => {
+              const goalVal = eg.goal || eg.targetTile || eg.goalTile || 128;
+              const det = isDet(eg);
+              const tierLbl = en() ? (eg.tierEn || eg.tier || "Standard") : (eg.tierZh || eg.tier || "标准");
+              return `<div class="portal-mini-card">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <strong style="font-size:12px;">${esc(en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id))}</strong>
+                    <span class="ds-badge">${det ? "BFS" : "MC"}</span>
+                  </div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${en() ? "Goal" : "目标"} ${goalVal} · ${esc(tierLbl)}</div>
                 </div>
-                <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">🎯 ${eg.targetTile || eg.goalTile} · ${esc(eg.tier || "Standard")}</div>
-              </div>
-              <button class="btn" type="button" data-eg-play="${esc(eg.id)}" style="padding:5px 8px;font-size:11px;">▶ ${en() ? "Solve Now" : "立即挑战"}</button>
-            </div>`).join("")}
+                <button class="btn" type="button" data-eg-play="${esc(eg.id)}" style="padding:5px 8px;font-size:11px;">▶ ${en() ? "Solve Now" : "立即挑战"}</button>
+              </div>`;
+            }).join("")}
           </div>
         </section>`;
         main.querySelectorAll("[data-eg-f]").forEach((b) => { b.onclick = () => { egFilter = b.getAttribute("data-eg-f"); render(); }; });
@@ -175,15 +181,16 @@
             const eg = all.find((x) => x.id === btn.getAttribute("data-eg-play"));
             const mat = eg && (eg.matrix || eg.board || eg.grid);
             if (!eg || !Array.isArray(mat)) return;
+            const det = isDet(eg);
             puzzle = {
               id: eg.id,
               archetype: "curated_endgame",
               title: en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id),
               grid: mat.map((r) => r.slice()),
-              goalTile: eg.targetTile || eg.goalTile || 64,
+              goalTile: eg.goal || eg.targetTile || eg.goalTile || 128,
               maxMoves: eg.maxMoves || 10,
-              verification: { solved: true, verificationStatus: eg.deterministic ? "exact_proof" : "statistical_estimate", solver: eg.deterministic ? "bfs" : "mc", referenceSolution: eg.referenceSolution || [] },
-              difficulty: { tier: eg.tier || "Verified", difficultyBasis: "curated" },
+              verification: { solved: true, verificationStatus: det ? "exact_proof" : "statistical_estimate", solver: det ? "bfs" : "mc", referenceSolution: eg.referenceSolution || [] },
+              difficulty: { tier: en() ? (eg.tierEn || eg.tier || "Verified") : (eg.tierZh || eg.tier || "标准"), difficultyBasis: "curated" },
               canonicalHashD4: Pf.canonicalBoardHashD4(mat),
             };
             playGrid = puzzle.grid.map((r) => r.slice());

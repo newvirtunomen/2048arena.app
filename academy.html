@@ -140,13 +140,17 @@
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>♟ ${en() ? `Verified Endgames (${endgames.length})` : `精选残局题库（${endgames.length} 题）`}</h2></div>
-            ${endgames.map((eg) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
-              <span><strong>${esc(en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id))}</strong> (${eg.targetTile || eg.goalTile})</span>
-              <span style="display:flex;gap:4px;align-items:center;">
-                <span class="lb-mode-tag">${eg.deterministic ? "BFS Exact" : "Stochastic"}</span>
-                <button class="btn-sec" type="button" data-ac-eg="${esc(eg.id)}" style="padding:3px 7px;font-size:10.5px;">▶ ${en() ? "Solve" : "挑战"}</button>
-              </span>
-            </div>`).join("")}
+            ${endgames.map((eg) => {
+              const goalVal = eg.goal || eg.targetTile || eg.goalTile || 128;
+              const det = Boolean(eg.deterministic || eg.kind === "deterministic");
+              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
+                <span><strong>${esc(en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id))}</strong> (${goalVal})</span>
+                <span style="display:flex;gap:4px;align-items:center;">
+                  <span class="lb-mode-tag">${det ? "BFS Exact" : "Stochastic"}</span>
+                  <button class="btn-sec" type="button" data-ac-eg="${esc(eg.id)}" style="padding:3px 7px;font-size:10.5px;">▶ ${en() ? "Solve" : "挑战"}</button>
+                </span>
+              </div>`;
+            }).join("")}
           </aside>
         </div>`;
         main.querySelectorAll("[data-ac-lesson]").forEach((btn) => {
@@ -177,15 +181,16 @@
             const eg = endgames.find((x) => x.id === btn.getAttribute("data-ac-eg"));
             const mat = eg && (eg.matrix || eg.board || eg.grid);
             if (!eg || !Array.isArray(mat)) return;
+            const det = Boolean(eg.deterministic || eg.kind === "deterministic");
             puzzle = {
               id: eg.id,
               archetype: "curated_endgame",
               title: en() ? (eg.titleEn || eg.id) : (eg.titleZh || eg.id),
               grid: mat.map((r) => r.slice()),
-              goalTile: eg.targetTile || eg.goalTile || 64,
+              goalTile: eg.goal || eg.targetTile || eg.goalTile || 128,
               maxMoves: eg.maxMoves || 10,
-              verification: { solved: true, verificationStatus: eg.deterministic ? "exact_proof" : "statistical_estimate", solver: eg.deterministic ? "bfs" : "mc", referenceSolution: eg.referenceSolution || [] },
-              difficulty: { tier: eg.tier || "Verified", difficultyBasis: "curated" },
+              verification: { solved: true, verificationStatus: det ? "exact_proof" : "statistical_estimate", solver: det ? "bfs" : "mc", referenceSolution: eg.referenceSolution || [] },
+              difficulty: { tier: en() ? (eg.tierEn || eg.tier || "Verified") : (eg.tierZh || eg.tier || "标准"), difficultyBasis: "curated" },
               canonicalHashD4: Pf.canonicalBoardHashD4(mat),
             };
             playGrid = puzzle.grid.map((r) => r.slice());
