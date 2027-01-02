@@ -36,17 +36,25 @@
 
       let tab = new URLSearchParams(location.search).get("tab") || "level";
 
-      // --- Unified Sandbox & Level Studio State (Custom Board Shapes + Undo/Redo + Live Test-Play) ---
+      // --- Unified Sandbox & Level Studio State (Custom Board Shapes + All Modes Rules + Tactical Items) ---
       let lvlSize = 4;
       let lvlShape = "square";
       let lvlGoal = 128;
       let lvlMoveLimit = 20;
       let lvlTitle = "Obsidian Corner Drill";
-      let lvlBrush = 16; // number (-9,-2,-1,0,2,4,8,16,32,64,128,256)
+      let lvlBrush = 16; // number (-9,-2,-1,0,2,4,8,16,32,64,128,256,512,1024)
+      let lvlShapeCarve = false;
+      let lvlMergeRule = "standard"; // standard | fibonacci | threes
+      let lvlTopology = "rect";      // rect | toroidal | portal
+      let lvlFog = false;
+      let lvlConveyor = false;
+      let lvlBomb = false;
       let lvlGrid = [[32, 16, 0, 0], [8, 8, 0, -1], [4, 0, 0, 0], [0, 0, 0, 0]];
       let lvlUndo = [];
       let lvlRedo = [];
       let lvlPlaySess = null;
+      let lvlActiveItem = ""; // smash | double | swap
+      let lvlSwapFirst = null;
       let lvlStatusMsg = "";
 
       const BOARD_SHAPES = [
@@ -101,6 +109,7 @@
                 <select id="lvShape" class="theme-select" style="font-size:11.5px;padding:4px 7px;" aria-label="Board shape">
                   ${BOARD_SHAPES.map((sh) => `<option value="${sh.id}" ${sh.id === lvlShape ? "selected" : ""}>${esc(en() ? sh.en : sh.zh)}</option>`).join("")}
                 </select>
+                ${!lvlPlaySess ? `<button class="${lvlShapeCarve ? "btn" : "btn-sec"}" id="lvCarveBtn" type="button" style="padding:4px 8px;font-size:11px;">✂ ${en() ? "Carve Shape" : "自由挖形状"}</button>` : ""}
                 <button class="btn-sec" id="lvUndo" type="button" ${!lvlUndo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11.5px;" title="Undo">↶</button>
                 <button class="btn-sec" id="lvRedo" type="button" ${!lvlRedo.length || lvlPlaySess ? "disabled" : ""} style="padding:4px 8px;font-size:11.5px;" title="Redo">↷</button>
                 <button class="${lvlPlaySess ? "btn-sec" : "btn"}" id="lvTogglePlay" type="button" style="padding:5px 12px;font-size:12px;">${lvlPlaySess ? (en() ? "Edit Board" : "返回编辑") : (en() ? "▶ Test-Play" : "▶ 实时试玩")}</button>
@@ -111,13 +120,21 @@
               <span class="portal-kpi">${en() ? "Max" : "最大"} <strong>${lvlPlaySess.maxTile}/${lvlGoal}</strong></span>
               <span class="portal-kpi">Moves <strong>${lvlPlaySess.moves}/${lvlMoveLimit}</strong></span>
               <span class="ds-badge">${esc(lvlPlaySess.status.toUpperCase())}</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
+              <button type="button" class="${lvlActiveItem === "smash" ? "btn" : "btn-sec"}" data-sb-item="smash" style="padding:4px 8px;font-size:11px;">🔨 ${en() ? "Smash" : "碎石锤"}</button>
+              <button type="button" class="${lvlActiveItem === "double" ? "btn" : "btn-sec"}" data-sb-item="double" style="padding:4px 8px;font-size:11px;">✖2 ${en() ? "Double" : "翻倍卡"}</button>
+              <button type="button" class="${lvlActiveItem === "swap" ? "btn" : "btn-sec"}" data-sb-item="swap" style="padding:4px 8px;font-size:11px;">🔄 ${en() ? "Swap" : "交换器"}</button>
+              <button type="button" class="btn-sec" data-sb-item="clear_low" style="padding:4px 8px;font-size:11px;">🧹 ${en() ? "Clear 2/4" : "清杂块"}</button>
+              <button type="button" class="btn-sec" data-sb-item="shuffle" style="padding:4px 8px;font-size:11px;">🔀 ${en() ? "Shuffle" : "洗牌"}</button>
+              <button type="button" class="btn-sec" data-sb-item="undo" style="padding:4px 8px;font-size:11px;">↶ ${en() ? "Undo" : "悔棋"}</button>
             </div>` : `<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
-              ${[[0, en() ? "Erase" : "擦除"], [-9, en() ? "∅ Cut" : "∅ 挖空形状"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"], [128, "128"], [256, "256"], [-1, en() ? "■ Wall" : "■ 障碍"], [-2, en() ? "● Hole" : "● 黑洞"]].map(([val, lbl]) =>
-                `<button type="button" data-lv-b="${val}" class="${lvlBrush === val ? "btn" : "btn-sec"}" style="padding:4px 8px;font-size:11px;border-radius:8px;">${esc(lbl)}</button>`
+              ${[[0, en() ? "Erase" : "擦除"], [-9, en() ? "∅ Cut" : "∅ 挖空"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"], [128, "128"], [256, "256"], [512, "512"], [-1, en() ? "■ Wall" : "■ 障碍"], [-2, en() ? "● Hole" : "● 黑洞"]].map(([val, lbl]) =>
+                `<button type="button" data-lv-b="${val}" class="${!lvlShapeCarve && lvlBrush === val ? "btn" : "btn-sec"}" style="padding:4px 8px;font-size:11px;border-radius:8px;">${esc(lbl)}</button>`
               ).join("")}
             </div>`}
             <div class="mode-stage-wrap" style="width:100%;padding:12px;">
-              ${P.renderGridHtml(displayGrid, { clickAttr: lvlPlaySess ? "" : "data-lv-cell", editMode: !lvlPlaySess, maxW: lvlSize >= 5 ? 350 : 320 })}
+              ${P.renderGridHtml(displayGrid, { clickAttr: lvlPlaySess ? (lvlActiveItem ? "data-lv-play-cell" : "") : "data-lv-cell", editMode: !lvlPlaySess, maxW: lvlSize >= 5 ? 350 : 320 })}
             </div>
             ${lvlPlaySess ? `${P.renderControlHintHtml()}<div class="portal-controls-pad">
               <span></span><button class="btn" type="button" data-lv-d="0">↑</button><span></span>
@@ -125,11 +142,30 @@
             </div>` : ""}
           </section>
           <aside class="portal-panel">
-            <div class="portal-panel-head"><h2>${en() ? "Goal & Publish" : "关卡设定与发布"}</h2></div>
+            <div class="portal-panel-head"><h2>${en() ? "Rules, Mechanics & Publish" : "全玩法规则融合与发布"}</h2></div>
             <label style="font-size:12px;font-weight:700;">${en() ? "Level Title" : "关卡名称"} <input class="lb-input" id="lvTitle" value="${esc(lvlTitle)}" style="width:100%;margin-top:4px;padding:6px 10px;" /></label>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <label style="font-size:11.5px;font-weight:700;">${en() ? "Goal Tile" : "目标方块"} <input class="lb-input" id="lvGoal" type="number" value="${lvlGoal}" min="16" max="4096" style="width:100%;margin-top:3px;padding:6px 8px;" /></label>
-              <label style="font-size:11.5px;font-weight:700;">${en() ? "Move Limit" : "步数上限"} <input class="lb-input" id="lvMoves" type="number" value="${lvlMoveLimit}" min="3" max="200" style="width:100%;margin-top:3px;padding:6px 8px;" /></label>
+              <label style="font-size:11.5px;font-weight:700;">${en() ? "Goal Tile" : "目标方块"} <input class="lb-input" id="lvGoal" type="number" value="${lvlGoal}" min="16" max="8192" style="width:100%;margin-top:3px;padding:6px 8px;" /></label>
+              <label style="font-size:11.5px;font-weight:700;">${en() ? "Move Limit" : "步数上限"} <input class="lb-input" id="lvMoves" type="number" value="${lvlMoveLimit}" min="3" max="500" style="width:100%;margin-top:3px;padding:6px 8px;" /></label>
+              <label style="font-size:11.5px;font-weight:700;">${en() ? "Merge Rule" : "合并规则"}
+                <select id="lvMergeSel" class="theme-select" style="width:100%;margin-top:3px;padding:5px 7px;font-size:11.5px;">
+                  <option value="standard" ${lvlMergeRule === "standard" ? "selected" : ""}>${en() ? "Standard 2048" : "标准 2048"}</option>
+                  <option value="fibonacci" ${lvlMergeRule === "fibonacci" ? "selected" : ""}>${en() ? "Fibonacci (1+2=3)" : "斐波那契"}</option>
+                  <option value="threes" ${lvlMergeRule === "threes" ? "selected" : ""}>Threes! (1+2=3)</option>
+                </select>
+              </label>
+              <label style="font-size:11.5px;font-weight:700;">${en() ? "Topology" : "边界拓扑"}
+                <select id="lvTopoSel" class="theme-select" style="width:100%;margin-top:3px;padding:5px 7px;font-size:11.5px;">
+                  <option value="rect" ${lvlTopology === "rect" ? "selected" : ""}>${en() ? "Standard" : "标准边界"}</option>
+                  <option value="toroidal" ${lvlTopology === "toroidal" ? "selected" : ""}>${en() ? "Toroidal Wrap" : "环形无边界"}</option>
+                  <option value="portal" ${lvlTopology === "portal" ? "selected" : ""}>${en() ? "Wormhole Portal" : "虫洞传送门"}</option>
+                </select>
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+              <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="lvFogChk" ${lvlFog ? "checked" : ""} /> 🌫 ${en() ? "Fog" : "迷雾"}</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="lvConvChk" ${lvlConveyor ? "checked" : ""} /> ➡ ${en() ? "Conveyor" : "传送带"}</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="lvBombChk" ${lvlBomb ? "checked" : ""} /> 💣 ${en() ? "Timed Bomb" : "定时炸弹"}</label>
             </div>
             <button class="btn" id="lvPub" type="button" style="width:100%;padding:9px 12px;font-size:13px;">${en() ? "Publish to Community" : "发布到社区工坊"}</button>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
@@ -154,32 +190,87 @@
           lvlPlaySess = null; lvlUndo = []; lvlRedo = [];
           render();
         };
+        const carveBtn = document.getElementById("lvCarveBtn");
+        if (carveBtn) carveBtn.onclick = () => { lvlShapeCarve = !lvlShapeCarve; lvlStatusMsg = lvlShapeCarve ? (en() ? "Shape Carving ON: tap any cell to toggle void/playable!" : "自由挖形状已开启：点击任意格子一键挖空或还原！") : ""; render(); };
+        document.getElementById("lvMergeSel").onchange = (e) => { lvlMergeRule = e.target.value; };
+        document.getElementById("lvTopoSel").onchange = (e) => { lvlTopology = e.target.value; };
+        document.getElementById("lvFogChk").onchange = (e) => { lvlFog = e.target.checked; };
+        document.getElementById("lvConvChk").onchange = (e) => { lvlConveyor = e.target.checked; };
+        document.getElementById("lvBombChk").onchange = (e) => { lvlBomb = e.target.checked; };
         document.getElementById("lvTitle").oninput = (e) => { lvlTitle = e.target.value; };
         document.getElementById("lvGoal").onchange = (e) => { lvlGoal = Math.max(16, Number(e.target.value) || 128); };
         document.getElementById("lvMoves").onchange = (e) => { lvlMoveLimit = Math.max(3, Number(e.target.value) || 20); };
-        main.querySelectorAll("[data-lv-b]").forEach((b) => { b.onclick = () => { lvlBrush = Number(b.getAttribute("data-lv-b")); render(); }; });
+        main.querySelectorAll("[data-lv-b]").forEach((b) => { b.onclick = () => { lvlShapeCarve = false; lvlBrush = Number(b.getAttribute("data-lv-b")); render(); }; });
         main.querySelectorAll("[data-lv-cell]").forEach((c) => {
           c.onclick = () => {
             const [r, col] = c.getAttribute("data-lv-cell").split(",").map(Number);
             pushLvlUndo();
-            lvlGrid[r][col] = lvlBrush;
+            if (lvlShapeCarve) lvlGrid[r][col] = lvlGrid[r][col] === -9 ? 0 : -9;
+            else lvlGrid[r][col] = lvlBrush;
             render();
           };
         });
         document.getElementById("lvUndo").onclick = () => { if (!lvlUndo.length) return; lvlRedo.push(lvlGrid.map((r) => r.slice())); lvlGrid = lvlUndo.pop(); render(); };
         document.getElementById("lvRedo").onclick = () => { if (!lvlRedo.length) return; lvlUndo.push(lvlGrid.map((r) => r.slice())); lvlGrid = lvlRedo.pop(); render(); };
         document.getElementById("lvTogglePlay").onclick = () => {
+          lvlActiveItem = ""; lvlSwapFirst = null;
           if (lvlPlaySess) { lvlPlaySess = null; }
           else {
             lvlPlaySess = E5.createSession({
               seed: `LVL-${Date.now().toString(36)}`,
               initialGrid: lvlGrid,
-              rules: { rows: lvlSize, cols: lvlSize, goalTile: lvlGoal, moveLimit: lvlMoveLimit, endlessAfterGoal: false, competitive: false },
+              rules: {
+                rows: lvlSize, cols: lvlSize, goalTile: lvlGoal, moveLimit: lvlMoveLimit,
+                mergeRule: lvlMergeRule, topology: lvlTopology,
+                portals: lvlTopology === "portal" ? [[0, lvlSize - 1, lvlSize - 1, 0]] : undefined,
+                fogEnabled: lvlFog, conveyorRow: lvlConveyor ? 1 : -1, bombInterval: lvlBomb ? 8 : 0,
+                allowUndo: true, endlessAfterGoal: false, competitive: false,
+              },
             });
           }
           render();
         };
         if (lvlPlaySess) {
+          main.querySelectorAll("[data-sb-item]").forEach((btn) => {
+            btn.onclick = () => {
+              const it = btn.getAttribute("data-sb-item");
+              if (it === "undo") { E5.applyAction(lvlPlaySess, { type: "undo" }); lvlStatusMsg = en() ? "Undid last move." : "已悔棋 1 步。"; render(); return; }
+              if (it === "clear_low") {
+                for (let r = 0; r < lvlPlaySess.grid.length; r++) for (let c = 0; c < lvlPlaySess.grid[r].length; c++) if (lvlPlaySess.grid[r][c] === 2 || lvlPlaySess.grid[r][c] === 4) lvlPlaySess.grid[r][c] = 0;
+                lvlStatusMsg = en() ? "🧹 Cleared all 2 & 4 tiles!" : "🧹 已清除场上全部 2/4 杂块！";
+                render(); return;
+              }
+              if (it === "shuffle") {
+                const coords = [], vals = [];
+                for (let r = 0; r < lvlPlaySess.grid.length; r++) for (let c = 0; c < lvlPlaySess.grid[r].length; c++) if (lvlPlaySess.grid[r][c] >= 0) { coords.push([r, c]); vals.push(lvlPlaySess.grid[r][c]); }
+                for (let i = vals.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [vals[i], vals[j]] = [vals[j], vals[i]]; }
+                coords.forEach(([r, c], idx) => { lvlPlaySess.grid[r][c] = vals[idx]; });
+                lvlStatusMsg = en() ? "🔀 Shuffled playable tiles!" : "🔀 已重新洗牌可移动方块！";
+                render(); return;
+              }
+              lvlActiveItem = lvlActiveItem === it ? "" : it;
+              lvlSwapFirst = null;
+              lvlStatusMsg = lvlActiveItem ? (en() ? `Item armed (${it}): tap a tile on the board!` : `道具已就绪：请点击棋盘上的目标方块！`) : "";
+              render();
+            };
+          });
+          main.querySelectorAll("[data-lv-play-cell]").forEach((cEl) => {
+            cEl.onclick = () => {
+              const [r, c] = cEl.getAttribute("data-lv-play-cell").split(",").map(Number);
+              if (lvlActiveItem === "smash" && lvlPlaySess.grid[r][c] !== -9) {
+                lvlPlaySess.grid[r][c] = 0; lvlActiveItem = ""; lvlStatusMsg = en() ? "🔨 Smashed tile!" : "🔨 碎石锤已清除目标格！"; render();
+              } else if (lvlActiveItem === "double" && lvlPlaySess.grid[r][c] > 0) {
+                lvlPlaySess.grid[r][c] *= 2; lvlPlaySess.maxTile = Math.max(lvlPlaySess.maxTile, lvlPlaySess.grid[r][c]); lvlActiveItem = ""; lvlStatusMsg = en() ? "✖2 Doubled tile!" : "✖2 方块已翻倍升级！"; render();
+              } else if (lvlActiveItem === "swap" && lvlPlaySess.grid[r][c] >= 0) {
+                if (!lvlSwapFirst) { lvlSwapFirst = [r, c]; lvlStatusMsg = en() ? "Tap second tile to swap." : "请点击第二个方块完成交换。"; render(); }
+                else {
+                  const [r1, c1] = lvlSwapFirst;
+                  const tmp = lvlPlaySess.grid[r1][c1]; lvlPlaySess.grid[r1][c1] = lvlPlaySess.grid[r][c]; lvlPlaySess.grid[r][c] = tmp;
+                  lvlSwapFirst = null; lvlActiveItem = ""; lvlStatusMsg = en() ? "🔄 Swapped tiles!" : "🔄 两个方块已交换！"; render();
+                }
+              }
+            };
+          });
           const lvGridEl = main.querySelector(".h4-grid");
           if (lvGridEl) P.bindBoardSwipe(lvGridEl, (dir) => { E5.applyAction(lvlPlaySess, { type: "move", dir }); render(); });
         }

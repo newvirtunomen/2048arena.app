@@ -186,12 +186,15 @@
       const launchId = qs.get("launch");
       const campId = qs.get("campaign");
       const wantLogin = qs.get("login");
+      const wantTip = qs.get("tip");
       if (launchId) {
         setTimeout(() => launchModeById(launchId), 160);
       } else if (campId && root.Game2048Campaign) {
         setTimeout(() => openCampaignModal(campId), 180);
       } else if (wantLogin === "1") {
         setTimeout(() => document.getElementById("homeSwitchAccountBtn")?.click(), 180);
+      } else if (wantTip === "1") {
+        setTimeout(() => document.getElementById("homeTipBtn")?.click(), 180);
       }
     } catch {}
   }

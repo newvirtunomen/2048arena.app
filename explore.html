@@ -283,6 +283,15 @@
               </span>
               <span class="me-row-chev" aria-hidden="true">›</span>
             </a>
+            ${!(window.ArenaNativeAuth && typeof window.ArenaNativeAuth.isPlayStoreBuild === "function" && window.ArenaNativeAuth.isPlayStoreBuild()) ? `
+            <a class="me-row" href="${esc(P.portalUrl("home", "tip=1"))}">
+              <span class="me-row-ico" style="background:rgba(245,158,11,0.18);color:#fbbf24;" aria-hidden="true">☕</span>
+              <span class="me-row-copy">
+                <strong>${en() ? "Support the Developer" : "打赏支持作者"}</strong>
+                <small>${en() ? "Free & ad-free forever · Buy the indie dev a coffee" : "永久免费无广告 · 请独立开发者喝杯咖啡"}</small>
+              </span>
+              <span class="me-row-chev" aria-hidden="true">›</span>
+            </a>` : ""}
           </div>
 
           <div class="me-legal">
