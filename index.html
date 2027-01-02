@@ -4573,10 +4573,25 @@
           : key;
       }
 
+      function formatCompactStatNum(val, isTile = false) {
+        const n = Number(val || 0);
+        if (!Number.isFinite(n)) return "∞";
+        if (Math.abs(n) < 1e7) return n.toLocaleString();
+        if (isTile && n >= 1e7) {
+          const exp = Math.round(Math.log2(n));
+          if (exp >= 20 && Math.abs(n - Math.pow(2, exp)) / n < 0.05) return `2^${exp}`;
+        }
+        if (Math.abs(n) >= 1e12) return n.toExponential(2).replace("+", "");
+        if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2).replace(/\.00$/, "") + "B";
+        return (n / 1e6).toFixed(2).replace(/\.00$/, "") + "M";
+      }
+
       function refreshHomeOverview() {
         const isEn = isEnUi();
-        elHomeBestScore.textContent = state.bestScore.toLocaleString();
-        elHomeBestTile.textContent = state.bestTile.toLocaleString();
+        elHomeBestScore.textContent = formatCompactStatNum(state.bestScore, false);
+        elHomeBestScore.title = Number(state.bestScore || 0).toLocaleString();
+        elHomeBestTile.textContent = formatCompactStatNum(state.bestTile, true);
+        elHomeBestTile.title = Number(state.bestTile || 0).toLocaleString();
         elHomeGamesCount.textContent = isEn ? String(analytics.games) : `${analytics.games} 局`;
         const creds = loadSyncCreds();
         const elAcct = document.getElementById("homeAccountStatus");
