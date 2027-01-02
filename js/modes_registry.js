@@ -16,7 +16,7 @@
     { id: "classic", i18nKey: "play_cat_classic", en: "Classic", zh: "经典" },
     { id: "speed", i18nKey: "play_cat_speed", en: "Speed", zh: "极速" },
     { id: "strategy", i18nKey: "play_cat_strategy", en: "Strategy", zh: "策略" },
-    { id: "adventure", i18nKey: "play_cat_adventure", en: "Adventure", zh: "肉鸽" },
+    { id: "adventure", i18nKey: "play_cat_adventure", en: "Special", zh: "奇趣机制" },
     { id: "puzzle", i18nKey: "play_cat_puzzle", en: "Puzzles & Guide", zh: "残局与教程" },
     { id: "custom", i18nKey: "play_cat_custom", en: "Workshop", zh: "工坊沙盒" },
     { id: "multiplayer", i18nKey: "play_cat_multi", en: "Multiplayer", zh: "多人" },
@@ -50,9 +50,7 @@
     { id: "finite_deck", category: "strategy", titleEn: "Finite Deck (40 Tiles)", titleZh: "有限牌库 40 块", descEn: "Zero spawns once the 40-tile deck runs dry.", descZh: "40 块固定牌库耗尽后进入纯收官阶段。", rulesEn: "Fixed 40-tile spawn deck; maximize score before empty.", rulesZh: "共 40 次出块，合理规划每一步合并。", difficulty: 3, estMin: 5, ranked: false, seedable: true, aiSupported: true, launch: "strategic:finite_deck" },
     { id: "multi_stage", category: "strategy", titleEn: "Multi-Stage Escalation", titleZh: "多阶段晋升", descEn: "Clear 256→512→1024→2048 sequential milestones.", descZh: "依次突破 256→512→1024→2048 四阶段目标。", rulesEn: "Sequential stage objectives with milestone tracking.", rulesZh: "分阶段达成目标方块晋级。", difficulty: 3, estMin: 10, ranked: false, seedable: true, aiSupported: true, launch: "strategic:multi_stage" },
 
-    // Adventure (Expedition, Roguelike & Special Mechanics)
-    { id: "expedition_v4", category: "adventure", titleEn: "Expedition (6 Roles & Endless)", titleZh: "远征 · 六大角色与遗物进化", descEn: "6 distinct characters, active/passive skills, relic evolutions, chained events & Endless.", descZh: "6 位机制各异的角色、主动技能与消耗品、遗物进化、事件链与无尽远征。", rulesEn: "Clear 3 Acts + optional secret Final Boss, then enter mechanical Endless loops.", rulesZh: "通关三幕与隐藏终极 Boss，并挑战机制递进的无尽远征。", difficulty: 4, estMin: 14, ranked: true, seedable: true, aiSupported: true, launch: "horizons:expedition_v4" },
-    { id: "roguelike", category: "adventure", titleEn: "Roguelike (24 Relics & Boss Map)", titleZh: "肉鸽 · 分支地图与 24 遗物", descEn: "Branching map, elites, boss modifiers, relic synergies & daily seed.", descZh: "多阶段分支路线、精英/Boss 词缀、遗物协同与每日冒险种子。", rulesEn: "Choose paths, trigger synergies, survive Boss boards across 3 ascensions.", rulesZh: "推进分支地图、组合遗物协同、击败 Boss 棋盘。", difficulty: 4, estMin: 12, ranked: false, seedable: true, aiSupported: true, launch: "roguelike2" },
+    // Special Mechanics (Roguelike & Expedition live unified in the Expedition portal)
     { id: "items", category: "adventure", titleEn: "Tactical Items (12 Tools)", titleZh: "12 大战术道具赛", descEn: "Strategic item charges, previews & item combos.", descZh: "12 种战术道具、作用预览与道具联动组合。", rulesEn: "Earn capped tactical items; combine Freeze+Shuffle or Swap+Double.", rulesZh: "合理分配道具充能，触发高阶道具联动。", difficulty: 3, estMin: 10, ranked: false, seedable: true, aiSupported: true, launch: "builtin:items" },
     { id: "wildcard", category: "adventure", titleEn: "Wildcard Prism", titleZh: "万能百搭", descEn: "Special ★ prism tile merges with any neighbor.", descZh: "万能 ★ 方块可与任意数字合并翻倍。", rulesEn: "Periodic wildcard tiles double whichever tile they collide with.", rulesZh: "百搭块与任意数字碰撞即触发翻倍升级。", difficulty: 2, estMin: 8, ranked: false, seedable: true, aiSupported: true, launch: "builtin:wildcard" },
     { id: "blackhole", category: "adventure", titleEn: "Gravity Black Hole", titleZh: "引力黑洞", descEn: "Moving singularity absorbs stray low tiles.", descZh: "棋盘黑洞吞噬弱小杂块，考验走位控场。", rulesEn: "Black hole cell consumes colliding low tiles.", rulesZh: "撞入黑洞的方块会被吞噬消除。", difficulty: 4, estMin: 8, ranked: false, seedable: true, aiSupported: true, launch: "builtin:blackhole" },

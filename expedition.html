@@ -107,7 +107,14 @@
       };
 
       const CONSUMABLE_BY_ID = Object.create(null);
-      const CONS_ICONS = { cons_clear_vial: "🧪", cons_flux_flask: "⚡", cons_tempo_sand: "⏳" };
+      const CONS_ICONS = {
+        cons_clear_vial: "🧪",
+        cons_flux_flask: "⚡",
+        cons_tempo_sand: "⏳",
+        cons_double_scroll: "✖2",
+        cons_shuffle_orb: "🔀",
+        cons_magnet_pulse: "🧲",
+      };
       for (const c of Exp4.EXPEDITION_CONSUMABLES) CONSUMABLE_BY_ID[c.id] = c;
 
       const qs = new URLSearchParams(location.search);
@@ -118,6 +125,7 @@
       let setupRoleId = qs.get("role") || "architect";
       let setupAsc = 0;
       let setupMode = "standard";
+      let setupFusion = "fused";
       let completedRuns = [];
       let codexRarity = "all";
       let statusFlash = "";
@@ -254,6 +262,7 @@
           const dEnergy = Math.max(0, (r.energy || 0) - prevEnergy);
           const dGold = Math.max(0, (r.gold || 0) - prevGold);
           const bits = [];
+          if (res.fusionTriggered) bits.push(res.fusionTriggered);
           if (dScore > 0) bits.push(`+${dScore} 分`);
           if (dEnergy > 0) bits.push(`⚡+${dEnergy}`);
           if (dGold > 0) bits.push(`🪙+${dGold}`);
@@ -349,16 +358,22 @@
               <select id="brAsc" class="theme-select" style="padding:5px 8px;font-size:12px;">
                 ${ascList.map((a) => `<option value="${a.level}" ${setupAsc === a.level ? "selected" : ""}>${esc(en() ? a.nameEn : a.nameZh)}</option>`).join("")}
               </select>
+              <select id="brFusion" class="theme-select" style="padding:5px 8px;font-size:12px;">
+                <option value="fused" ${setupFusion === "fused" ? "selected" : ""}>🌀 ${en() ? "All-Mode Fusion (Recommended)" : "全玩法融合遭遇战（推荐）"}</option>
+                <option value="pure" ${setupFusion === "pure" ? "selected" : ""}>🧱 ${en() ? "Classic Expedition Only" : "纯粹经典远征"}</option>
+              </select>
+              <a class="btn-sec" href="${esc(P.portalUrl("home", "mode=roguelike"))}" style="padding:6px 10px;font-size:11.5px;text-decoration:none;">🔥 ${en() ? "Classic Endless Roguelike" : "单局无尽肉鸽"}</a>
             </div>
-            <button class="btn" id="brLaunch" type="button" style="padding:9px 22px;font-size:13.5px;font-weight:800;">▶ ${en() ? "Begin Expedition" : "踏入数穹回廊"}</button>
+            <button class="btn" id="brLaunch" type="button" style="padding:9px 22px;font-size:13.5px;font-weight:800;">▶ ${en() ? "Begin Expedition" : "踏入融合远征"}</button>
           </div>
         </section>`;
         main.querySelectorAll("[data-br-role]").forEach((b) => { b.onclick = () => { setupRoleId = b.getAttribute("data-br-role"); render(); }; });
         document.getElementById("brMode").onchange = (e) => { setupMode = e.target.value; };
         document.getElementById("brAsc").onchange = (e) => { setupAsc = Number(e.target.value) || 0; };
+        document.getElementById("brFusion").onchange = (e) => { setupFusion = e.target.value; };
         document.getElementById("brCancel").onclick = () => { showBriefing = false; render(); };
         document.getElementById("brLaunch").onclick = () => {
-          expState = Exp4.createExpeditionV4Run({ roleId: setupRoleId, ascension: setupAsc, mode: setupMode });
+          expState = Exp4.createExpeditionV4Run({ roleId: setupRoleId, ascension: setupAsc, mode: setupMode, fusionMode: setupFusion });
           statusFlash = "";
           showBriefing = false;
           saveRun(expState);
@@ -386,6 +401,7 @@
 
         let leftStageHtml = "";
         if (enc) {
+          const activeMut = Exp4.assignEncounterFusionMutator ? Exp4.assignEncounterFusionMutator(r, enc) : null;
           const maxTileNow = Math.max(...enc.grid.flat());
           const tilePct = Math.min(100, Math.round((Math.log2(Math.max(2, maxTileNow)) / Math.log2(Math.max(4, enc.targetTile))) * 100));
           const crownDiscount = (r.relics || []).includes("rel_high_crown") ? 0.85 : 1.0;
@@ -425,6 +441,9 @@
             ${telegraphDisplay ? `<div class="exp-telegraph-alert">
               <span>⚠ ${esc(telegraphDisplay)}</span>
               ${lockedDir >= 0 ? `<span class="ds-badge ds-badge-err">🚫 ${en() ? "Locked" : "禁用"} ${["↑", "↓", "←", "→"][lockedDir]}</span>` : ""}
+            </div>` : ""}
+            ${activeMut ? `<div class="exp-telegraph-alert" style="background:rgba(56,189,248,0.12);border-color:rgba(56,189,248,0.38);">
+              <span>${activeMut.icon} <strong>${en() ? "Fused Rule" : "融合玩法"} · ${esc(en() ? activeMut.nameEn : activeMut.nameZh)}</strong> — ${esc(en() ? activeMut.descEn : activeMut.descZh)}</span>
             </div>` : ""}
             ${(statusFlash || lastMoveFeedback) ? `<div class="exp-combo-toast">
               <span>${esc(statusFlash || lastMoveFeedback)}</span>
@@ -867,6 +886,15 @@
                 </div>
               </div>
               <div style="font-size:10px;color:var(--text-muted);">${esc(rel.archetype || "hybrid")}${rel.cost ? ` · 🪙${rel.cost}` : ""}</div>
+            </div>`).join("")}
+          </div>
+          <div class="portal-panel-head" style="margin-top:4px;">
+            <h2>🌀 ${en() ? "8 Fused Gameplay Mutators (Active in Expedition)" : "8 大融合玩法词缀（远征遭遇战自动融合）"}</h2>
+          </div>
+          <div class="portal-card-grid">
+            ${(Exp4.EXPEDITION_FUSION_MUTATORS || []).map((m) => `<div class="portal-mini-card" style="border-color:rgba(56,189,248,0.4);">
+              <strong style="font-size:12px;">${m.icon} ${esc(en() ? m.nameEn : m.nameZh)}</strong>
+              <span style="font-size:10.5px;color:var(--text-muted);">${esc(en() ? m.descEn : m.descZh)}</span>
             </div>`).join("")}
           </div>
           <div class="portal-panel-head" style="margin-top:4px;">

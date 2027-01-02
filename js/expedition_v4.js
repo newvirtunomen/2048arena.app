@@ -154,7 +154,34 @@
     { id: "cons_clear_vial", nameEn: "Clearance Vial", nameZh: "清障合剂", cost: 25, descEn: "Single-use: clears 2 smallest clutter tiles immediately.", descZh: "消耗品：立即清除 2 枚最小杂块。" },
     { id: "cons_flux_flask", nameEn: "Flux Flask", nameZh: "充能药瓶", cost: 20, descEn: "Single-use: restores +5 Energy and resets Active Skill cooldown.", descZh: "消耗品：立即回复 +5 能量并重置主动技能冷却。" },
     { id: "cons_tempo_sand", nameEn: "Hourglass Sand", nameZh: "时之沙漏", cost: 28, descEn: "Single-use: grants +5 moves in the current encounter.", descZh: "消耗品：当前挑战立即 +5 剩余步数。" },
+    { id: "cons_double_scroll", nameEn: "Double Scroll", nameZh: "翻倍卷轴", cost: 32, descEn: "Fused Tactical Item: upgrades one 4..32 tile ×2 immediately.", descZh: "融合道具：将场上 1 枚 4~32 方块直接翻倍升阶。" },
+    { id: "cons_shuffle_orb", nameEn: "Chaos Shuffle", nameZh: "混沌洗牌", cost: 22, descEn: "Fused Tactical Item: rearranges tiles to escape deadlocks.", descZh: "融合道具：重新洗牌排列方块，瞬间化解死局。" },
+    { id: "cons_magnet_pulse", nameEn: "Magnet Pulse", nameZh: "磁力吸附", cost: 26, descEn: "Fused Tactical Item: pulls and merges one matching pair on board.", descZh: "融合道具：自动吸合并消除场上一对同值方块。" },
   ]);
+
+  // 8 Real Gameplay-Fused Encounter Mutators (Uniting Conveyor, Magnet, Wildcard, Bomb, BlackHole, Gravity, Quantum & Blitz!)
+  const EXPEDITION_FUSION_MUTATORS = Object.freeze([
+    { id: "mut_conveyor", icon: "⏩", nameZh: "传送带流水线", nameEn: "Conveyor Belt", descZh: "每 3 步第 2 行自动循环右移 1 格，顺势触发跨列合并。", descEn: "Every 3 moves, row 2 shifts right cyclically by 1 cell." },
+    { id: "mut_magnet", icon: "🧲", nameZh: "磁力聚合潮", nameEn: "Magnet Surge", descZh: "每 5 步触发磁力脉冲，自动吸合一对同值方块并 +1 能量。", descEn: "Every 5 moves, auto-merges one equal pair and grants +1 Energy." },
+    { id: "mut_wildcard", icon: "✨", nameZh: "百搭棱镜祝福", nameEn: "Wildcard Prism", descZh: "每 6 步赐福将场上 1 枚 2 或 4 方块自动升阶翻倍。", descEn: "Every 6 moves, upgrades one 2 or 4 tile up a rank." },
+    { id: "mut_bomb", icon: "💣", nameZh: "定时拆弹赏金", nameEn: "Bomb Bounty", descZh: "每 4 步内合并 ≥16 即完成拆弹，额外奖 +80 分与 +1 能量。", descEn: "Every 4th move with a >=16 merge awards +80 bonus score & +1 Energy." },
+    { id: "mut_blackhole", icon: "🕳️", nameZh: "引力黑洞清障", nameEn: "Gravity Black Hole", descZh: "每 6 步当空位 ≤6 时，黑洞自动吞噬 1 枚数字 2 杂块腾出空间。", descEn: "Every 6 moves with <=6 empties, absorbs one stray 2-tile." },
+    { id: "mut_gravity", icon: "🧭", nameZh: "动态重力牵引", nameEn: "Shifting Gravity", descZh: "每 5 步施加 1 次顺时针轮转方向奖励分（+25% 合并加成）。", descEn: "Every 5 moves, rotating gravity tailwind grants +25% merge bonus." },
+    { id: "mut_quantum", icon: "⚛️", nameZh: "量子跃迁换位", nameEn: "Quantum Leap", descZh: "每 7 步自动把场上最大块向角位方向跃迁一格（若未在角）。", descEn: "Every 7 moves, phase-shifts your highest tile closer to corner [0,0]." },
+    { id: "mut_blitz", icon: "⚡", nameZh: "极速连击狂潮", nameEn: "Blitz Overdrive", descZh: "每次有效合并叠加连击层数，单步额外提供 +15% 极速加分。", descEn: "Merge streaks grant +15% Blitz speed-combo bonus score." },
+  ]);
+
+  function assignEncounterFusionMutator(run, enc) {
+    if (!run || !enc) return null;
+    if (run.fusionMode === "pure") { enc.fusionMutator = null; return null; }
+    if (enc.fusionMutator) return enc.fusionMutator;
+    const hStr = `${run.seed || "EXP"}::${enc.nodeId || enc.type || "n"}::${run.act || 1}`;
+    let h = 2166136261;
+    for (let i = 0; i < hStr.length; i++) { h ^= hStr.charCodeAt(i); h = Math.imul(h, 16777619); }
+    const pick = EXPEDITION_FUSION_MUTATORS[Math.abs(h) % EXPEDITION_FUSION_MUTATORS.length];
+    enc.fusionMutator = pick;
+    return pick;
+  }
 
   // 6 Conditional Relic Evolutions (Sec 5.3)
   const RELIC_EVOLUTIONS = Object.freeze([
@@ -241,6 +268,7 @@
     run.selectedFinalBoss = "boss_singularity";
     run.endlessLoop = 0;
     run.endlessModifiers = [];
+    run.fusionMode = opts.fusionMode || "fused"; // "fused" (all-mode fusion) | "pure"
     run.envRegion = "glacier_zone"; // Act 1 glacier, Act 2 foundry, Act 3 singularity
     run.evolutionProgress = { multiMerges: 0, cornerMoves: 0, forged128Count: 0, peakGold: run.gold, lowSpaceMerges: 0, westMerges: 0 };
     // Detailed Causal Build Analyzer Telemetry (Sec 5.6)
@@ -409,6 +437,50 @@
       enc.maxMoves += 5;
       return { ok: true, consumableId, movesAdded: 5 };
     }
+    if (consumableId === "cons_double_scroll") {
+      let pick = null, bestV = 0;
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+        const v = enc.grid[r][c];
+        if (v >= 4 && v <= 32 && v > bestV) { bestV = v; pick = [r, c]; }
+      }
+      if (!pick) {
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (enc.grid[r][c] === 2) { pick = [r, c]; bestV = 2; break; }
+      }
+      if (pick) { enc.grid[pick[0]][pick[1]] = bestV * 2; enc.score += bestV * 2; run.totalScore += bestV * 2; }
+      return { ok: true, consumableId, upgradedTo: pick ? bestV * 2 : 0 };
+    }
+    if (consumableId === "cons_shuffle_orb") {
+      const vals = enc.grid.flat().filter((v) => v > 0);
+      vals.sort((a, b) => b - a); // Sort neatly descending into snake order as tactical rescue
+      const next = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+      const order = [[0,0],[0,1],[0,2],[0,3],[1,3],[1,2],[1,1],[1,0],[2,0],[2,1],[2,2],[2,3],[3,3],[3,2],[3,1],[3,0]];
+      for (let i = 0; i < vals.length && i < order.length; i++) next[order[i][0]][order[i][1]] = vals[i];
+      enc.grid = next;
+      return { ok: true, consumableId, shuffled: vals.length };
+    }
+    if (consumableId === "cons_magnet_pulse") {
+      const byVal = new Map();
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+        const v = enc.grid[r][c];
+        if (v > 0) {
+          if (!byVal.has(v)) byVal.set(v, []);
+          byVal.get(v).push([r, c]);
+        }
+      }
+      let mergedVal = 0;
+      for (const [v, pos] of [...byVal.entries()].sort((a, b) => b[0] - a[0])) {
+        if (pos.length >= 2) {
+          const [r1, c1] = pos[0], [r2, c2] = pos[1];
+          enc.grid[r1][c1] = v * 2;
+          enc.grid[r2][c2] = 0;
+          enc.score += v * 2;
+          run.totalScore += v * 2;
+          mergedVal = v * 2;
+          break;
+        }
+      }
+      return { ok: true, consumableId, mergedVal };
+    }
     return { ok: false, error: "UNKNOWN_CONSUMABLE" };
   }
 
@@ -554,6 +626,72 @@
       run.totalScore += totalExtraScore;
     }
 
+    // Apply Fused All-Mode Encounter Mutator (real gameplay mechanics united into Expedition!)
+    let fusionTriggered = "";
+    const mut = assignEncounterFusionMutator(run, enc);
+    if (mut && run.status === "encounter" && enc.grid) {
+      if (mut.id === "mut_conveyor" && enc.moves > 0 && enc.moves % 3 === 0) {
+        const row = enc.grid[1];
+        if (row && row.length === 4) {
+          enc.grid[1] = [row[3], row[0], row[1], row[2]];
+          fusionTriggered = "⏩ 传送带右移第 2 行！";
+        }
+      } else if (mut.id === "mut_magnet" && enc.moves > 0 && enc.moves % 5 === 0) {
+        let done = false;
+        for (let r = 0; r < 4 && !done; r++) {
+          for (let c = 0; c < 3 && !done; c++) {
+            if (enc.grid[r][c] > 0 && enc.grid[r][c] === enc.grid[r][c + 1]) {
+              enc.grid[r][c] *= 2; enc.grid[r][c + 1] = 0;
+              enc.score += enc.grid[r][c]; run.totalScore += enc.grid[r][c];
+              run.energy = Math.min(20, run.energy + 1);
+              fusionTriggered = `🧲 磁力吸合出 ${enc.grid[r][c]}（⚡+1）！`;
+              done = true;
+            }
+          }
+        }
+      } else if (mut.id === "mut_wildcard" && enc.moves > 0 && enc.moves % 6 === 0) {
+        for (let r = 0; r < 4; r++) {
+          let hit = false;
+          for (let c = 0; c < 4; c++) {
+            if (enc.grid[r][c] === 2 || enc.grid[r][c] === 4) {
+              enc.grid[r][c] *= 2;
+              fusionTriggered = `✨ 百搭棱镜将方块升阶至 ${enc.grid[r][c]}！`;
+              hit = true; break;
+            }
+          }
+          if (hit) break;
+        }
+      } else if (mut.id === "mut_bomb" && enc.moves > 0 && enc.moves % 4 === 0 && deltaScore >= 16) {
+        enc.score += 80; run.totalScore += 80;
+        run.energy = Math.min(20, run.energy + 1);
+        fusionTriggered = "💣 拆弹成功！奖励 +80 分 & ⚡+1！";
+      } else if (mut.id === "mut_blackhole" && enc.moves > 0 && enc.moves % 6 === 0 && enc.grid.flat().filter((v) => v === 0).length <= 6) {
+        for (let r = 0; r < 4; r++) {
+          let hit = false;
+          for (let c = 0; c < 4; c++) {
+            if (enc.grid[r][c] === 2) { enc.grid[r][c] = 0; fusionTriggered = "🕳️ 引力黑洞吞噬 1 枚杂块 2！"; hit = true; break; }
+          }
+          if (hit) break;
+        }
+      } else if (mut.id === "mut_gravity" && enc.moves > 0 && enc.moves % 5 === 0 && deltaScore > 0) {
+        const gb = Math.round(deltaScore * 0.25);
+        enc.score += gb; run.totalScore += gb;
+        fusionTriggered = `🧭 动态重力顺风加成 +${gb} 分！`;
+      } else if (mut.id === "mut_quantum" && enc.moves > 0 && enc.moves % 7 === 0 && !maxInCorner) {
+        let mr = -1, mc = -1, mv = 0;
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (enc.grid[r][c] > mv) { mv = enc.grid[r][c]; mr = r; mc = c; }
+        if (mr > 0 || mc > 0) {
+          const nr = mr > 0 ? mr - 1 : 0, nc = mc > 0 ? mc - 1 : 0;
+          const tmp = enc.grid[nr][nc]; enc.grid[nr][nc] = enc.grid[mr][mc]; enc.grid[mr][mc] = tmp;
+          fusionTriggered = `⚛️ 量子跃迁将 ${mv} 拉向角位！`;
+        }
+      } else if (mut.id === "mut_blitz" && deltaScore > 0) {
+        const bb = Math.round(deltaScore * 0.15);
+        if (bb > 0) { enc.score += bb; run.totalScore += bb; fusionTriggered = `⚡ 极速连击 +${bb} 分`; }
+      }
+    }
+    if (fusionTriggered) res.fusionTriggered = fusionTriggered;
+
     // Re-evaluate score victory if V4 bonus pushed score over the threshold (even on the final move!)
     const crownDiscount = (run.relics || []).includes("rel_high_crown") ? 0.85 : 1.0;
     const neededScore = Math.round(enc.targetScore * crownDiscount);
@@ -696,11 +834,13 @@
     EFFECT_PIPELINE_ORDER,
     EXPEDITION_ROLES,
     EXPEDITION_CONSUMABLES,
+    EXPEDITION_FUSION_MUTATORS,
     RELIC_EVOLUTIONS,
     CROSS_ARCHETYPE_SETS,
     EVENT_CHAINS,
     SECRET_FINAL_BOSS,
     createExpeditionV4Run,
+    assignEncounterFusionMutator,
     getActiveCrossArchetypeSets,
     upgradeOwnedRelic,
     checkAndTriggerRelicEvolutions,
