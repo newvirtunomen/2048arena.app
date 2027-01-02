@@ -224,108 +224,184 @@
     const expHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("expedition") : "/expedition";
     const arenaHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("arena") : "/arena";
     const puzzlesHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("puzzles") : "/puzzles";
-    const labHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("lab") : "/lab";
     const exploreHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("explore") : "/explore";
     const todayTag = (() => {
       const d = new Date();
       return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
     })();
 
+    const lobbySlides = [
+      {
+        id: "normal",
+        art: "/assets/art/hero_banner.jpg",
+        badge: enUi ? "CLASSIC ARENA · 4×4" : "经典大厅 · 4×4",
+        title: enUi ? "Classic 2048" : "经典 2048",
+        sub: enUi ? "Pure strategy · Endless merges · Global rank" : "纯粹合并 · 无限高分 · 冲击全服榜单",
+        cta: T("evo_btn_play_classic", enUi ? "PLAY CLASSIC" : "开始经典 2048"),
+        accent: "#f59e0b",
+        action: () => launchModeById("normal"),
+      },
+      {
+        id: "daily",
+        art: "/assets/art/arena_banner.jpg",
+        badge: enUi ? `DAILY SEED · ${todayTag}` : `今日同种子 · ${todayTag}`,
+        title: enUi ? "Daily Challenge" : "每日同种子挑战",
+        sub: enUi ? "Same tile sequence worldwide · 1 fair leaderboard" : "全球统一随机序列 · 公平冲榜打卡",
+        cta: enUi ? "PLAY DAILY" : "进入今日挑战",
+        accent: "#fb923c",
+        action: () => launchModeById("daily"),
+      },
+      {
+        id: "expedition",
+        art: "/assets/art/expedition_spire.jpg",
+        badge: enUi ? "ROGUELIKE · 3 ACTS" : "肉鸽远征 · 3 幕高塔",
+        title: enUi ? "Spire Expedition" : "肉鸽远征",
+        sub: enUi ? "6 Roles · 44 Relics · 6 Telegraphed Bosses" : "6 大职业 · 44 枚遗物 · 史诗 Boss 构筑",
+        cta: enUi ? "ENTER SPIRE" : "开启肉鸽远征",
+        accent: "#ef4444",
+        href: expHref,
+      },
+      {
+        id: "arena",
+        art: "/assets/art/arena_banner.jpg",
+        badge: enUi ? "COMPETITIVE · GLICKO-2" : "竞技场 · 8 大赛制",
+        title: enUi ? "Championship Arena" : "锦标赛竞技场",
+        sub: enUi ? "8 Tournament Formats · Global & Friend Ranks" : "瑞士轮 / 淘汰赛 / 全服多棋盘排行",
+        cta: enUi ? "ENTER ARENA" : "进入竞技场",
+        accent: "#eab308",
+        href: arenaHref,
+      },
+      {
+        id: "puzzles",
+        art: "/assets/art/workshop_studio_banner.jpg",
+        badge: enUi ? "PUZZLES · BFS EXACT" : "残局解谜 · 精确求解",
+        title: enUi ? "Endgame Foundry" : "残局解谜工坊",
+        sub: enUi ? "20 Verified Endgames · Daily Tactical Puzzle" : "20 道精选残局 · 最优步数挑战",
+        cta: enUi ? "SOLVE PUZZLES" : "挑战精选残局",
+        accent: "#10b981",
+        href: puzzlesHref,
+      },
+      {
+        id: "play",
+        art: "/assets/art/lab_neural_banner.jpg",
+        badge: enUi ? "40+ MODES · STUDIOS" : "40+ 玩法 · 专属 AI",
+        title: enUi ? "All 40+ Modes" : "全部 40+ 玩法",
+        sub: enUi ? "Nexus · Tactics · Dynamic Worlds · 3D · Hex" : "枢纽多盘 · 战术 24 技 · 动态世界 · 3D",
+        cta: enUi ? "BROWSE MODES" : "探索全部玩法",
+        accent: "#6366f1",
+        href: playHref,
+      },
+    ];
+
+    let activeSlideIdx = 0;
+
     pane.innerHTML = `
-      <div class="arcade-home-shell">
-        <!-- Editorial Featured Hero Card with Mini 2048 Tile Mosaic -->
-        <div class="arcade-hero-card">
-          <div class="arcade-hero-main">
-            <div class="arcade-hero-left">
-              <span class="arcade-hero-badge">${enUi ? "CLASSIC 4×4" : "经典主打 · 4×4"}</span>
-              <h2 class="arcade-hero-title">${enUi ? "2048 Classic" : "经典 2048"}</h2>
-              <p class="arcade-hero-sub">${enUi ? "Slide, merge, reach 2048 & beyond." : "滑动合并数字，冲击全服高分榜。"}</p>
-            </div>
-            <div class="arcade-mini-board" aria-hidden="true">
-              <span class="mt mt-2">2</span><span class="mt mt-4">4</span><span class="mt mt-8">8</span>
-              <span class="mt mt-16">16</span><span class="mt mt-64">64</span><span class="mt mt-128">128</span>
-              <span class="mt mt-0"></span><span class="mt mt-512">512</span><span class="mt mt-2048">2048</span>
-            </div>
+      <div class="sc-lobby-shell">
+        <div class="sc-stage-wrap">
+          <div class="sc-carousel" id="scLobbyCarousel" role="region" aria-label="${enUi ? "Game Modes Carousel" : "模式轮播"}">
+            ${lobbySlides.map((s, idx) => `
+              <article class="sc-slide-card ${idx === 0 ? "is-current" : ""}" data-sc-idx="${idx}" style="--sc-accent:${s.accent};background-image:linear-gradient(180deg, rgba(12,14,24,0.22) 0%, rgba(12,14,24,0.62) 55%, rgba(12,14,24,0.95) 100%), url('${s.art}');">
+                <div class="sc-slide-top">
+                  <span class="sc-slide-badge">${esc(s.badge)}</span>
+                  ${idx === 0 ? `<span class="sc-mini-tiles" aria-hidden="true"><i class="t2">2</i><i class="t8">8</i><i class="t2048">2048</i></span>` : ""}
+                </div>
+                <div class="sc-slide-bottom">
+                  <h2 class="sc-slide-title">${esc(s.title)}</h2>
+                  <p class="sc-slide-sub">${esc(s.sub)}</p>
+                </div>
+              </article>
+            `).join("")}
           </div>
-          <div class="arcade-hero-actions">
-            <button class="btn arcade-play-btn" id="evoHomePlayClassic" type="button">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-              <span data-i18n="evo_btn_play_classic">${esc(T("evo_btn_play_classic", "Play Classic"))}</span>
-            </button>
-            ${hasContinue ? `<button class="btn-sec arcade-resume-btn" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续"}</button>` : ""}
+          <div class="sc-dots" id="scLobbyDots" aria-label="Slide selector">
+            ${lobbySlides.map((s, idx) => `<button type="button" class="sc-dot ${idx === 0 ? "active" : ""}" data-sc-dot="${idx}" aria-label="${esc(s.title)}"></button>`).join("")}
           </div>
         </div>
 
-        <!-- 2 Vibrant Color-Coded Bento Cards (NYT Games Style) -->
-        <div class="arcade-bento-row">
-          <button class="arcade-bento-card is-daily" id="evoHomeDailyBtn" type="button">
-            <div class="arcade-bento-head">
-              <span class="arcade-bento-ico" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-              </span>
-              <span class="arcade-bento-tag">${todayTag}</span>
-            </div>
-            <div class="arcade-bento-copy">
-              <strong data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</strong>
-              <small>${enUi ? "Global same seed" : "全球同种子挑战"}</small>
-            </div>
+        <div class="sc-cta-dock">
+          <button class="btn sc-play-3d" id="evoHomePlayClassic" type="button">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span id="scPlayCtaText" data-i18n="evo_btn_play_classic">${esc(lobbySlides[0].cta)}</span>
           </button>
-
-          <a class="arcade-bento-card is-modes" href="${esc(playHref)}">
-            <div class="arcade-bento-head">
-              <span class="arcade-bento-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
-              <span class="arcade-bento-tag">40+</span>
-            </div>
-            <div class="arcade-bento-copy">
-              <strong>${enUi ? "All Modes" : "全部玩法"}</strong>
-              <small>${enUi ? "Nexus · Tactics · More" : "枢纽 · 战术 · 变体"}</small>
-            </div>
-          </a>
+          <div class="sc-quick-pills">
+            <button class="sc-qpill" id="evoHomeDailyBtn" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+              <span data-i18n="evo_btn_daily">${esc(T("evo_btn_daily", "Daily Seed"))}</span>
+            </button>
+            <a class="sc-qpill" href="${esc(playHref)}">
+              <span class="sc-qpill-ico" aria-hidden="true">${PORTAL_SVG_ICONS.play}</span>
+              <span>${enUi ? "40+ Modes" : "40+ 玩法"}</span>
+            </a>
+            ${hasContinue ? `<button class="sc-qpill is-resume" id="evoHomeResumeBtn" type="button">↻ ${enUi ? "Continue" : "继续"}</button>` : ""}
+          </div>
         </div>
 
-        <!-- Native Grouped List Section (iOS / Chess.com Style — Zero Dead Void) -->
-        <div class="arcade-list-group">
-          <a class="arcade-list-row" href="${esc(puzzlesHref)}">
-            <span class="arcade-list-ico is-emerald" aria-hidden="true">${PORTAL_SVG_ICONS.puzzles}</span>
-            <span class="arcade-list-copy">
-              <strong>${enUi ? "Daily Endgame & Puzzles" : "残局解谜与每日题库"}</strong>
-              <small>${enUi ? "20 verified puzzles · BFS exact solver" : "20 道精选残局 · 精确步数挑战"}</small>
-            </span>
-            <span class="arcade-list-chev" aria-hidden="true">›</span>
-          </a>
-          <a class="arcade-list-row" href="${esc(labHref)}">
-            <span class="arcade-list-ico is-violet" aria-hidden="true">${PORTAL_SVG_ICONS.lab}</span>
-            <span class="arcade-list-copy">
-              <strong>${enUi ? "AI Playground & Lab" : "AI 游乐场与算法实验"}</strong>
-              <small>${enUi ? "11 AI agents · Live move valuation" : "11 种算法对比 · 实时走法估值"}</small>
-            </span>
-            <span class="arcade-list-chev" aria-hidden="true">›</span>
-          </a>
-        </div>
-
-        <!-- Native Pinned 4-Tab Bottom Navigation Bar -->
-        <nav class="mgame-bottom-bar" id="minimalPortalGrid" aria-label="${enUi ? "Main Tabs" : "底部主导航"}">
-          <span class="mgame-tab is-active" aria-current="page">
+        <nav class="sc-bottom-bar" id="minimalPortalGrid" aria-label="${enUi ? "Main Tabs" : "底部主导航"}">
+          <span class="sc-btab is-active" aria-current="page">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
-            <span>${enUi ? "Home" : "主页"}</span>
+            <span>${enUi ? "Lobby" : "大厅"}</span>
           </span>
-          <a class="mgame-tab minimal-portal-tile" href="${esc(expHref)}" data-portal-tile="expedition">
-            <span class="mgame-tab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.expedition}</span>
-            <span>${enUi ? "Expedition" : "远征"}</span>
+          <a class="sc-btab minimal-portal-tile" href="${esc(expHref)}" data-portal-tile="expedition">
+            <span class="sc-btab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.expedition}</span>
+            <span>${enUi ? "Spire" : "远征"}</span>
           </a>
-          <a class="mgame-tab minimal-portal-tile" href="${esc(arenaHref)}" data-portal-tile="arena">
-            <span class="mgame-tab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.arena}</span>
+          <a class="sc-btab minimal-portal-tile" href="${esc(arenaHref)}" data-portal-tile="arena">
+            <span class="sc-btab-svg" aria-hidden="true">${PORTAL_SVG_ICONS.arena}</span>
             <span>${enUi ? "Arena" : "竞技"}</span>
           </a>
-          <a class="mgame-tab minimal-portal-tile" href="${esc(exploreHref)}" data-portal-tile="explore">
-            <span class="mgame-tab-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg></span>
-            <span>${enUi ? "Studios" : "全部"}</span>
+          <a class="sc-btab minimal-portal-tile" href="${esc(exploreHref)}" data-portal-tile="explore">
+            <span class="sc-btab-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg></span>
+            <span>${enUi ? "All" : "全部"}</span>
           </a>
         </nav>
       </div>
     `;
 
-    document.getElementById("evoHomePlayClassic").onclick = () => launchModeById("normal");
+    const carousel = document.getElementById("scLobbyCarousel");
+    const ctaText = document.getElementById("scPlayCtaText");
+    const setSlide = (idx, scrollIt = false) => {
+      activeSlideIdx = Math.max(0, Math.min(lobbySlides.length - 1, idx));
+      const slide = lobbySlides[activeSlideIdx];
+      if (ctaText) ctaText.textContent = slide.cta;
+      pane.querySelectorAll(".sc-slide-card").forEach((el, i) => el.classList.toggle("is-current", i === activeSlideIdx));
+      pane.querySelectorAll(".sc-dot").forEach((el, i) => el.classList.toggle("active", i === activeSlideIdx));
+      if (scrollIt && carousel) {
+        const card = carousel.querySelector(`[data-sc-idx="${activeSlideIdx}"]`);
+        if (card) card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    };
+    if (carousel) {
+      let scTimer = null;
+      carousel.addEventListener("scroll", () => {
+        clearTimeout(scTimer);
+        scTimer = setTimeout(() => {
+          const center = carousel.scrollLeft + carousel.clientWidth / 2;
+          let best = 0, bestDist = Infinity;
+          carousel.querySelectorAll(".sc-slide-card").forEach((el, i) => {
+            const c = el.offsetLeft + el.offsetWidth / 2;
+            const d = Math.abs(c - center);
+            if (d < bestDist) { bestDist = d; best = i; }
+          });
+          setSlide(best, false);
+        }, 60);
+      }, { passive: true });
+      carousel.querySelectorAll(".sc-slide-card").forEach((el, i) => {
+        el.onclick = () => {
+          if (i !== activeSlideIdx) { setSlide(i, true); return; }
+          const s = lobbySlides[i];
+          if (s.action) s.action();
+          else if (s.href) location.assign(s.href);
+        };
+      });
+    }
+    pane.querySelectorAll("[data-sc-dot]").forEach((dot) => {
+      dot.onclick = () => setSlide(Number(dot.getAttribute("data-sc-dot")), true);
+    });
+
+    document.getElementById("evoHomePlayClassic").onclick = () => {
+      const s = lobbySlides[activeSlideIdx] || lobbySlides[0];
+      if (s.action) s.action();
+      else if (s.href) location.assign(s.href);
+    };
     document.getElementById("evoHomeDailyBtn").onclick = () => launchModeById("daily");
     const resBtn = document.getElementById("evoHomeResumeBtn");
     if (resBtn) resBtn.onclick = () => document.getElementById("homeContinueBtn")?.click();
