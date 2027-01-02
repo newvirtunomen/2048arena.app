@@ -1314,8 +1314,14 @@ body[data-exp-act="4"] .exp-chronicle-banner {
   .portal-panel {
     padding: 12px;
     border-radius: 14px;
+    flex: 0 0 auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
   .portal-main {
+    display: block !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
   .portal-main::-webkit-scrollbar {

@@ -493,7 +493,24 @@
         const favs = new Set(Reg.getFavorites());
         const hidden = new Set(Reg.getHiddenModes());
         const modes = Reg.queryModes({ category: catFilter, query: catQuery, favoritesOnly: catFavOnly, includeHidden: catShowHidden });
+        const studioCards = [
+          { id: "workshop", icon: "workshop", tint: "rgba(244, 63, 94, 0.14)", fg: "#e11d48", zh: "创意工坊", en: "Workshop", descZh: "关卡画板 · 可视化规则 · 社区", descEn: "Level Painter · ARL · Community" },
+          { id: "lab",      icon: "lab",      tint: "rgba(16, 185, 129, 0.14)", fg: "#059669", zh: "AI 实验室", en: "AI Lab",   descZh: "11 种算法 · 实时演练 · RL 训练", descEn: "11 AI Agents · Live · RL" },
+          { id: "puzzles",  icon: "puzzles",  tint: "rgba(245, 158, 11, 0.14)", fg: "#d97706", zh: "残局解谜", en: "Puzzles",  descZh: "20 道精选残局 · 最优步求解",   descEn: "20 Endgames · Exact BFS" },
+          { id: "academy",  icon: "academy",  tint: "rgba(99, 102, 241, 0.14)", fg: "#4f46e5", zh: "策略学院", en: "Academy",  descZh: "6 区域战役 · 12 节交互课程",   descEn: "24 Stages · 12 Lessons" },
+        ];
         main.innerHTML = `<section class="portal-panel" style="flex:1;">
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:4px;">
+            ${studioCards.map((sc) => `
+              <a href="${esc(P.portalUrl(sc.id))}" class="portal-mini-card" style="display:flex;align-items:center;gap:10px;padding:11px 12px;text-decoration:none;color:var(--text-strong);">
+                <span style="width:36px;height:36px;border-radius:11px;background:${sc.tint};color:${sc.fg};display:grid;place-items:center;flex-shrink:0;">${P.icon(sc.icon)}</span>
+                <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;">
+                  <strong style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(en() ? sc.en : sc.zh)}</strong>
+                  <small style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(en() ? sc.descEn : sc.descZh)}</small>
+                </span>
+              </a>
+            `).join("")}
+          </div>
           <div class="portal-panel-head">
             <h2>${P.icon("play")} ${en() ? `All ${Reg.MODES.length} Modes Catalog` : `全部 ${Reg.MODES.length} 种玩法目录`}</h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
