@@ -223,6 +223,8 @@
     const playHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("play") : "/play";
     const expHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("expedition") : "/expedition";
     const arenaHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("arena") : "/arena";
+    const puzzlesHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("puzzles") : "/puzzles";
+    const labHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("lab") : "/lab";
     const exploreHref = Portal && typeof Portal.portalUrl === "function" ? Portal.portalUrl("explore") : "/explore";
     const todayTag = (() => {
       const d = new Date();
@@ -231,17 +233,19 @@
 
     pane.innerHTML = `
       <div class="arcade-home-shell">
-        <!-- Editorial Featured Hero Card (Apple Arcade / NYT Games Style) -->
+        <!-- Editorial Featured Hero Card with Mini 2048 Tile Mosaic -->
         <div class="arcade-hero-card">
-          <div class="arcade-hero-top">
-            <span class="arcade-hero-badge">${enUi ? "FEATURED · CLASSIC 4×4" : "精选主打 · 经典 4×4"}</span>
-            <span class="arcade-hero-tiles" aria-hidden="true">
-              <i class="t2">2</i><i class="t4">4</i><i class="t8">8</i><i class="t2048">2048</i>
-            </span>
-          </div>
-          <div class="arcade-hero-body">
-            <h2 class="arcade-hero-title">${enUi ? "Classic 2048" : "经典 2048"}</h2>
-            <p class="arcade-hero-sub">${enUi ? "Pure strategy, endless merges, global leaderboards." : "纯粹数字合并，冲击 2048 与无限高分榜。"}</p>
+          <div class="arcade-hero-main">
+            <div class="arcade-hero-left">
+              <span class="arcade-hero-badge">${enUi ? "CLASSIC 4×4" : "经典主打 · 4×4"}</span>
+              <h2 class="arcade-hero-title">${enUi ? "2048 Classic" : "经典 2048"}</h2>
+              <p class="arcade-hero-sub">${enUi ? "Slide, merge, reach 2048 & beyond." : "滑动合并数字，冲击全服高分榜。"}</p>
+            </div>
+            <div class="arcade-mini-board" aria-hidden="true">
+              <span class="mt mt-2">2</span><span class="mt mt-4">4</span><span class="mt mt-8">8</span>
+              <span class="mt mt-16">16</span><span class="mt mt-64">64</span><span class="mt mt-128">128</span>
+              <span class="mt mt-0"></span><span class="mt mt-512">512</span><span class="mt mt-2048">2048</span>
+            </div>
           </div>
           <div class="arcade-hero-actions">
             <button class="btn arcade-play-btn" id="evoHomePlayClassic" type="button">
@@ -276,6 +280,26 @@
               <strong>${enUi ? "All Modes" : "全部玩法"}</strong>
               <small>${enUi ? "Nexus · Tactics · More" : "枢纽 · 战术 · 变体"}</small>
             </div>
+          </a>
+        </div>
+
+        <!-- Native Grouped List Section (iOS / Chess.com Style — Zero Dead Void) -->
+        <div class="arcade-list-group">
+          <a class="arcade-list-row" href="${esc(puzzlesHref)}">
+            <span class="arcade-list-ico is-emerald" aria-hidden="true">${PORTAL_SVG_ICONS.puzzles}</span>
+            <span class="arcade-list-copy">
+              <strong>${enUi ? "Daily Endgame & Puzzles" : "残局解谜与每日题库"}</strong>
+              <small>${enUi ? "20 verified puzzles · BFS exact solver" : "20 道精选残局 · 精确步数挑战"}</small>
+            </span>
+            <span class="arcade-list-chev" aria-hidden="true">›</span>
+          </a>
+          <a class="arcade-list-row" href="${esc(labHref)}">
+            <span class="arcade-list-ico is-violet" aria-hidden="true">${PORTAL_SVG_ICONS.lab}</span>
+            <span class="arcade-list-copy">
+              <strong>${enUi ? "AI Playground & Lab" : "AI 游乐场与算法实验"}</strong>
+              <small>${enUi ? "11 AI agents · Live move valuation" : "11 种算法对比 · 实时走法估值"}</small>
+            </span>
+            <span class="arcade-list-chev" aria-hidden="true">›</span>
           </a>
         </div>
 

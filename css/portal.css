@@ -1149,9 +1149,14 @@ body[data-exp-act="4"] .exp-chronicle-banner {
 
 @media (max-width: 959px) {
   .portal-nav {
-    padding: 4px 6px max(4px, env(safe-area-inset-bottom, 0px));
-    border-radius: 16px 16px 0 0;
+    padding: 5px 8px max(6px, env(safe-area-inset-bottom, 0px));
+    border-radius: 18px 18px 0 0;
     background: var(--bg-surface);
+  }
+  .portal-nav-link.active {
+    background: rgba(234, 88, 12, 0.10) !important;
+    color: #ea580c !important;
+    box-shadow: none !important;
   }
   .portal-panel {
     padding: 12px;
