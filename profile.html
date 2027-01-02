@@ -96,10 +96,18 @@
 
       async function renderGrowth() {
         const runs = await loadRuns();
-        const prof = Gr && typeof Gr.computeGrowthProfile === "function" ? Gr.computeGrowthProfile(runs) : null;
-        const lv = prof?.level ?? 1;
-        const xp = prof?.xp ?? 0;
-        const badges = prof?.milestones || [];
+        const prof = Gr && typeof Gr.buildUnifiedPlayerProfile === "function" ? Gr.buildUnifiedPlayerProfile({ runs }) : null;
+        const lv = prof?.participation?.level ?? 1;
+        const xp = prof?.participation?.xp ?? 0;
+        const mastery = prof?.modeMastery || {};
+        const badges = Object.entries(mastery).map(([modeId, info]) => ({
+          id: modeId,
+          unlocked: (info.games || 0) > 0,
+          titleEn: `${modeId} · ${info.tier || "Novice"}`,
+          titleZh: `${modeId} · ${info.tier || "入门"}`,
+          descEn: `${info.games || 0} games · Best ${info.bestScore || 0} · Max ${info.bestTile || 2}`,
+          descZh: `${info.games || 0} 局 · 最高分 ${info.bestScore || 0} · 最大块 ${info.bestTile || 2}`,
+        }));
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
@@ -149,9 +157,11 @@
         };
       }
 
+      let syncStatusMsg = "";
       async function renderSync() {
         const items = Oq && typeof Oq.listQueue === "function" ? await Oq.listQueue() : [];
         const who = await P.apiFetch("/api/auth/whoami").then((r) => r.json()).catch(() => null);
+        if (tab !== "sync") return;
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
@@ -162,8 +172,8 @@
               <span class="portal-kpi">Account <strong>${who && who.signedIn ? esc(who.name) : (en() ? "Guest (Local)" : "游客（本地保存）")}</strong></span>
               <span class="portal-kpi">Queued <strong>${items.length}</strong></span>
             </div>
-            ${items.length ? items.map((it) => `<div class="ds-notice"><code>${esc(it.endpoint)}</code> · attempts=${it.attempts}</div>`).join("") : `<div class="ds-notice">${en() ? "All local progress and preferences are synced cleanly." : "所有本地存档与偏好均已同步完毕。"}</div>`}
-            <div id="syMsg" class="share-tip" style="text-align:left;"></div>
+            ${items.length ? items.map((it) => `<div class="ds-notice"><code>${esc(it.endpoint)}</code> · attempts=${it.attempts}${it.status === "auth_required" ? " · ⚠ Sign in required" : ""}</div>`).join("") : `<div class="ds-notice">${en() ? "All local progress and preferences are synced cleanly." : "所有本地存档与偏好均已同步完毕。"}</div>`}
+            <div id="syMsg" class="share-tip" style="text-align:left;">${esc(syncStatusMsg)}</div>
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head"><h2>🔒 ${en() ? "Account Management" : "账号与隐私管理"}</h2></div>
@@ -173,8 +183,14 @@
         </div>`;
         document.getElementById("syFlush").onclick = async () => {
           if (!Oq) return;
-          const r = await Oq.flushQueue((u, opt) => P.apiFetch(u, opt));
-          document.getElementById("syMsg").textContent = `Synced ${r.flushed}, remaining ${r.remaining}.`;
+          try {
+            const r = await Oq.flushQueue((u, opt) => P.apiFetch(u, opt));
+            syncStatusMsg = r.authRequired
+              ? (en() ? `Paused: sign in required to sync ${r.remaining} item(s).` : `已暂停：请先登录账号再同步剩余 ${r.remaining} 项。`)
+              : (en() ? `Synced ${r.flushed}, remaining ${r.remaining}.` : `已同步 ${r.flushed} 项，剩余 ${r.remaining} 项。`);
+          } catch (err) {
+            syncStatusMsg = en() ? "Sync failed — will retry when online." : "同步失败，联网后将自动重试。";
+          }
           renderSync();
         };
         document.getElementById("sySettings").onclick = () => P.openPortalSettings();

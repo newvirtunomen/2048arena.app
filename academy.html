@@ -37,6 +37,8 @@
       const main = document.getElementById("academyPortalMain");
 
       let tab = new URLSearchParams(location.search).get("tab") || "foundry";
+      if (tab === "endgames") tab = "lessons";
+      if (!["foundry", "campaign", "lessons"].includes(tab)) tab = "foundry";
       let puzzle = Pf.generateProceduralPuzzle("unique_first_move", "ACAD-INIT");
       let playGrid = puzzle.grid.map((r) => r.slice());
       let playMoves = 0;
@@ -166,6 +168,7 @@
             playGrid = puzzle.grid.map((r) => r.slice());
             playMoves = 0;
             tab = "foundry";
+            if (subCtl && typeof subCtl.setTab === "function") subCtl.setTab("foundry");
             render();
           };
         });
@@ -188,6 +191,7 @@
             playGrid = puzzle.grid.map((r) => r.slice());
             playMoves = 0;
             tab = "foundry";
+            if (subCtl && typeof subCtl.setTab === "function") subCtl.setTab("foundry");
             render();
           };
         });
@@ -209,7 +213,7 @@
         if (mv.moved) { playGrid = mv.grid; playMoves++; render(); }
       });
 
-      P.mountPortalShell({
+      const subCtl = P.mountPortalShell({
         active: "academy",
         activeTab: tab,
         tabs: [

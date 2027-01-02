@@ -101,7 +101,7 @@
         };
         document.getElementById("tCreateCloud").onclick = async () => {
           const title = (document.getElementById("tCreateTitle").value || "").trim() || `Arena ${tourn.format} Open`;
-          const r = await P.apiFetch("/api/v4/tournaments/create", {
+          const r = await P.apiFetch("/api/v4/tournaments/save", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ title, format: tourn.format, totalRounds: 3 }),
@@ -133,16 +133,30 @@
         </div>`;
         const loadLb = async (board) => {
           const d = await P.apiFetch(`/api/leaderboard?board=${encodeURIComponent(board)}`).then((r) => r.json()).catch(() => null);
+          const lbEl = document.getElementById("lbBody");
+          if (!lbEl) return;
+          if (!d) {
+            lbEl.innerHTML = P.renderErrorState(en() ? "Unable to load leaderboard (offline or network error)." : "无法加载排行榜（离线或网络异常）。", "lbRetryBtn");
+            const rb = document.getElementById("lbRetryBtn");
+            if (rb) rb.onclick = () => loadLb(board);
+            return;
+          }
           const rows = d?.entries || d?.scores || [];
-          document.getElementById("lbBody").innerHTML = rows.length
+          lbEl.innerHTML = rows.length
             ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Max</th></tr></thead><tbody>${rows.slice(0, 15).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.name || r.player)}</strong></td><td>${r.score}</td><td>${r.maxTile || r.bestTile || "-"}</td></tr>`).join("")}</tbody></table>`
-            : `<div class="share-tip">No entries yet.</div>`;
+            : P.renderEmptyState(en() ? "No entries yet." : "暂无上榜记录。");
         };
         document.getElementById("lbSel").onchange = (e) => loadLb(e.target.value);
         loadLb("normal");
         const nx = await P.apiFetch("/api/v4/nexus/leaderboard?preset=dual_conduit").then((r) => r.json()).catch(() => null);
+        const nxEl = document.getElementById("nxLbBody");
+        if (!nxEl) return;
+        if (!nx) {
+          nxEl.innerHTML = P.renderErrorState(en() ? "Unable to load Nexus leaderboard." : "无法加载枢纽多棋盘排行榜。");
+          return;
+        }
         const nxRows = nx?.entries || [];
-        document.getElementById("nxLbBody").innerHTML = nxRows.length
+        nxEl.innerHTML = nxRows.length
           ? `<table class="portal-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Cross</th></tr></thead><tbody>${nxRows.slice(0, 10).map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.name || r.playerName)}</strong></td><td>${r.score}</td><td>${r.crossMerges}</td></tr>`).join("")}</tbody></table>`
           : `<div class="share-tip">${en() ? "Be the first to post a Nexus score!" : "暂无多棋盘记录，去 play.2048arena.app 冲击首个纪录！"}</div>`;
       }
@@ -157,8 +171,10 @@
           <div class="h4-novice-tip">${en() ? "Epistemic Guard: Global balance conclusions are withheld until at least 30 real matches accumulate, preventing small-sample noise from masquerading as fact." : "科学门槛：真实对局样本不足 30 局时系统强制拒绝输出全局平衡结论，避免小样本噪音误导判断。"}</div>
         </section>`;
         const r = await P.apiFetch("/api/v4/fairness/report?mode=tactics").then((x) => x.json()).catch(() => null);
+        const fairEl = document.getElementById("fairBox");
+        if (!fairEl) return;
         const rep = r?.report || A4.analyzeCompetitiveFairness([], 30);
-        document.getElementById("fairBox").innerHTML = `<strong>Status:</strong> ${esc(rep.conclusionStatus || "insufficient_sample")} · <strong>Sample:</strong> n=${rep.sampleSize || 0}/${rep.minSampleRequired || 30}<br/>${esc(rep.conclusion || rep.overallConclusion || "")}`;
+        fairEl.innerHTML = `<strong>Status:</strong> ${esc(rep.conclusionStatus || "insufficient_sample")} · <strong>Sample:</strong> n=${rep.sampleSize || 0}/${rep.minSampleRequired || 30}<br/>${esc(rep.conclusion || rep.overallConclusion || "")}`;
       }
 
       function render() {

@@ -315,6 +315,8 @@
           ? ((await Store.queryRunHistory({ page: 1, pageSize: 500 }).catch(() => null))?.items || [])
           : [];
         const prof = An4.buildStrategyResearchProfile(runs, { excludeAssistAndSandbox: true });
+        const q = prof.quantiles || { p50: 0, p90: 0 };
+        const rate2048 = runs.length ? Math.round((runs.filter((x) => Number(x.maxTile || 0) >= 2048).length / runs.length) * 100) : 0;
         main.innerHTML = `<div class="portal-split">
           <section class="portal-panel">
             <div class="portal-panel-head">
@@ -325,12 +327,12 @@
               </div>
             </div>
             <div class="portal-kpi-row">
-              <span class="portal-kpi">Sample n=<strong>${prof.sampleSize}</strong></span>
-              <span class="portal-kpi">Median <strong>${prof.scoreDistribution.median}</strong></span>
-              <span class="portal-kpi">P90 <strong>${prof.scoreDistribution.p90}</strong></span>
-              <span class="portal-kpi">2048 Rate <strong>${prof.tileRates[2048] || 0}%</strong></span>
+              <span class="portal-kpi">Sample n=<strong>${prof.sampleSize || 0}</strong></span>
+              <span class="portal-kpi">Median <strong>${q.p50 ?? 0}</strong></span>
+              <span class="portal-kpi">P90 <strong>${q.p90 ?? 0}</strong></span>
+              <span class="portal-kpi">2048 Rate <strong>${rate2048}%</strong></span>
             </div>
-            <div class="ds-notice">${esc(prof.disclaimer)}</div>
+            <div class="ds-notice">${esc(prof.uncertaintyNote || prof.disclaimer || (en() ? "Filtered to manual non-sandbox runs." : "已过滤辅助与沙盒对局。"))}</div>
           </section>
           <aside class="portal-panel">
             <div class="portal-panel-head">
@@ -352,12 +354,14 @@ obs, info = env.reset(seed="BENCH-1")</pre>
           </aside>
         </div>`;
         document.getElementById("aCsv").onclick = () => {
-          const blob = new Blob([An4.exportAnalyticsCSV(runs)], { type: "text/csv" });
-          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arena_analytics_v5.csv"; a.click();
+          const csv = typeof An4.exportAnalyticsCsv === "function" ? An4.exportAnalyticsCsv(runs, { excludeAssistAndSandbox: true }) : "";
+          const blob = new Blob([csv], { type: "text/csv" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arena_analytics_v6.csv"; a.click();
         };
         document.getElementById("aJson").onclick = () => {
-          const blob = new Blob([An4.exportAnalyticsJSON(prof, runs)], { type: "application/json" });
-          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arena_analytics_v5.json"; a.click();
+          const js = typeof An4.exportAnalyticsJson === "function" ? An4.exportAnalyticsJson(runs, { excludeAssistAndSandbox: true }) : JSON.stringify(prof, null, 2);
+          const blob = new Blob([js], { type: "application/json" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arena_analytics_v6.json"; a.click();
         };
       }
 
@@ -372,7 +376,7 @@ obs, info = env.reset(seed="BENCH-1")</pre>
         active: "lab",
         activeTab: tab,
         tabs: [
-          { id: "benchmark", zh: "⚡ 基准评测", en: "⚡ Benchmark 5.0" },
+          { id: "benchmark", zh: "⚡ 基准评测", en: "⚡ Benchmark" },
           { id: "training", zh: "🧠 训练台 & 模型库", en: "🧠 Training & Models" },
           { id: "explorer", zh: "🔎 策略透视器", en: "🔎 Strategy Explorer" },
           { id: "analytics", zh: "📈 分析 & SDK", en: "📈 Analytics & SDK" },

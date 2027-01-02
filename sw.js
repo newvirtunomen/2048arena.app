@@ -69,7 +69,25 @@ const STATIC_ASSETS = [
   "/js/ai_lab_v4.js",
   "/js/arena_v4.js",
   "/js/analytics_v4.js",
-  "/js/horizons_ui.js"
+  "/js/horizons_ui.js",
+  "/js/locales/ar.json",
+  "/js/locales/de.json",
+  "/js/locales/fr.json",
+  "/js/locales/he.json",
+  "/js/locales/hi.json",
+  "/js/locales/id.json",
+  "/js/locales/it.json",
+  "/js/locales/ms.json",
+  "/js/locales/nl.json",
+  "/js/locales/pl.json",
+  "/js/locales/pt-BR.json",
+  "/js/locales/pt.json",
+  "/js/locales/ru.json",
+  "/js/locales/sv.json",
+  "/js/locales/th.json",
+  "/js/locales/tr.json",
+  "/js/locales/uk.json",
+  "/js/locales/vi.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -131,9 +149,14 @@ self.addEventListener("fetch", (event) => {
         .catch(() =>
           caches.match(req).then((m) =>
             m ||
-            caches.match(req, { ignoreSearch: true }).then((m2) =>
-              m2 || (req.mode === "navigate" ? caches.match("/") : undefined)
-            )
+            caches.match(req, { ignoreSearch: true }).then((m2) => {
+              if (m2) return m2;
+              if (req.mode === "navigate") {
+                if (url.pathname.startsWith("/mode/")) return caches.match("/mode").then((mm) => mm || caches.match("/"));
+                return caches.match("/");
+              }
+              return undefined;
+            })
           )
         )
     );

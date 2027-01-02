@@ -237,7 +237,11 @@
         </div>`;
         document.getElementById("wsTitle").oninput = (e) => { arlTitle = e.target.value; };
         document.getElementById("wsAdd").onclick = () => {
-          const id = `e${arlNodes.length + 1}`;
+          const maxNum = arlNodes.reduce((m, n) => {
+            const mt = /^e(\d+)$/.exec(String(n.id || ""));
+            return mt ? Math.max(m, Number(mt[1])) : m;
+          }, arlNodes.length);
+          const id = `e${maxNum + 1}`;
           const effType = document.getElementById("wsNewEff").value;
           const cfg = effType === "place_terrain" ? { type: "place_terrain", terrain: "energy" }
             : (effType === "gain_energy" ? { type: "gain_energy", amount: 1 }
@@ -271,9 +275,13 @@
           const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arl_rule_v5.json"; a.click();
         };
         document.getElementById("wsPub").onclick = async () => {
+          const btn = document.getElementById("wsPub");
+          if (btn) btn.disabled = true;
           const doc = buildDoc();
           const r = await P.apiFetch("/api/v4/arl/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: arlTitle, arl: doc.arl }) }).then((x) => x.json()).catch(() => null);
-          document.getElementById("wsOut").textContent = r && r.ok ? `Published ARL #${r.id} v${r.version}!` : (r?.error || "Sign in on main portal to publish.");
+          const outEl = document.getElementById("wsOut");
+          if (outEl) outEl.textContent = r && r.ok ? `Published ARL #${r.id} v${r.version}!` : (r?.error || (en() ? "Sign in on main portal to publish." : "请先在首页登录账号后再发布。"));
+          if (btn) btn.disabled = false;
         };
       }
 
@@ -286,17 +294,21 @@
           <div id="cmList" class="portal-card-grid">${P.renderSkeleton(3)}</div>
         </section>`;
         const r = await P.apiFetch("/api/v4/arl/list").then((x) => x.json()).catch(() => null);
+        const listEl = document.getElementById("cmList");
+        if (!listEl) return;
         if (!r) {
-          document.getElementById("cmList").innerHTML = P.renderErrorState(en() ? "Unable to reach Community Workshop (offline or server unavailable)." : "无法连接社区工坊（离线或网络异常）。", "cmRetry");
+          listEl.innerHTML = P.renderErrorState(en() ? "Unable to reach Community Workshop (offline or server unavailable)." : "无法连接社区工坊（离线或网络异常）。", "cmRetry");
           const rt = document.getElementById("cmRetry");
           if (rt) rt.onclick = () => renderCommunity();
           return;
         }
         const allItems = r?.rules || [];
         const drawList = (q = "") => {
+          const targetEl = document.getElementById("cmList");
+          if (!targetEl) return;
           const low = q.trim().toLowerCase();
           const list = low ? allItems.filter((x) => String(x.title || "").toLowerCase().includes(low) || String(x.author || x.creatorKey || "").toLowerCase().includes(low)) : allItems;
-          document.getElementById("cmList").innerHTML = list.length
+          targetEl.innerHTML = list.length
             ? list.map((x) => `<div class="portal-mini-card">
                 <div>
                   <strong>${esc(x.title)}</strong>
