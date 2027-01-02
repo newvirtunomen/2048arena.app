@@ -319,7 +319,9 @@ html[dir="rtl"] body {
   text-align: start;
 }
 
-/* Never mirror 2048 boards, swipe coordinates, D-pads, tile digits or seeds in RTL */
+/* Never mirror 2048 boards, brand 2048 logo, swipe coordinates, D-pads, tile digits or seeds in RTL */
+html[dir="rtl"] .portal-logo,
+html[dir="rtl"] .home-logo,
 html[dir="rtl"] .board,
 html[dir="rtl"] #board,
 html[dir="rtl"] .h4-grid,
